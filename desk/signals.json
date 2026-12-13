@@ -1,0 +1,72 @@
+{
+  "generated_at": "2026-12-08 14:40:50",
+  "plan_date": "2026-12-08",
+  "session": "close",
+  "total": 50000.00,
+  "cash": 6.72,
+  "actions": [
+    {
+      "type": "sell",
+      "symbol": "SIM.S0001",
+      "name": "示例标的A",
+      "qty": 2700,
+      "limit": 7.01,
+      "value": 18927.0,
+      "reason": "单票占比 67.8%，超过 30% 上限",
+      "detail": "减完后占比约 30.0%",
+      "tag": "降集中度"
+    },
+    {
+      "type": "sell",
+      "symbol": "SIM.S0003",
+      "name": "示例标的C",
+      "qty": 100,
+      "limit": 4.34,
+      "value": 434.0,
+      "reason": "零头仓位，只占 0.9%，清理掉减少干扰",
+      "detail": "清仓",
+      "tag": "清零头"
+    },
+    {
+      "type": "stop",
+      "symbol": "SIM.S0002",
+      "name": "示例标的B",
+      "qty": 500,
+      "limit": 23.66,
+      "value": 11830.0,
+      "reason": "止损线 23.660（现价下方 1.2 倍 ATR，并用 20 日低点保护）",
+      "detail": "条件单：跌破即卖，不手工扛",
+      "tag": "保护"
+    },
+    {
+      "type": "stop",
+      "symbol": "SIM.C0001",
+      "name": "示例转债A",
+      "qty": 10,
+      "limit": 119.104,
+      "value": 1191.04,
+      "reason": "止损线 119.104（现价下方 1.2 倍 ATR，并用 20 日低点保护）",
+      "detail": "条件单：跌破即卖，不手工扛",
+      "tag": "保护"
+    },
+    {
+      "type": "stop",
+      "symbol": "SIM.C0002",
+      "name": "示例转债B",
+      "qty": 10,
+      "limit": 130.062,
+      "value": 1300.62,
+      "reason": "止损线 130.062（现价下方 1.2 倍 ATR，并用 20 日低点保护）",
+      "detail": "条件单：跌破即卖，不手工扛",
+      "tag": "保护"
+    }
+  ],
+  "picks": [
+    {
+      "symbol": "SHSE.511260",
+      "name": "十年国债",
+      "score": 0.0099
+    }
+  ],
+  "top_weight": 0.6775
+}

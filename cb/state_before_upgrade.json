@@ -1,0 +1,17 @@
+{
+ "name": "03转债-ST",
+ "capital": 1000000.0,
+ "cash": 1000000.0,
+ "nav": 1000000.0,
+ "positions": {},
+ "nav_history": [
+  [
+   "2026-12-07",
+   1000000.0
+  ]
+ ],
+ "last_run": "2026-12-07",
+ "gate": false,
+ "target": [],
+ "breadth": 0.1833
+}

@@ -1,0 +1,26 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>卫星池体检</title>
+<style>
+:root{--bg:#0b0d12;--card:#141821;--line:#232936;--tx:#e6e9ef;--dim:#8a93a6;
+--good:#3ddc97;--bad:#ff6b6b;--warn:#ffb84d}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.7 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;padding:30px 34px 50px;max-width:900px}
+h1{font-size:20px;margin:0 0 4px}.sub{color:var(--dim);font-size:12.5px;margin-bottom:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{text-align:left;font-size:12px;color:var(--dim);font-weight:500;padding:6px;border-bottom:1px solid var(--line)}
+td{padding:7px 6px;border-bottom:1px solid #1a1f2a;font-size:13px}
+td.sym{font-family:ui-monospace,Consolas,monospace;color:#cfe0ff}
+.good{color:var(--good)}.bad{color:var(--bad)}.mid{color:var(--warn)}
+tr:last-child td{border-bottom:0}
+p{color:#c9d1e0;margin:10px 0 0}.small{color:var(--dim);font-size:12.5px}
+</style></head><body>
+<h1>卫星池体检</h1>
+<div class="sub">2019 起 · 口径与策略一致（0.4×4周 + 0.6×12周动量，取前二）</div>
+<div class="card">
+<table><thead><tr><th>标的</th><th>名称</th><th>入选次数</th><th>频率</th><th>跟随度</th><th>胜率</th><th>近两年跟随度</th></tr></thead>
+<tbody><tr><td class="sym">SHSE.515030</td><td>新能源车</td><td>76</td><td>17.4%</td><td class="good">+3.24%</td><td>61%</td><td>-0.38%</td></tr><tr><td class="sym">SHSE.512480</td><td>半导体</td><td>112</td><td>25.6%</td><td class="good">+1.08%</td><td>49%</td><td>1.26%</td></tr><tr><td class="sym">SZSE.159915</td><td>创业板</td><td>67</td><td>15.3%</td><td class="good">+1.05%</td><td>58%</td><td>3.17%</td></tr><tr><td class="sym">SHSE.512690</td><td>酒</td><td>93</td><td>21.3%</td><td class="good">+0.95%</td><td>48%</td><td>5.83%</td></tr><tr><td class="sym">SHSE.510500</td><td>中证500</td><td>41</td><td>9.4%</td><td class="good">+0.59%</td><td>54%</td><td>2.23%</td></tr><tr><td class="sym">SHSE.512880</td><td>券商</td><td>98</td><td>22.4%</td><td class="good">+0.27%</td><td>45%</td><td>-0.67%</td></tr><tr><td class="sym">SHSE.513050</td><td>中概互联</td><td>74</td><td>16.9%</td><td class="mid">-0.03%</td><td>54%</td><td>0.60%</td></tr><tr><td class="sym">SHSE.512010</td><td>医药</td><td>77</td><td>17.6%</td><td class="bad">-0.23%</td><td>43%</td><td>1.76%</td></tr><tr><td class="sym">SZSE.159920</td><td>恒生</td><td>117</td><td>26.8%</td><td class="bad">-0.62%</td><td>50%</td><td>1.38%</td></tr><tr><td class="sym">SHSE.588000</td><td>科创50</td><td>44</td><td>10.1%</td><td class="bad">-0.73%</td><td>39%</td><td>-0.40%</td></tr><tr><td class="sym">SHSE.512100</td><td>中证1000</td><td>43</td><td>9.8%</td><td class="bad">-1.37%</td><td>21%</td><td></td></tr></tbody></table>
+<p class="small">跟随度＝入选后未来 4 周相对池内均值的超额。正值说明"选中它之后它确实跑赢"，负值说明"选中它之后它跑输"。
+近两年一列为空表示样本不足 6 次。</p>
+</div>
+<p class="small" style="margin-top:16px">本页由 desk/universe_health.py 生成，只读。</p>
+</body></html>

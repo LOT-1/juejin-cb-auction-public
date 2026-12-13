@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分时七维 · 检验报告</title>
+<style>
+  :root{
+    --ink:#14161a; --ink2:#3d434d; --ink3:#767d88; --line:#e6e8ec;
+    --bg:#fbfbfa; --card:#fff; --good:#0f7b5f; --bad:#b3352c; --warn:#9a6b16;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Songti SC","Noto Serif SC",-apple-system,"PingFang SC","Microsoft YaHei",serif;
+    -webkit-font-smoothing:antialiased;line-height:1.75}
+  .wrap{max-width:880px;margin:0 auto;padding:52px 26px 96px}
+  .kicker{font-family:-apple-system,"PingFang SC",sans-serif;font-size:11px;letter-spacing:.22em;
+    color:var(--ink3);text-transform:uppercase}
+  h1{font-size:34px;line-height:1.32;margin:14px 0 10px;font-weight:600;letter-spacing:-.01em}
+  .sub{color:var(--ink2);font-size:15px;max-width:640px}
+  .meta{margin-top:20px;padding-top:16px;border-top:1px solid var(--line);
+    font-family:-apple-system,"PingFang SC",sans-serif;font-size:12.5px;color:var(--ink3);
+    display:flex;gap:26px;flex-wrap:wrap}
+  h2{font-size:19px;margin:56px 0 14px;font-weight:600;letter-spacing:.01em}
+  h2 .n{font-family:-apple-system,sans-serif;font-size:12px;color:var(--ink3);
+    letter-spacing:.16em;display:block;margin-bottom:6px;font-weight:500}
+  p{margin:0 0 14px;font-size:15.5px;color:var(--ink2)}
+  em{font-style:normal;background:linear-gradient(transparent 62%,#f2e6c8 62%);padding:0 2px;color:var(--ink)}
+  strong{font-weight:600;color:var(--ink)}
+  table{width:100%;border-collapse:collapse;margin:18px 0 8px;
+    font-family:-apple-system,"PingFang SC",sans-serif;font-size:13.5px;
+    font-variant-numeric:tabular-nums}
+  th{text-align:right;font-weight:500;color:var(--ink3);font-size:11.5px;letter-spacing:.08em;
+    padding:0 0 9px;border-bottom:1px solid var(--ink)}
+  th:first-child,td:first-child{text-align:left}
+  td{text-align:right;padding:9px 0;border-bottom:1px solid var(--line)}
+  td.p{color:var(--good)} td.n{color:var(--bad)} td.dim{color:var(--ink3)}
+  tr.hl td{background:#f7f6f2}
+  .cards{display:grid;grid-template-columns:1fr;gap:14px;margin:22px 0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:3px;padding:22px 24px}
+  .card .tag{font-family:-apple-system,sans-serif;font-size:10.5px;letter-spacing:.18em;
+    color:var(--ink3);text-transform:uppercase}
+  .card .big{font-family:-apple-system,"PingFang SC",sans-serif;font-size:27px;font-weight:600;
+    margin:10px 0 6px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .card .big.b{color:var(--bad)} .card .big.g{color:var(--good)} .card .big.w{color:var(--warn)}
+  .card .body{font-size:14px;color:var(--ink2);line-height:1.7}
+  .badges{display:flex;gap:10px;flex-wrap:wrap;margin:26px 0 0}
+  .bdg{font-family:-apple-system,sans-serif;font-size:12px;padding:6px 13px;border-radius:2px;
+    border:1px solid var(--line);background:#fff;color:var(--ink2)}
+  .bdg b{font-weight:600}
+  .bdg.g b{color:var(--good)} .bdg.r b{color:var(--bad)} .bdg.y b{color:var(--warn)}
+  .rules{counter-reset:r;margin:20px 0 0;padding:0;list-style:none}
+  .rules li{counter-increment:r;position:relative;padding:16px 0 16px 44px;
+    border-top:1px solid var(--line);font-size:15px;color:var(--ink2)}
+  .rules li::before{content:counter(r,decimal-leading-zero);position:absolute;left:0;top:17px;
+    font-family:-apple-system,sans-serif;font-size:11.5px;color:var(--ink3);letter-spacing:.1em}
+  .rules b{display:block;color:var(--ink);font-weight:600;margin-bottom:3px}
+  .foot{margin-top:66px;padding-top:18px;border-top:1px solid var(--line);
+    font-family:-apple-system,sans-serif;font-size:12px;color:var(--ink3)}
+  .quote{margin:26px 0;padding:18px 22px;border-left:2px solid var(--ink);background:#fff;
+    font-size:15px;color:var(--ink2)}
+  @media(min-width:720px){ .cards{grid-template-columns:1fr 1fr 1fr} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="kicker">Fourth Decade · Round 40</div>
+  <h1>分时七维：<br>一张讲义图，和它经受不住的三件事</h1>
+  <p class="sub">你发来的《强势分时七维看盘法》我先拆成可计算的量，再用 180 天 60 秒线、13 年日线逐一对照。结论不是"有用"或"没用"，而是：<strong>方向对，强度只有 0.2 个点；一旦当成开关，代价是十几个点。</strong></p>
+
+  <div class="meta">
+    <span>样本 · 15 只标的 × 29150 根 60 秒线 × 122 个交易日</span>
+    <span>长历史 · 2013–2026 日线 13678 个持有日</span>
+    <span>2026-12-06</span>
+  </div>
+
+  <div class="badges">
+    <span class="bdg g">0 轴 <b>有效 · +0.15~0.27pp</b></span>
+    <span class="bdg g">均价线 <b>10:30 后有效 · +0.09~0.25pp</b></span>
+    <span class="bdg r">综合 0–5 分 <b>无效 · ρ=0.021</b></span>
+    <span class="bdg r">盘中止损 <b>否决 · 7.36% 假破位</b></span>
+    <span class="bdg y">尾盘抢跑 <b>不采纳 · 中位为 0</b></span>
+  </div>
+
+  <h2><span class="n">01 / 哪个维度真的带信息</span>四个检查点，逐条测</h2>
+  <p>把"0 轴"翻译成当日涨跌、"均线"翻译成累计成交均价（VWAP），看检查点之后到收盘这一段的收益。单位：%。</p>
+
+  <table>
+    <thead>
+      <tr><th>检查点</th><th>站上 0 轴</th><th>跌破 0 轴</th><th>差</th><th>站上均价线</th><th>跌破均价线</th><th>差</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>10:00</td><td class="p">+0.071</td><td class="n">−0.080</td><td class="p">+0.152</td><td class="n">−0.027</td><td>+0.001</td><td class="n">−0.029</td></tr>
+      <tr class="hl"><td>10:30</td><td class="p">+0.187</td><td class="n">−0.078</td><td class="p">+0.265</td><td class="p">+0.088</td><td>+0.001</td><td class="p">+0.087</td></tr>
+      <tr><td>11:30</td><td class="p">+0.095</td><td class="n">−0.087</td><td class="p">+0.182</td><td class="p">+0.127</td><td class="n">−0.121</td><td class="p">+0.247</td></tr>
+      <tr><td>14:00</td><td class="p">+0.121</td><td class="n">−0.084</td><td class="p">+0.205</td><td class="p">+0.120</td><td class="n">−0.075</td><td class="p">+0.195</td></tr>
+    </tbody>
+  </table>
+  <p><strong>0 轴四个点都稳</strong>，强度 0.15–0.27 个百分点。<strong>均价线要到 10:30 之后才成立</strong>——讲义说"10 点在均价线上方即为强势"，方向对，时点早了半小时。</p>
+
+  <h2><span class="n">02 / 合起来用会怎样</span>综合打分反而失效</h2>
+  <table>
+    <thead><tr><th>10:00 综合分</th><th>0 分</th><th>1 分</th><th>2 分</th><th>3 分</th><th>4 分</th><th>斯皮尔曼</th></tr></thead>
+    <tbody>
+      <tr><td>之后到收盘</td><td class="p">+0.026</td><td class="n">−0.176</td><td class="p">+0.057</td><td class="n">−0.025</td><td class="p">+0.039</td><td class="dim">0.021</td></tr>
+    </tbody>
+  </table>
+  <p>五档收益没有单调性，<em>1 分档比 0 分档还差</em>。四个检查点里只有 11:30（0.112）与 14:00（0.105）勉强成形，而那时已经来不及做任何事。<strong>七个维度合起来，不如把其中两个拆开单用。</strong></p>
+
+  <div class="cards">
+    <div class="card">
+      <div class="tag">用来买 · 否</div>
+      <div class="big b">+0.39%</div>
+      <div class="body">等 10 点确认再买，单笔多付 0.39%（2019 起 234 笔买入，按权重）。买入日开盘→收盘 +0.432%、中位 +0.410%、57% 为正——<strong>买点必须贴着开盘</strong>。</div>
+    </div>
+    <div class="card">
+      <div class="tag">用来砍 · 更否</div>
+      <div class="big b">7.36%</div>
+      <div class="body">持有日中有 7.36% 盘中跌破 40 日线、收盘又收回，<strong>这些日子从最低价到收盘平均 +2.45%</strong>。早盘砍在低点，是这个策略最贵的错误。</div>
+    </div>
+    <div class="card">
+      <div class="tag">用来抢 · 不采纳</div>
+      <div class="big w">0.000%</div>
+      <div class="body">尾盘 14:55 执行可吃周末跳空，但跳空<strong>中位数为 0</strong>、正比例 48.7%，均值全靠 2024 一年；而信号提前一天，年化从 25.0% 掉到 19.5%。</div>
+    </div>
+  </div>
+
+  <h2><span class="n">03 / 为什么盘中止损看着像白捡</span>一根针，和七笔零</h2>
+  <p>180 天里"跌破 40 日线且低于均价线"触发 59 次，<strong>59 次收盘也全是破位，零假信号</strong>；组合层重放把卫星腿从 −1.38% 救到 +2.16%，回撤从 −6.31% 收窄到 −3.79%。看上去该立刻上线。</p>
+  <p>但独立事件只有 8 个。去掉 2026-07-13 中证 500 那一笔（卖后仍跌 2.64%），其余七笔平均只剩 <strong>−0.015%</strong>——增益全部来自一根尾部针。而 13 年日线说得很清楚：那 7.36% 的假破位，是在收盘才收回来的，10:30 那一刻看不出来。</p>
+  <div class="quote">180 天里没有假信号，不等于没有假信号；只是那半年里，没有一次是 10:30 破位、下午拉回来的。</div>
+
+  <h2><span class="n">04 / 落地</span>三条执行纪律，从经验变成数字</h2>
+  <ol class="rules">
+    <li><b>周五收盘定信号，周一开盘就买；09:35 下单不亏。</b>开盘后五分钟无系统性漂移（+0.047%，中位 0）。任何"等确认"平均多付 0.39%/笔。</li>
+    <li><b>止损只在收盘做。</b>盘中破位提前砍，13 年数据要赔十几个点；180 天里看着赚的那点，是一根针。</li>
+    <li><b>不尾盘抢跑、不提前定信号。</b>跳空均值虽正，中位为零；信号提前一天要付 5.5 个点年化（25.01 → 19.48）。</li>
+  </ol>
+
+  <h2><span class="n">05 / 账户现状</span>周一开盘前</h2>
+  <table>
+    <thead><tr><th>账户</th><th>净值</th><th>持仓</th><th>周一目标</th></tr></thead>
+    <tbody>
+      <tr><td>01 进攻-ST</td><td>1,000,000</td><td class="dim">空仓</td><td>红利 12% · 国债 88% · 黄金 0</td></tr>
+      <tr><td>02 稳健-ST</td><td>1,000,000</td><td class="dim">空仓</td><td>红利 51% · 国债 49% · 黄金 0</td></tr>
+    </tbody>
+  </table>
+  <p>沪深 300 收 4.080，52 周线 4.605（−11.4%），<strong>急跌闸关着，两盘卫星仓位为 0</strong>；红利 512890 仍在 200 日线上方 5.1%，02 的红利腿继续保留。体检 18 项 0 失败。</p>
+
+  <div class="foot">
+    生产代码本轮零改动。不动的理由写在第四十轮里：能证明"不该改"，比改一个更值钱——因为后者会在下一次行情里悄悄还回去。
+  </div>
+</div>
+</body>
+</html>

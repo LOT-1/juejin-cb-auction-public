@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>双盘策略升级 · v9 / v71 · 2026-12-09</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@400;600;700;900&family=Noto+Sans+SC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root{
+  --bg:#061019; --panel:#0a1722; --panel2:#0d1d2a; --line:rgba(255,255,255,.10);
+  --text:#e7f1f2; --muted:#8fa6ad; --dim:#5e737b;
+  --cyan:#6fe7d2; --amber:#ffb45e; --red:#ff6b6b; --green:#8fe388;
+  --serif:"Noto Serif SC",serif; --sans:"Noto Sans SC",sans-serif; --mono:"JetBrains Mono",monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:radial-gradient(1200px 700px at 85% -10%,rgba(111,231,210,.10),transparent 60%),radial-gradient(900px 600px at 10% 20%,rgba(255,180,94,.06),transparent 55%),linear-gradient(180deg,#061019 0%,#07131d 45%,#050d14 100%);color:var(--text);font-family:var(--sans);font-size:15px;line-height:1.8;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.35;z-index:-1;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:48px 48px}
+a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:1180px;margin:0 auto;padding:0 26px}
+nav{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);background:rgba(6,16,25,.82);border-bottom:1px solid var(--line)}
+.nav-inner{max-width:1180px;margin:0 auto;padding:14px 26px;display:flex;align-items:center;gap:18px;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:12px;letter-spacing:.18em;color:var(--muted)}
+.brand b{color:var(--cyan);font-weight:600}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap}
+.navlinks a{font-size:12px;color:var(--muted);padding:6px 10px;border-radius:999px;border:1px solid transparent}
+.navlinks a:hover{color:var(--text);border-color:var(--line);text-decoration:none}
+header.pad{padding:78px 0 42px}
+.kicker{font-family:var(--mono);font-size:11px;letter-spacing:.28em;color:var(--amber);text-transform:uppercase;margin-bottom:18px}
+h1{font-family:var(--serif);font-weight:900;font-size:clamp(38px,6vw,76px);line-height:1.12;letter-spacing:-.035em;max-width:1000px}
+h1 span{color:var(--cyan);display:inline-block;position:relative}
+h1 span::after{content:"";position:absolute;left:0;right:0;bottom:6px;height:12px;background:rgba(111,231,210,.14);z-index:-1}
+.lead{margin-top:24px;max-width:850px;color:var(--muted);font-size:16px;line-height:1.9}
+.lead strong{color:var(--text);font-weight:500}
+.meta{margin-top:26px;display:flex;gap:10px;flex-wrap:wrap;font-family:var(--mono);font-size:11px;color:var(--dim)}
+.meta span{border:1px solid var(--line);padding:5px 9px;border-radius:4px}
+section{padding:45px 0;border-top:1px solid var(--line)}
+.sec-head{display:flex;align-items:flex-start;gap:14px;margin-bottom:28px}
+.sec-no{font-family:var(--mono);font-size:12px;color:var(--amber);letter-spacing:.1em;padding-top:8px;min-width:34px}
+.sec-title{font-family:var(--serif);font-weight:700;font-size:clamp(24px,3vw,34px);line-height:1.3}
+.sec-sub{color:var(--muted);font-size:13px;margin-top:6px}
+.grid{display:grid;gap:14px}.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+.card{background:linear-gradient(180deg,rgba(13,29,42,.85),rgba(8,20,29,.85));border:1px solid var(--line);border-radius:12px;padding:22px}
+.card:hover{border-color:rgba(111,231,210,.28);transition:.3s}
+.kpi{display:flex;flex-direction:column;gap:8px}
+.kpi .lab{font-family:var(--mono);font-size:10px;letter-spacing:.16em;color:var(--dim);text-transform:uppercase}
+.kpi .val{font-family:var(--serif);font-size:30px;font-weight:700;line-height:1.1}
+.kpi .note{font-size:12px;color:var(--muted)}
+.kpi .val.cy{color:var(--cyan)}.kpi .val.am{color:var(--amber)}.kpi .val.rd{color:var(--red)}.kpi .val.gr{color:var(--green)}
+.tag{display:inline-block;font-family:var(--mono);font-size:10px;letter-spacing:.08em;padding:3px 7px;border-radius:3px;border:1px solid var(--line);color:var(--muted)}
+.tag.cy{color:var(--cyan);border-color:rgba(111,231,210,.3);background:rgba(111,231,210,.06)}
+.tag.am{color:var(--amber);border-color:rgba(255,180,94,.3);background:rgba(255,180,94,.06)}
+.tag.rd{color:var(--red);border-color:rgba(255,107,107,.3);background:rgba(255,107,107,.06)}
+.tag.gr{color:var(--green);border-color:rgba(143,227,136,.3);background:rgba(143,227,136,.06)}
+h3{font-family:var(--serif);font-weight:700;font-size:19px;margin-bottom:10px;line-height:1.5}
+p{color:var(--muted);margin-bottom:12px}p strong{color:var(--text);font-weight:500}
+.quote{border-left:2px solid var(--amber);padding:14px 0 14px 18px;margin:18px 0;color:var(--text);font-family:var(--serif);font-size:18px;line-height:1.8}
+.quote small{display:block;margin-top:8px;font-family:var(--mono);font-size:10px;color:var(--dim);letter-spacing:.08em}
+table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0 4px}
+th,td{text-align:left;padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--dim);text-transform:uppercase;font-weight:400}
+td{color:var(--muted)}td strong{color:var(--text);font-weight:500}
+td .num{font-family:var(--mono);color:var(--text)}
+.note{font-size:11px;color:var(--dim);line-height:1.7}
+.code{font-family:var(--mono);font-size:11px;color:var(--cyan);background:rgba(111,231,210,.06);border:1px solid rgba(111,231,210,.18);border-radius:4px;padding:1px 5px}
+.ok{border:1px solid rgba(111,231,210,.22);background:rgba(111,231,210,.05);border-radius:10px;padding:18px;color:#d8fffa}.ok b{color:#fff}
+.warn{border:1px solid rgba(255,107,107,.25);background:rgba(255,107,107,.06);border-radius:10px;padding:18px;color:#ffd7d7}.warn b{color:#fff}
+.list{margin:8px 0 0 18px;color:var(--muted);font-size:13px}.list li{margin:7px 0}.list li strong{color:var(--text);font-weight:500}
+.bar-row{display:grid;grid-template-columns:150px 1fr 62px;align-items:center;gap:12px;margin:11px 0;font-size:12px;color:var(--muted)}
+.bar-track{height:8px;background:rgba(255,255,255,.06);border-radius:999px;overflow:hidden}
+.bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--cyan),rgba(111,231,210,.3))}
+.bar-fill.am{background:linear-gradient(90deg,var(--amber),rgba(255,180,94,.25))}
+.bar-fill.rd{background:linear-gradient(90deg,var(--red),rgba(255,107,107,.22))}
+.bar-num{font-family:var(--mono);text-align:right;color:var(--text);font-size:11px}
+.src{font-family:var(--mono);font-size:10px;color:var(--dim);margin-top:8px;line-height:1.8;word-break:break-all}
+footer{border-top:1px solid var(--line);padding:34px 0 60px;color:var(--dim);font-size:11px}
+footer .row{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+@media(max-width:860px){.g2,.g3,.g4{grid-template-columns:1fr}.navlinks{display:none}header.pad{padding:52px 0 30px}.bar-row{grid-template-columns:110px 1fr 50px}}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-inner">
+    <div class="brand"><b>TWO BOOKS</b> / 双盘升级</div>
+    <div class="navlinks"><a href="#today">今天</a><a href="#why">为什么换</a><a href="#s02">02 v9</a><a href="#s01">01 v71</a><a href="#exec">执行</a><a href="#v10">边界</a><a href="#plan">明日</a></div>
+  </div>
+</nav>
+
+<header class="pad wrap">
+  <div class="kicker">FROM RULES TO STATES / 2026.12.09 / SHANGHAI</div>
+  <h1>从“规则表”<br><span>走到“状态机”</span></h1>
+  <p class="lead">
+    这次不是再往策略里塞指标。02 换成<strong>有正期望的低开均值回归</strong>，01 拆成<strong>首板回调、弱转强、龙头首阴</strong>等多情景小仓，并把“报单=持仓”的旧执行问题彻底拆掉。
+    一句话：<strong>弱市不强行追涨，强市不放弃确认；频率用在看见和退出，不用在手痒。</strong>
+  </p>
+  <div class="meta">
+    <span>2026-12-09 13:20 CST</span><span>01 / v71</span><span>02 / v9</span><span>LIVE PAPER</span><span>NO FORCED TRADE</span>
+  </div>
+</header>
+
+<main class="wrap">
+
+<section id="today">
+  <div class="sec-head"><div class="sec-no">00</div><div><div class="sec-title">今天已经落地了什么</div><div class="sec-sub">不是方案，是现场动作。02 已切换，01 已写回、明日生效。</div></div></div>
+  <div class="grid g4">
+    <div class="card kpi"><span class="lab">02 · 旧仓切换</span><span class="val rd">-0.79%</span><span class="note">118007 以 143.449 卖出；高开 +4.05% 那笔没有继续扛</span></div>
+    <div class="card kpi"><span class="lab">02 · 今日新开</span><span class="val">0</span><span class="note">13:05 已过低开入场窗；指数不弱，v9 不强行交易</span></div>
+    <div class="card kpi"><span class="lab">01 · 今日运行</span><span class="val am">v69</span><span class="note">两笔 T+1 持仓仍由旧进程接管；v71 明日 09:35 生效</span></div>
+    <div class="card kpi"><span class="lab">01 · v71 新模块</span><span class="val cy">S3+S4+S5</span><span class="note">首板回调、弱转强、龙头首阴，全部小仓、次日兑现</span></div>
+  </div>
+  <div class="ok" style="margin-top:14px"><b>现场核对：</b>01 净值 996,400.00，持仓 603169（72,000 股 @6.5895，现价 6.32，浮亏 -19,402）与 002456（50,200 股 @6.3353，现价 6.36，浮盈 +1,240）；02 切换后净值 998,410.53，持仓已清空。两个账户都没有未完成委托。</div>
+</section>
+
+<section id="why">
+  <div class="sec-head"><div class="sec-no">01</div><div><div class="sec-title">为什么旧逻辑必须换</div><div class="sec-sub">不是感觉，是三组可复核的数字。</div></div></div>
+  <div class="grid g3">
+    <div class="card"><span class="tag rd">02 旧 v8</span><h3>高开追涨是负期望</h3><p>190 只活跃转债、2024-01 至 2026-12-08 的日线代理：<strong>gap 的横截面 IC = -0.1409</strong>。开盘 gap 最高分位 Q4 的 open→close 平均 <strong>-0.2146%</strong>；最低分位 Q0 是 <strong>+0.1818%</strong>。<strong>旧 v8 在弱市找正涨幅、正动量、放量，正好站在负期望一侧。</strong></p><div class="bar-row"><span>Q0 最低开</span><div class="bar-track"><div class="bar-fill" style="width:66%"></div></div><span class="bar-num">+0.18%</span></div><div class="bar-row"><span>Q4 最高开</span><div class="bar-track"><div class="bar-fill rd" style="width:4%"></div></div><span class="bar-num">-0.21%</span></div></div>
+    <div class="card"><span class="tag rd">01 旧 A</span><h3>首板打板，次日期望为负</h3><p>2018 年以来 93,005 个首板样本：<strong>首板次日期望 -0.59%/次，二板 -2.00%，三板 -3.16%</strong>；2025 年普通营业部打板成功率约 44%，20cm 首板炸板率 60%+。<strong>首板封板不再是“进攻”，而是负期望的噪音。</strong></p><div class="bar-row"><span>首板次日</span><div class="bar-track"><div class="bar-fill rd" style="width:18%"></div></div><span class="bar-num">-0.59%</span></div><div class="bar-row"><span>二板次日</span><div class="bar-track"><div class="bar-fill rd" style="width:40%"></div></div><span class="bar-num">-2.00%</span></div><div class="bar-row"><span>三板次日</span><div class="bar-track"><div class="bar-fill rd" style="width:55%"></div></div><span class="bar-num">-3.16%</span></div></div>
+    <div class="card"><span class="tag cy">可做的事</span><h3>低开均值回归是唯一稳定为正</h3><p>同一样本里，只有“指数弱市 + 低开 -3.0%~-0.5% + 价格 90-140 + 20 日均额≥2000 万”这一条在样本内稳定为正：<strong>374 笔、胜率 62.3%、单笔净 +0.392%、总收益 +7.60%、最大回撤 -0.63%</strong>。它不是暴利，但它是可重复的。</p><div class="bar-row"><span>单笔净期望</span><div class="bar-track"><div class="bar-fill" style="width:39%"></div></div><span class="bar-num">+0.392%</span></div><div class="bar-row"><span>胜率</span><div class="bar-track"><div class="bar-fill" style="width:62%"></div></div><span class="bar-num">62.3%</span></div><div class="bar-row"><span>最大回撤</span><div class="bar-track"><div class="bar-fill am" style="width:6%"></div></div><span class="bar-num">-0.63%</span></div></div>
+  </div>
+  <div class="quote">“不是所有行情都要做。弱市里最贵的动作，是强行找一个理由买进去。”<small>— v9 的总原则</small></div>
+</section>
+
+<section id="s02">
+  <div class="sec-head"><div class="sec-no">02</div><div><div class="sec-title">02 ***ST：可转债 v9</div><div class="sec-sub">100 万 · T+0 · 弱市低开均值回归 · 最多 2 只 · 单票 5%</div></div></div>
+  <div class="grid g4" style="margin-bottom:14px">
+    <div class="card kpi"><span class="lab">SAMPLE</span><span class="val">374 笔</span><span class="note">2024-01—2026-12-08</span></div>
+    <div class="card kpi"><span class="lab">WIN RATE</span><span class="val cy">62.3%</span><span class="note">单笔净 +0.392%</span></div>
+    <div class="card kpi"><span class="lab">TOTAL RETURN</span><span class="val gr">+7.60%</span><span class="note">最大回撤 -0.63%</span></div>
+    <div class="card kpi"><span class="lab">TODAY</span><span class="val am">0 新开</span><span class="note">13:05 已过入场窗；弱市才做</span></div>
+  </div>
+  <div class="split" style="display:grid;grid-template-columns:1.05fr .95fr;gap:16px">
+    <div class="card">
+      <h3>信号：只做“低开 + 弱市 + 流动性”</h3>
+      <table>
+        <tr><th>条件</th><th>阈值</th></tr>
+        <tr><td><strong>指数状态</strong></td><td>沪深 300 收盘 &lt; MA20，且 MA20 五日斜率 &lt;0</td></tr>
+        <tr><td><strong>低开幅度</strong></td><td>-3.0% ≤ gap ≤ -0.5%</td></tr>
+        <tr><td><strong>价格</strong></td><td>90–140 元；不接高价、不接低价</td></tr>
+        <tr><td><strong>流动性</strong></td><td>20 日日均成交额 ≥ 2,000 万；点差 ≤0.6%</td></tr>
+        <tr><td><strong>入场确认</strong></td><td>09:35–10:30；现价不高于开盘 +0.5%，不跌破开盘 -3%</td></tr>
+        <tr><td><strong>排序</strong></td><td>-gap + 0.10×量比 + 0.10×MA20 折价 + 0.05×昨日振幅；只排序，不硬砍</td></tr>
+        <tr><td><strong>仓位</strong></td><td>最多 2 只，每只 5%，总仓 10%</td></tr>
+      </table>
+      <p class="note">这不是“每天必须交易”。指数不弱、或开盘没有合格低开，就空仓；空仓是策略的一部分。</p>
+    </div>
+    <div class="card">
+      <h3>退出：T+0 的边界，不拿“转债不会退市”当护身符</h3>
+      <ul class="list">
+        <li><strong>止损：</strong>-3%；买入即挂保护，跌破就走。</li>
+        <li><strong>止盈：</strong>+3%；不追求卖在最高点。</li>
+        <li><strong>收盘：</strong>14:55 强平；不留隔夜。</li>
+        <li><strong>旧仓：</strong>v8 遗留仓标记 legacy，13:05 切换时先卖，不按 v9 的 -3% 硬扛。</li>
+        <li><strong>容量：</strong>只做流动性前 120 只；单笔不追高、不打板。</li>
+      </ul>
+      <p class="note">今天 118007 就是旧 v8 的高开追涨仓：昨收 144.165、今开 150.000（gap +4.05%），11:26 以 144.663 追入，13:05 以 143.449 切出。v9 不会买它。</p>
+    </div>
+  </div>
+  <div class="warn" style="margin-top:14px"><b>为什么不是“高频满仓”：</b>转债 T+0 允许频繁，但容量受流动性、点差、日内振幅约束；v9 用“弱市 + 低开 + 2 只 5%”换取正期望，而不是用频率换手续费。要更高频，必须接 1 分钟/5 分钟/盘口数据，不能靠日线代理自欺。</div>
+</section>
+
+<section id="s01">
+  <div class="sec-head"><div class="sec-no">03</div><div><div class="sec-title">01 **ST：A 股多情景 v71</div><div class="sec-sub">100 万 · T+1 · 五种情景分开定价 · 首板不再无脑打</div></div></div>
+  <div class="grid g4" style="margin-bottom:14px">
+    <div class="card kpi"><span class="lab">A · 2–3 板</span><span class="val">2 只</span><span class="note">单票 16%；首板从 A 移除</span></div>
+    <div class="card kpi"><span class="lab">S3 · 首板回调</span><span class="val cy">3×10%</span><span class="note">14:25–14:50；次日 09:35 兑现</span></div>
+    <div class="card kpi"><span class="lab">S4 · 弱转强</span><span class="val am">2×10%</span><span class="note">09:45–10:30；昨日炸板今日翻红</span></div>
+    <div class="card kpi"><span class="lab">S5 · 龙头首阴</span><span class="val rd">1×10%</span><span class="note">10:30–14:30；仅 3 板以上</span></div>
+  </div>
+  <div class="card" style="margin-bottom:14px">
+    <table>
+      <tr><th style="width:8%">情景</th><th style="width:22%">触发</th><th style="width:12%">系统状态</th><th>执行方式</th></tr>
+      <tr><td><strong>S1 首板封板</strong></td><td>昨日/今日首板，封板</td><td><span class="tag rd">不追</span></td><td>A 引擎已移除首板；首板只通过 S3 的回调买，不在涨停价排队。</td></tr>
+      <tr><td><strong>S2a 炸板回封</strong></td><td>炸板后重新封回</td><td><span class="tag am">观察</span></td><td>需要 L2 回封确认；当前不自动执行，只记录候选。避免“封一下又炸”的假回封。</td></tr>
+      <tr><td><strong>S2b 炸板出货</strong></td><td>炸板后弱承接、放量下</td><td><span class="tag rd">否决</span></td><td>A 排除 zbc&gt;0 的票；不接“开过板还在高位”的票。</td></tr>
+      <tr><td><strong>S3 首板回调</strong></td><td>昨日首板，今日 -3%~+3% 缩量回踩不破前低</td><td><span class="tag gr">实盘</span></td><td>14:25–14:50，3 只 ×10%；次日 09:35–09:55 兑现；止损 -3%。</td></tr>
+      <tr><td><strong>S4 弱转强</strong></td><td>昨日炸板，今日翻红、站上昨收、量能承接</td><td><span class="tag gr">实盘</span></td><td>09:45–10:30，2 只 ×10%；止损 -3%；次日兑现。</td></tr>
+      <tr><td><strong>S5 龙头首阴</strong></td><td>昨日 3 板及以上，今日 -5%~0 首阴</td><td><span class="tag gr">实盘</span></td><td>10:30–14:30，1 只 ×10%；止损 -3%；次日兑现。</td></tr>
+      <tr><td><strong>S6 核按钮</strong></td><td>高位股跌停/近跌停</td><td><span class="tag am">只研究</span></td><td>不自动接；需要盘口与跌停撬板数据，当前不执行。</td></tr>
+      <tr><td><strong>S7 一字板</strong></td><td>一字涨停/无量</td><td><span class="tag rd">不做</span></td><td>买不到，买到就是接盘；剔除。</td></tr>
+      <tr><td><strong>S8 20cm/30cm</strong></td><td>创业板/科创板首板</td><td><span class="tag rd">不做</span></td><td>20cm 首板炸板率 60%+；不接首板，只做 2–3 板确认。</td></tr>
+      <tr><td><strong>S9 龙虎榜净卖出</strong></td><td>席位净卖 ≥3000 万</td><td><span class="tag rd">否决</span></td><td>沿用 hot_money 的 veto；净买只加分，不当持有理由。</td></tr>
+    </table>
+  </div>
+  <div class="grid g2">
+    <div class="card"><h3>为什么 S3 是核心，而不是又一个“打板”</h3><p>华安证券 2026 首板回调研究：样本内 2021–2023 年化 15.42%、夏普 0.98、回撤 -9.69%；样本外 2024–2025 年化 <strong>20.72%</strong>、夏普 <strong>1.13</strong>、回撤 <strong>-8.99%</strong>，<strong>91% 的交易只持 1 天</strong>，买入端“回调上限 +3%”单项贡献 +18.3%。<strong>这正好是 T+1 能做的：今天尾盘买回调，明天早盘兑现。</strong></p><div class="src">来源：华安证券首板回调研究（公开摘要）<a href="https://www.163.com/dy/article/KOEU3TSG05568W0A.html" target="_blank" rel="noopener">163.com</a></div></div>
+    <div class="card"><h3>执行层：把“刚买就卖”从根上拆掉</h3><ul class="list"><li><strong>报单≠持仓：</strong><code>_buy</code> 只写 <span class="code">pending</span> 与 <span class="code">pending_meta</span>，柜台成交后 <span class="code">_sync_state</span> 才建档。</li><li><strong>T+1：</strong>当天新仓，<span class="code">_exit_prev</span> / <span class="code">_stop_loss</span> 都跳过；次日 09:35 后才处理。</li><li><strong>卖出：</strong>用买一价限价，不用低于跌停价的“假成交”价；成交由持仓消失确认。</li><li><strong>旧仓：</strong>启动只清“状态日期不是今天”的隔夜仓，不杀当日仓。</li></ul></div>
+  </div>
+</section>
+
+<section id="exec">
+  <div class="sec-head"><div class="sec-no">04</div><div><div class="sec-title">v10 边界：不是所有复杂化都叫升级</div><div class="sec-sub">先承认哪些还没做到，再谈下一步。</div></div></div>
+  <div class="grid g3">
+    <div class="card"><span class="tag rd">负结果</span><h3>日线特征做元标签，AUC &lt; 0.5</h3><p>在 v9 的 374 笔交易上，用 8 个开盘已知的日线特征做逻辑回归，严格 walk-forward：2024→2025 AUC <strong>0.426</strong>，2024–2025→2026 AUC <strong>0.483</strong>。<strong>低于 0.5 说明这些特征没有增量信息，模型只是拟合噪声，不能上线。</strong></p></div>
+    <div class="card"><span class="tag am">排序器</span><h3>多因子只做排序，不做硬砍</h3><p>gap、价格甜点 110–125、MA20 折价、量比、日内波幅做 z-score 等权，取前 50%：<strong>187 笔、胜率 65.8%、单笔 +0.53%、总收益 +4.92%</strong>；对比 v9 原始 <strong>374 笔、62.3%、+0.392%、+7.60%</strong>。单笔提高，但交易数腰斩、总收益下降。<strong>所以只做排序，不做硬过滤。</strong></p></div>
+    <div class="card"><span class="tag cy">下一步</span><h3>要更高频，必须接分钟级数据</h3><p>v10 的 L2 主信号、L3 确认、L4 元标签、L5 组合、L6 执行，需要 1 分钟/5 分钟/逐笔/盘口/正股/转股溢价/强赎数据。<strong>当前 Windows 只有日线缓存 + current 快照；没有这些数据，就不假装有。</strong>先把 v9/v71 跑稳，再接分钟级。</p></div>
+  </div>
+  <div class="warn" style="margin-top:14px"><b>明确不承诺：</b>不承诺每天赚钱，不承诺弱市一定上涨，不承诺高频一定跑赢。系统承诺的是：<strong>正期望才下注、错了小亏、对了让利润跑、任何一天都不把账户打穿。</strong></div>
+</section>
+
+<section id="plan">
+  <div class="sec-head"><div class="sec-no">05</div><div><div class="sec-title">明日运行清单</div><div class="sec-sub">09:35—14:55，两个账户各就各位。</div></div></div>
+  <div class="grid g2">
+    <div class="card"><h3>02 v9 · 可转债</h3><ul class="list"><li><strong>09:35：</strong>重建 120 只日线缓存；判断沪深 300 是否弱市。</li><li><strong>09:35–10:30：</strong>只在弱市扫描 gap -3.0%~-0.5%、价格 90–140、20 日均额≥2000 万；最多 2 只 ×5%。</li><li><strong>盘中：</strong>-3% 止损 / +3% 止盈 / 14:55 强平。</li><li><strong>不做：</strong>高开追涨、正动量追强、满仓高频、隔夜。</li></ul></div>
+    <div class="card"><h3>01 v71 · A 股</h3><ul class="list"><li><strong>09:35：</strong>处理昨日仓；A 只做 2–3 板主线的 2 只 ×16%。</li><li><strong>09:45–10:30：</strong>S4 弱转强，昨日炸板今日翻红，2 只 ×10%。</li><li><strong>10:30–14:30：</strong>S5 龙头首阴，昨日 3 板以上，1 只 ×10%。</li><li><strong>14:25–14:50：</strong>S3 首板回调，3 只 ×10%；次日 09:35 兑现。</li><li><strong>风控：</strong>总仓≤85%；日亏 5% 停新开；T+1 当天不卖。</li></ul></div>
+  </div>
+  <div class="ok" style="margin-top:14px"><b>下一步：</b>先让 v9/v71 跑满 5 个交易日，按模块统计真实成交、滑点、胜率、盈亏比；不足 12 笔的模块不调参。然后再接 1 分钟数据做 v10，不用日线特征硬凹 ML。</div>
+</section>
+
+</main>
+
+<footer class="wrap">
+  <div class="row"><span>TWO BOOKS / 双盘策略升级 · 2026-12-09 13:20 CST</span><span>01 v71 · 02 v9 · LIVE PAPER</span></div>
+  <div class="row" style="margin-top:8px"><span>数据口径：190 只活跃转债日线代理（2024-01—2026-12-08）、2018 年以来 93,005 个首板样本、华安证券首板回调公开摘要、2025 年龙虎榜百强统计。</span></div>
+</footer>
+
+</body>
+</html>
+

@@ -1,0 +1,19 @@
+{
+  "as_of": "2026-12-04",
+  "broker": "某券商 ****",
+  "cash": 6.72,
+  "holdings": [
+    {"symbol": "SIM.S0001", "name": "示例标的A", "qty": 4000, "cost": 8.000, "kind": "stock"},
+    {"symbol": "SIM.S0002", "name": "示例标的B", "qty": 500, "cost": 30.000, "kind": "stock"},
+    {"symbol": "SIM.C0001", "name": "示例转债A", "qty": 10, "cost": 100.000, "kind": "cb"},
+    {"symbol": "SIM.C0002", "name": "示例转债B", "qty": 10, "cost": 100.000, "kind": "cb"},
+    {"symbol": "SIM.S0003", "name": "示例标的C", "qty": 100, "cost": 5.240, "kind": "stock"}
+  ],
+  "rules": {
+    "max_stock_weight": 0.30,
+    "max_cb_weight": 0.10,
+    "min_cash": 0.15,
+    "max_etf_weight": 0.30,
+    "max_etf_single": 0.15
+  }
+}

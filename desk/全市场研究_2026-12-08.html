@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>全市场研究 · 2026-12-08</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@400;600;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap">
+<style>
+:root{
+  --paper:#f7f5ef; --ink:#191b1d; --muted:#6f6a60; --line:#dbd5c6;
+  --accent:#0e5a47; --warn:#9c3a2a; --soft:#efece3;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:"Noto Sans SC",-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+  font-weight:400; font-size:15.5px; line-height:1.85;
+  font-variant-numeric:tabular-nums; letter-spacing:.01em;
+}
+.page{max-width:980px;margin:0 auto;padding:72px 44px 96px}
+.kicker{font-size:11.5px;letter-spacing:.22em;color:var(--muted);text-transform:uppercase;margin-bottom:22px}
+h1{
+  font-family:"Noto Serif SC","Songti SC",Georgia,serif;
+  font-size:44px;line-height:1.32;font-weight:600;margin:0 0 26px;letter-spacing:.01em;
+}
+h1 em{font-style:normal;color:var(--accent)}
+.meta{display:flex;flex-wrap:wrap;gap:10px 30px;font-size:12.5px;color:var(--muted);padding-bottom:26px;border-bottom:1px solid var(--ink)}
+.meta b{font-weight:500;color:var(--ink)}
+h2{
+  font-family:"Noto Serif SC","Songti SC",Georgia,serif;
+  font-size:23px;font-weight:600;margin:64px 0 8px;padding-top:22px;border-top:1px solid var(--line);
+  letter-spacing:.01em;
+}
+h2 .num{color:var(--accent);font-size:13px;letter-spacing:.18em;display:block;margin-bottom:8px;font-family:"Noto Sans SC",sans-serif;font-weight:500}
+h3{font-size:16px;font-weight:600;margin:34px 0 10px;letter-spacing:.02em}
+h3 .tag{font-size:11px;font-weight:500;letter-spacing:.1em;padding:2px 7px;border:1px solid currentColor;border-radius:2px;margin-left:10px;vertical-align:2px}
+.no{color:var(--warn)} .yes{color:var(--accent)}
+p{margin:10px 0}
+.lead{font-size:17px;line-height:1.9;color:#2a2c2e;margin:20px 0 8px}
+.small{font-size:13px;color:var(--muted);line-height:1.75}
+.verdict{margin:26px 0 10px;padding:0;list-style:none;counter-reset:v}
+.verdict li{counter-increment:v;position:relative;padding:14px 0 14px 46px;border-top:1px solid var(--line);font-size:15.5px;line-height:1.85}
+.verdict li:last-child{border-bottom:1px solid var(--line)}
+.verdict li::before{
+  content:counter(v,decimal-leading-zero);position:absolute;left:0;top:15px;
+  font-family:"Noto Serif SC",serif;font-size:12px;color:var(--accent);letter-spacing:.08em;
+}
+.verdict b{font-weight:600}
+.verdict .fig{font-weight:600;color:var(--accent)}
+.verdict .fig.warn{color:var(--warn)}
+table.tbl{width:100%;border-collapse:collapse;margin:16px 0 8px;font-size:13.5px;line-height:1.6}
+.tbl th{
+  text-align:left;font-weight:500;font-size:11.5px;letter-spacing:.08em;color:var(--muted);
+  padding:0 10px 8px;border-bottom:1px solid var(--ink);white-space:nowrap;
+}
+.tbl td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl td.n,.tbl th.n{text-align:right;font-variant-numeric:tabular-nums}
+.tbl tr:last-child td{border-bottom:1px solid var(--line)}
+.tbl td.hi{color:var(--accent);font-weight:600}
+.tbl td.lo{color:var(--warn)}
+.tbl td.dim{color:var(--muted)}
+.note{margin:10px 0 0;padding:12px 16px;background:var(--soft);border-left:2px solid var(--accent);font-size:13px;line-height:1.8;color:#3b3d3f}
+.note.warn{border-left-color:var(--warn)}
+.chart{margin:22px 0 6px;padding:16px 16px 8px;background:#fff;border:1px solid var(--line)}
+.chart svg{display:block}
+.cap{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.7}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:26px;margin-top:18px}
+.box{background:#fff;border:1px solid var(--line);padding:18px 20px}
+.box .t{font-size:12px;letter-spacing:.14em;color:var(--muted);margin-bottom:8px}
+.box .g{font-family:"Noto Serif SC",serif;font-size:30px;font-weight:600;line-height:1.2;color:var(--accent)}
+.box .g.warn{color:var(--warn)}
+.box .d{font-size:12.5px;color:var(--muted);margin-top:6px}
+ul.plain{margin:10px 0;padding-left:20px}
+ul.plain li{margin:5px 0}
+code{font-family:"Cascadia Mono",Consolas,monospace;font-size:12.5px;background:#ede9de;padding:1px 5px;border-radius:2px}
+.footer{margin-top:70px;padding-top:18px;border-top:1px solid var(--ink);font-size:12px;color:var(--muted);line-height:1.9}
+@media (max-width:720px){
+  .page{padding:40px 20px 64px}
+  h1{font-size:30px}
+  .split{grid-template-columns:1fr}
+  table.tbl{font-size:12px}
+  .tbl th,.tbl td{padding-left:6px;padding-right:6px}
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+<div class="kicker">量化研究 · 全市场体检 · 内部</div>
+<h1>5224 只股票，四条路线，<br><em>和一次前视体检</em></h1>
+<div class="meta">
+  <span>2026-12-08 凌晨</span>
+  <span>数据 <b>2019-01-02 — 2026-12-07</b></span>
+  <span>样本 <b>5224 只 A 股 · 1923 个交易日</b></span>
+  <span>口径 <b>前复权日线</b></span>
+</div>
+
+<p class="lead">这一轮把研究范围从 10 只 ETF 扩到全市场，目的不是找新策略，是先回答一个问题：过去否掉的那些方向，究竟是样本太小，还是真不成立。结论是四条路线里两条彻底不成立、两条只能当温度计，而顺手查出的一处前视偏差，把昨天刚上的一道闸打回了原形。</p>
+
+<ul class="verdict">
+  <li><b>宽度择时、个股因子，两族都不成立。</b>20 组宽度择时全部跑输；12-1 动量 top20 是 <span class="fig warn">−8.6%</span>，低波 30 只 <span class="fig">+4.9%</span>，都跑不过随机 20 只的 <span class="fig">+12.8%</span>。</li>
+  <li><b>唯一站得住的结构是涨停接力。</b>首板次日 <span class="fig">+1.77%</span>、4 板以上 <span class="fig">+4.02%</span>，胜率从 57.4% 单调升到 69.8%。但它统计的是收盘对收盘，封板买不进、高开滑点都没算，只能当情绪温度计。</li>
+  <li><b>昨天加的"免费的红利闸"是前视幻觉。</b>把"当天收盘站上均线"改成"昨天收盘站上均线"，01 盘从 <span class="fig">21.20%</span> 掉到 <span class="fig warn">19.72%</span>，02 盘从 <span class="fig">17.22%</span> 掉到 <span class="fig warn">13.33%</span>。闸已拆。</li>
+  <li><b>诚实基准落定：</b>01 盘 <span class="fig">21.63% / −9.42% / 2.30</span>，02 盘 <span class="fig">18.57% / −10.46% / 1.78</span>。拆闸后的第一版是 21.20 / 17.22，随后把一部分债腿换成带闸的黄金、02 的波动预算放回 28%，才走到这两个数。02 的账面回撤从 −6.5% 修正为 −10.5%，这不是策略变差，是把不属于它的钱退回去。</li>
+</ul>
+
+<h2><span class="num">SECTION 01</span>数据底座：5224 只，七年半</h2>
+
+<p>先解决"看不见全市场"的问题。之前所有结论都建立在 10 只 ETF 上，池子小到任何一次换池都能改写结论。这轮用掘金 SDK 把全 A 股拉了一遍，落在本机 <code>quant_sim\data_all\</code>。</p>
+
+<table class="tbl">
+  <thead><tr><th>项</th><th>实际情况</th></tr></thead>
+  <tbody>
+    <tr><td>标的</td><td>5224 只，沪深主板 / 创业板 / 科创板；北交所 358 只抓取失败，整段剔除</td></tr>
+    <tr><td>区间</td><td>2019-01-02 — 2026-12-07，1923 个交易日</td></tr>
+    <tr><td>字段</td><td>开高低收、成交量、成交额，前复权</td></tr>
+    <tr><td>抓取</td><td>8 线程 24 分钟；单只首次 0.84 秒，命中缓存 0.13 秒</td></tr>
+    <tr><td>宽表</td><td>收盘 36.3 MB、成交额 47.1 MB，1923 × 5224</td></tr>
+    <tr><td>全量宽度日更</td><td>约 2 分钟，能进盘前流程</td></tr>
+  </tbody>
+</table>
+
+<div class="note warn">
+<b>三个必须先说清的硬伤。</b>一是库里只有在市股票，退市的那些没进来，任何横截面回测都带幸存者偏差；二是前复权把除权做成了价格跳跃，库里有 74 个单日涨跌幅超过 ±100% 的异常值（最极端的 000670 单日 +488%），做因子前必须清洗；三是没有涨跌停与停牌的可成交性约束，涨停板上的价格是"看得见买不到"。<br>
+所以这个库只用来回答"某个方向值不值得做"，不用来估精确收益。下面所有数字，凡是来自全市场库的，都按这个前提读。
+</div>
+
+<h2><span class="num">SECTION 02</span>四条路线，两条死、两条只能当温度计</h2>
+
+<h3>2.1 全市场宽度择时<span class="tag no">否</span></h3>
+<p>把"全 A 股站上 60 日线的比例"接进卫星腿，试了三种接法、20 组参数：乘法调仓、定仓、和二值驱动。</p>
+
+<table class="tbl">
+  <thead><tr><th>口径</th><th class="n">01 年化</th><th class="n">回撤</th><th class="n">卡玛</th><th class="n">02 年化</th><th class="n">回撤</th><th class="n">卡玛</th></tr></thead>
+  <tbody>
+    <tr><td>基准（旧口径）</td><td class="n">22.10%</td><td class="n">−8.96%</td><td class="n">2.47</td><td class="n">19.41%</td><td class="n">−6.50%</td><td class="n">2.99</td></tr>
+    <tr><td>宽度乘 0.30</td><td class="n">20.24%</td><td class="n">−7.78%</td><td class="n">2.60</td><td class="n">18.50%</td><td class="n">−6.47%</td><td class="n">2.86</td></tr>
+    <tr><td>宽度定仓</td><td class="n lo">13.58%</td><td class="n">−11.81%</td><td class="n lo">1.15</td><td class="n">—</td><td class="n">—</td><td class="n">—</td></tr>
+  </tbody>
+</table>
+<p class="small">基准那行是旧口径（含后文要拆的前视），只用来做相对比较，绝对值不可引用。乘法版卡玛抬了 0.13，年化掉 1.9 个点；定仓版直接崩 8.5 个点。对一个要赚钱的账户，这两条都不成立。</p>
+
+<p>顺手验了一件事：能不能用"成交额前 300 / 500 / 800 / 1200 只"代替全市场算宽度。答案是不能——与全量口径的相关只有 0.85 ~ 0.93，闸门判定一致率 81% ~ 88%，省下的两分钟会换来 12% 的判定错误。</p>
+
+<h3>2.2 个股层面的动量 / 反转 / 低波<span class="tag no">否</span></h3>
+<p>月度调仓，流动性 ≥ 5000 万、价格 ≥ 2 元、剔除 ST 与北交所。每一族都跑"带闸"和"无闸"两版。</p>
+
+<table class="tbl">
+  <thead><tr><th>策略</th><th class="n">年化（带闸）</th><th class="n">年化（无闸）</th></tr></thead>
+  <tbody>
+    <tr><td>随机 20 只（基准线）</td><td class="n hi">+12.79%</td><td class="n dim">—</td></tr>
+    <tr><td>12-1 动量 top20</td><td class="n lo">−8.56%</td><td class="n lo">−22.63%</td></tr>
+    <tr><td>20 日反转</td><td class="n lo">−3.39%</td><td class="n lo">−1.83%</td></tr>
+    <tr><td>60 日反转</td><td class="n lo">−2.60%</td><td class="n">+3.05%</td></tr>
+    <tr><td>5 日反转</td><td class="n lo">−4.20%</td><td class="n lo">−5.78%</td></tr>
+    <tr><td>低波 30 只</td><td class="n dim">—</td><td class="n">+4.95%</td></tr>
+    <tr><td>低波 + 低换手</td><td class="n dim">—</td><td class="n lo">−0.76%</td></tr>
+  </tbody>
+</table>
+<p class="small">IC 也确认同一件事：6 个月动量对后 21 日收益的 Spearman IC 是 −0.021（349 期），top40 前瞻 21 日 −0.66%，bottom40 是 +0.56%。A 股个股层面，动量是负的，反转也不正。</p>
+
+<div class="note">
+这一族全否的意义不在数字，在于它解释了"为什么只做 ETF"。个股上没有可复现的选股 alpha，10 只 ETF 的轮动不是偷懒，是唯一在样本内外部站得住的东西。
+</div>
+
+<h3>2.3 涨停与连板结构<span class="tag yes">留（观察）</span></h3>
+<p>剔 ST 后 5032 只，按次日收盘对当日收盘统计溢价。</p>
+
+<table class="tbl">
+  <thead><tr><th>结构</th><th class="n">样本</th><th class="n">次日均值</th><th class="n">中位</th><th class="n">胜率</th></tr></thead>
+  <tbody>
+    <tr><td>首板</td><td class="n">81,232</td><td class="n">+1.77%</td><td class="n">+1.11%</td><td class="n">57.4%</td></tr>
+    <tr><td>2 板</td><td class="n">14,185</td><td class="n">+2.38%</td><td class="n">+2.35%</td><td class="n">59.0%</td></tr>
+    <tr><td>3 板</td><td class="n">4,843</td><td class="n">+3.20%</td><td class="n">+6.97%</td><td class="n">64.4%</td></tr>
+    <tr><td>4 板及以上</td><td class="n">5,257</td><td class="n hi">+4.02%</td><td class="n">+9.97%</td><td class="n hi">69.8%</td></tr>
+  </tbody>
+</table>
+<p class="small">接力效应是单调的：板越高，次日越强，胜率越高。近一年日均涨停 71.2 家，最高连板高度均值 5.05。但这是"收盘买、次日收盘卖"的账，没有封板买不进的概率，也没有高开滑点——所以只登记为情绪温度计，不写进策略。</p>
+
+<h3>2.4 宽度分桶：越低越好<span class="tag yes">留（背景）</span></h3>
+
+<div class="chart">
+<svg viewBox="0 0 880 250" width="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="全A股站上60日线比例"><line x1="46" y1="222.0" x2="866" y2="222.0" stroke="#d9d3c4"/><text x="38" y="226.0" font-size="11" fill="#8a867c" text-anchor="end">0%</text><line x1="46" y1="158.6" x2="866" y2="158.6" stroke="#d9d3c4"/><text x="38" y="162.6" font-size="11" fill="#8a867c" text-anchor="end">20%</text><line x1="46" y1="95.2" x2="866" y2="95.2" stroke="#d9d3c4"/><text x="38" y="99.2" font-size="11" fill="#8a867c" text-anchor="end">40%</text><line x1="46" y1="31.8" x2="866" y2="31.8" stroke="#d9d3c4"/><text x="38" y="35.8" font-size="11" fill="#8a867c" text-anchor="end">60%</text><path d="M 46.0,222.0 46.0,-86.3 54.8,86.2 63.6,169.6 72.5,147.1 81.3,103.3 90.1,114.1 98.9,108.2 107.7,113.1 116.5,155.0 125.4,-8.5 134.2,67.7 143.0,95.9 151.8,156.6 160.6,120.4 169.4,97.0 178.3,23.5 187.1,-51.6 195.9,-16.9 204.7,154.6 213.5,146.0 222.3,103.1 231.2,130.3 240.0,161.6 248.8,130.2 257.6,65.3 266.4,81.9 275.2,35.0 284.1,40.3 292.9,91.4 301.7,50.1 310.5,111.2 319.3,142.3 328.2,30.4 337.0,-3.5 345.8,164.5 354.6,118.5 363.4,140.2 372.2,193.8 381.1,102.2 389.9,-26.7 398.7,-3.8 407.5,111.9 416.3,187.4 425.1,146.5 434.0,26.0 442.8,129.4 451.6,-17.3 460.4,-21.4 469.2,77.4 478.0,133.2 486.9,105.4 495.7,65.2 504.5,30.7 513.3,114.8 522.1,112.7 530.9,98.1 539.8,38.0 548.6,93.1 557.4,202.0 566.2,151.0 575.0,79.8 583.8,33.4 592.7,95.4 601.5,166.1 610.3,139.6 619.1,118.0 627.9,-93.7 636.8,-85.8 645.6,-76.4 654.4,125.3 663.2,150.1 672.0,75.4 680.8,72.4 689.7,120.8 698.5,60.8 707.3,-34.6 716.1,-23.2 724.9,-26.4 733.7,63.6 742.6,65.6 751.4,92.2 760.2,91.1 769.0,18.6 777.8,-9.5 786.6,150.6 795.5,86.1 804.3,124.1 813.1,146.3 821.9,158.2 830.7,37.5 839.5,62.1 848.4,184.7 857.2,164.4 866.0,177.4 866.0,222.0" fill="rgba(15,91,72,0.10)" stroke="none"/><polyline points="46.0,-86.3 54.8,86.2 63.6,169.6 72.5,147.1 81.3,103.3 90.1,114.1 98.9,108.2 107.7,113.1 116.5,155.0 125.4,-8.5 134.2,67.7 143.0,95.9 151.8,156.6 160.6,120.4 169.4,97.0 178.3,23.5 187.1,-51.6 195.9,-16.9 204.7,154.6 213.5,146.0 222.3,103.1 231.2,130.3 240.0,161.6 248.8,130.2 257.6,65.3 266.4,81.9 275.2,35.0 284.1,40.3 292.9,91.4 301.7,50.1 310.5,111.2 319.3,142.3 328.2,30.4 337.0,-3.5 345.8,164.5 354.6,118.5 363.4,140.2 372.2,193.8 381.1,102.2 389.9,-26.7 398.7,-3.8 407.5,111.9 416.3,187.4 425.1,146.5 434.0,26.0 442.8,129.4 451.6,-17.3 460.4,-21.4 469.2,77.4 478.0,133.2 486.9,105.4 495.7,65.2 504.5,30.7 513.3,114.8 522.1,112.7 530.9,98.1 539.8,38.0 548.6,93.1 557.4,202.0 566.2,151.0 575.0,79.8 583.8,33.4 592.7,95.4 601.5,166.1 610.3,139.6 619.1,118.0 627.9,-93.7 636.8,-85.8 645.6,-76.4 654.4,125.3 663.2,150.1 672.0,75.4 680.8,72.4 689.7,120.8 698.5,60.8 707.3,-34.6 716.1,-23.2 724.9,-26.4 733.7,63.6 742.6,65.6 751.4,92.2 760.2,91.1 769.0,18.6 777.8,-9.5 786.6,150.6 795.5,86.1 804.3,124.1 813.1,146.3 821.9,158.2 830.7,37.5 839.5,62.1 848.4,184.7 857.2,164.4 866.0,177.4" fill="none" stroke="#0f5b48" stroke-width="1.8"/><line x1="46" y1="111.1" x2="866" y2="111.1" stroke="#9d3b2b" stroke-dasharray="5 4" stroke-width="1"/><text x="862" y="105.1" font-size="11" fill="#9d3b2b">0.35 闸线</text><text x="134.2" y="242" font-size="11" fill="#8a867c" text-anchor="middle">2020</text><text x="240.0" y="242" font-size="11" fill="#8a867c" text-anchor="middle">2021</text><text x="345.8" y="242" font-size="11" fill="#8a867c" text-anchor="middle">2022</text><text x="451.6" y="242" font-size="11" fill="#8a867c" text-anchor="middle">2023</text><text x="557.4" y="242" font-size="11" fill="#8a867c" text-anchor="middle">2024</text><text x="663.2" y="242" font-size="11" fill="#8a867c" text-anchor="middle">2025</text><text x="769.0" y="242" font-size="11" fill="#8a867c" text-anchor="middle">2026</text><circle cx="866.0" cy="177.4" r="4" fill="#0f5b48"/><text x="860.0" y="165.4" font-size="12" font-weight="600" fill="#0f5b48">14.1%</text></svg>
+<div class="cap">全 A 股站上 60 日线的比例，月度末值，2019-01 至 2026-12。当前 <b>14.1%</b>，历史区间 6.3% — 99.6%。</div>
+</div>
+
+<table class="tbl">
+  <thead><tr><th>b60 分桶</th><th class="n">前瞻 20 日沪深300</th><th class="n">胜率</th><th class="n">样本天数</th></tr></thead>
+  <tbody>
+    <tr><td>0 — 20%</td><td class="n hi">+1.27%</td><td class="n hi">55.7%</td><td class="n">181</td></tr>
+    <tr><td>20 — 35%</td><td class="n">+0.06%</td><td class="n dim">—</td><td class="n dim">—</td></tr>
+    <tr><td>35 — 50%</td><td class="n">+0.08%</td><td class="n">52.0%</td><td class="n dim">—</td></tr>
+    <tr><td>50 — 65%</td><td class="n lo">−0.45%</td><td class="n lo">42.2%</td><td class="n dim">—</td></tr>
+    <tr><td>65 — 100%</td><td class="n lo">−0.60%</td><td class="n lo">38.0%</td><td class="n dim">—</td></tr>
+  </tbody>
+</table>
+<p class="small">宽度越低，未来 20 日越好，而且单调。当前 14.1% 落在历史最优桶里，同时 b20 只有 21.5%、涨跌比 0.43——市场内部极弱。这条只当背景：它和 2.1 的乘法择时是同一份同期信息，做成交易规则就变成追涨杀跌。</p>
+
+<h2><span class="num">SECTION 03</span>一次前视体检：那道"免费的闸"并不免费</h2>
+
+<p>12-07 给核心红利腿加了一道 200 日线闸：跌破就把红利份额让给国债。当时六格回测全好——年化升、回撤降、可声明池也升，看起来是一份白拿的礼物。为了排除前视，把信号从"当天收盘站上均线就当天生效"改成滞后一天，礼物当场消失。</p>
+
+<div class="split">
+  <div class="box"><div class="t">同日口径（错误）</div><div class="g">132.0%</div><div class="d">红利腿 2019 以来累计收益，收盘价当天就当信号</div></div>
+  <div class="box"><div class="t">滞后一天（诚实） / 买入持有</div><div class="g warn">49.5% / 102.0%</div><div class="d">开盘前只知昨天收盘；不设闸一直拿着是 102.0%</div></div>
+</div>
+
+<p>差距不是小数点：<b>这道闸在诚实口径下比不设闸还差 52 个点</b>。原因很朴素：200 日线闸的全部信息在当天收盘价上，把收盘价当信号，等于收盘前就知道答案；而红利低波 2019 年以来穿越 200 日线 65 次，平均一年 8.1 次，每次都给了一次"提前知道"的机会。</p>
+
+<h3>滞后一天后的闸矩阵</h3>
+<table class="tbl">
+  <thead><tr><th>闸的组合</th><th class="n">01 年化 / 回撤 / 卡玛</th><th class="n">02 年化 / 回撤 / 卡玛</th></tr></thead>
+  <tbody>
+    <tr><td>双闸全关</td><td class="n">21.12% / −9.44% / 2.24</td><td class="n">17.05% / −11.09% / 1.54</td></tr>
+    <tr><td>只留黄金 60 日闸</td><td class="n hi">21.20% / −9.44% / 2.25</td><td class="n hi">17.22% / −10.93% / 1.58</td></tr>
+    <tr><td>只留红利 200 日闸</td><td class="n lo">19.63% / −9.64% / 2.04</td><td class="n lo">13.16% / −13.83% / 0.95</td></tr>
+    <tr><td>双闸（昨日现役）</td><td class="n lo">19.72% / −9.57% / 2.06</td><td class="n lo">13.33% / −13.67% / 0.97</td></tr>
+    <tr><td>红利闸 + 宽度 0.35 / 0.40</td><td class="n lo">19.76% / −10.06% / 1.96</td><td class="n lo">13.97% / −13.67% / 1.02</td></tr>
+  </tbody>
+</table>
+
+<div class="note">
+<b>处理：</b>红利闸拆掉（<code>risk_ma 200 → 0</code>），黄金 60 日闸保留——它在滞后口径下仍是 +0.08（01）、+0.17（02）个点，方向为正但幅度很小，不承担主逻辑，只当一条保险丝。<br>
+必须同时承认：过去几天所有含核心腿的对照数字都带这 1 天前视，包括那句"免费的红利"。它们只能作相对比较，不能再当预期收益。
+</div>
+
+<h2><span class="num">SECTION 04</span>拆闸之后，权重该不该动</h2>
+
+<p>闸一拆，核心腿的性价比变了，原来的核心/卫星配比要重扫一遍。下面是滞后口径、去掉红利闸、保留黄金闸之后的 64 组。</p>
+
+<div class="split">
+<div>
+<h3>01 进攻盘（卫星波动预算 30%）</h3>
+<table class="tbl">
+  <thead><tr><th>核心权重</th><th class="n">年化</th><th class="n">回撤</th><th class="n">卡玛</th><th class="n">OOS 卡玛</th></tr></thead>
+  <tbody>
+    <tr><td>0.10</td><td class="n">23.75%</td><td class="n lo">−12.05%</td><td class="n">1.97</td><td class="n">2.20</td></tr>
+    <tr><td>0.20</td><td class="n">22.49%</td><td class="n">−10.51%</td><td class="n">2.14</td><td class="n">2.36</td></tr>
+    <tr><td>0.25</td><td class="n">21.85%</td><td class="n">−9.73%</td><td class="n hi">2.25</td><td class="n">2.45</td></tr>
+    <tr><td>0.30（现役）</td><td class="n hi">21.20%</td><td class="n">−9.44%</td><td class="n hi">2.25</td><td class="n hi">2.54</td></tr>
+    <tr><td>0.40</td><td class="n">19.88%</td><td class="n">−9.07%</td><td class="n">2.19</td><td class="n">2.76</td></tr>
+    <tr><td>0.60</td><td class="n">17.19%</td><td class="n">−8.50%</td><td class="n">2.02</td><td class="n">2.95</td></tr>
+  </tbody>
+</table>
+</div>
+<div>
+<h3>02 稳健盘（卫星波动预算 22%）</h3>
+<table class="tbl">
+  <thead><tr><th>核心权重</th><th class="n">年化</th><th class="n">回撤</th><th class="n">卡玛</th><th class="n">OOS 卡玛</th></tr></thead>
+  <tbody>
+    <tr><td>0.10</td><td class="n">20.93%</td><td class="n">−10.32%</td><td class="n">2.03</td><td class="n">2.04</td></tr>
+    <tr><td>0.20</td><td class="n">20.26%</td><td class="n">−10.24%</td><td class="n">1.98</td><td class="n">2.24</td></tr>
+    <tr><td>0.30</td><td class="n">19.55%</td><td class="n">−10.25%</td><td class="n">1.91</td><td class="n">2.46</td></tr>
+    <tr><td>0.40</td><td class="n">18.81%</td><td class="n">−10.31%</td><td class="n">1.82</td><td class="n">2.73</td></tr>
+    <tr><td>0.60（现役）</td><td class="n hi">17.22%</td><td class="n">−10.93%</td><td class="n">1.58</td><td class="n">2.09</td></tr>
+  </tbody>
+</table>
+</div>
+</div>
+
+<p><b>01 不动。</b>卡玛在 0.25 ~ 0.30 之间见顶，0.10 能把年化做到 23.75%，代价是回撤放到 −12%；对 150 万的进攻盘，2.25 的卡玛已是拐点，再往激进走只是加杠杆。</p>
+
+<p><b>02 想降到 0.40，被否。</b>表面看它三项全好：18.81% / −10.31% / 1.82，比现役的 17.22% / −10.93% / 1.58 每一项都强。但把逐年拆开，增益集中在两年：</p>
+
+<table class="tbl">
+  <thead><tr><th>年份</th><th class="n">2019</th><th class="n">2020</th><th class="n">2021</th><th class="n">2022</th><th class="n">2023</th><th class="n">2024</th><th class="n">2025</th><th class="n">2026</th></tr></thead>
+  <tbody>
+    <tr><td>核心 0.60（现役）</td><td class="n">15.45</td><td class="n">31.65</td><td class="n">21.30</td><td class="n">3.34</td><td class="n">4.92</td><td class="n">19.73</td><td class="n">26.97</td><td class="n">9.65</td></tr>
+    <tr><td>核心 0.40</td><td class="n">12.71</td><td class="n hi">43.05</td><td class="n">23.45</td><td class="n">3.23</td><td class="n lo">1.38</td><td class="n">18.15</td><td class="n hi">35.67</td><td class="n">10.50</td></tr>
+    <tr><td>差</td><td class="n lo">−2.74</td><td class="n hi">+11.40</td><td class="n">+2.15</td><td class="n">−0.11</td><td class="n lo">−3.54</td><td class="n">−1.58</td><td class="n hi">+8.70</td><td class="n">+0.85</td></tr>
+  </tbody>
+</table>
+<p class="small">八年的差是 −2.74 / +11.40 / +2.15 / −0.11 / −3.54 / −1.58 / +8.70 / +0.85：四涨四跌，正负全押在 2020 与 2025 两年。这是牛市里卫星腿的 beta，不是结构优势，按"单年贡献不采纳"的规矩否掉，02 维持 0.60。</p>
+
+<p><b>拆闸本身不是单年。</b>02 盘拆掉红利闸后逐年 7 涨 1 跌（只有 2021 是 −2.1 个点），01 盘是 6 涨 2 跌且跌幅都在 1 个点内，这才是有资格落地的改动。</p>
+
+<h3>4.2 第二轮：债腿换黄金，02 波动预算回 28%</h3>
+<p>债腿的年化只有 2% 上下，黄金带上 60 日闸之后是"有保险的趋势资产"。核心内部配比因此重扫：01 试了 10 组，02 试了 7 组，两个盘都指向"多给黄金一点"。</p>
+
+<table class="tbl">
+  <thead><tr><th>01 核心：红利 / 国债 / 黄金</th><th class="n">年化</th><th class="n">回撤</th><th class="n">卡玛</th><th class="n">OOS 卡玛</th></tr></thead>
+  <tbody>
+    <tr><td>0.60 / 0.25 / 0.15（上一版）</td><td class="n">21.20%</td><td class="n">−9.44%</td><td class="n">2.25</td><td class="n">2.54</td></tr>
+    <tr><td>0.60 / 0.20 / 0.20</td><td class="n">21.42%</td><td class="n">−9.41%</td><td class="n">2.28</td><td class="n">2.53</td></tr>
+    <tr><td>0.60 / 0.15 / 0.25（现役）</td><td class="n hi">21.63%</td><td class="n">−9.42%</td><td class="n hi">2.30</td><td class="n">2.52</td></tr>
+    <tr><td>0.60 / 0.10 / 0.30</td><td class="n">21.85%</td><td class="n">−9.52%</td><td class="n">2.29</td><td class="n">2.52</td></tr>
+    <tr><td>0.50 / 0.35 / 0.15（对照组）</td><td class="n">20.88%</td><td class="n">−9.06%</td><td class="n">2.30</td><td class="n">2.50</td></tr>
+  </tbody>
+</table>
+<p class="small">黄金 15% → 25% 的逐年增量是 +0.56 / +0.62 / −0.41 / +0.10 / +0.24 / +0.39 / +1.83 / +0.23：七年小幅为正，只有 2021 是 −0.41。不是押某一年，也不是押黄金会涨——债腿那份收益太低，换成有 60 日闸的黄金，风险预算几乎没动（回撤 −9.44% → −9.42%）。</p>
+
+<table class="tbl">
+  <thead><tr><th>02 核心配比 / 波动预算</th><th class="n">年化</th><th class="n">回撤</th><th class="n">卡玛</th><th class="n">OOS 卡玛</th></tr></thead>
+  <tbody>
+    <tr><td>0.85 / 0 / 0.15，22%（上一版）</td><td class="n">17.22%</td><td class="n">−10.93%</td><td class="n">1.58</td><td class="n">2.09</td></tr>
+    <tr><td>0.85 / 0 / 0.15，28%</td><td class="n">18.43%</td><td class="n">−10.96%</td><td class="n">1.68</td><td class="n">2.17</td></tr>
+    <tr><td>0.80 / 0 / 0.20，28%（现役）</td><td class="n hi">18.57%</td><td class="n hi">−10.46%</td><td class="n hi">1.78</td><td class="n hi">2.31</td></tr>
+    <tr><td>0.80 / 0 / 0.20，32%</td><td class="n">18.90%</td><td class="n">−10.49%</td><td class="n">1.80</td><td class="n">2.33</td></tr>
+    <tr><td>0.80 / 0 / 0.20，36%</td><td class="n">18.93%</td><td class="n">−10.68%</td><td class="n">1.77</td><td class="n">2.34</td></tr>
+  </tbody>
+</table>
+<p class="small">0.32 以后进入平台、回撤开始回升，所以取 0.28 不取峰值。两项叠加后逐年差是 +0.05 / +4.65 / +1.20 / +0.16 / −0.02 / +1.07 / +3.33 / +0.75：七年为正，2023 只是 −0.02，不是单年堆出来的。</p>
+
+<p><b>02 的核心权重仍然不动。</b>新配比下把核心降到 0.40 能到 20.70% / −10.21% / 2.03，比现役高 2.1 个点，但逐年差是 −2.76 / +14.06 / +3.39 / −0.16 / −3.59 / −1.10 / +9.36 / +1.06：正负全押在 2020 与 2025，和 12-07 那次一样，按"单年贡献不采纳"否掉。02 的定位是六成核心打底，这个身份比 2 个点的年化值钱。</p>
+
+<h2><span class="num">SECTION 05</span>已经改了哪些，怎么验的</h2>
+
+<ul class="plain">
+  <li><code>desk/strategy_v51.py</code>：两盘 <code>risk_ma 200 → 0</code>；01 核心配比改 <code>(0.60, 0.15, 0.25)</code>，02 改 <code>(0.80, 0.00, 0.20)</code>、波动预算 <code>0.22 → 0.28</code>。</li>
+  <li><code>01 母本 main.py</code>：<code>RISK_GATE_MA = 0</code>、<code>CORE_PARTS = (0.60, 0.15, 0.25)</code>，注释写明前视证据与逐年分布。</li>
+  <li><code>gen_02_v51.py</code> 同步派生 02，两份代码 917 行、差异 4 处，全部是身份与权重常量。</li>
+  <li><code>desk/health.py</code> 期望值改成 21.63 / 18.57，<code>策略看板.html</code> 已重跑；<code>review_day.py</code> 里"01 补红利闸"那一节改成"拆闸"的诚实版本。</li>
+</ul>
+
+<table class="tbl">
+  <thead><tr><th>校验项</th><th>结果</th></tr></thead>
+  <tbody>
+    <tr><td>开工前自检 18 项</td><td class="hi">0 失败 0 提示</td></tr>
+    <tr><td>两盘代码正文比对</td><td>差异 4 行，均为预期常量</td></tr>
+    <tr><td>账户净值</td><td>01 1,501,696 元 / 02 1,504,391 元</td></tr>
+    <tr><td>行情完整性</td><td>14 只标的全到 2026-12-07</td></tr>
+    <tr><td>持仓漂移</td><td>两盘 2 只持仓都在池内</td></tr>
+  </tbody>
+</table>
+
+<h3>今天的闸门状态（12-08 开盘前）</h3>
+<ul class="plain">
+  <li>沪深300 <b>4.063</b> 对 200 日线 <b>4.605</b>：卫星闸仍关，不新开仓——这是"怎么不交易了"的全部原因，不是策略改坏了。</li>
+  <li>黄金 <b>7.663</b> 对 60 日线 <b>8.254</b>：黄金腿让给国债，核心变成红利 + 国债。</li>
+  <li>红利 <b>1.249</b> 对 200 日线 <b>1.185</b>：在线上方；但因为黄金也在闸下，01 的核心今天仍是红利 18% + 国债 12%，一股不用动；02 的核心从 51/9 变成 48/12，开盘会小幅调一次。</li>
+</ul>
+
+<h2><span class="num">SECTION 06</span>还欠的账</h2>
+<ul class="plain">
+  <li>ETF 全量清单没进库：akshare 的 ETF 接口返回失败，这一轮的全市场库只有股票。要用 <code>SEC_TYPE_FUND</code> 拿 2766 只再按流动性筛，是下一步。</li>
+  <li>幸存者偏差与涨跌停约束没解决，所以个股因子的结论只在"否决"这一层可信，不能反过来当选股依据。</li>
+  <li>"可声明窄基"的期望值仍是旧口径，等这轮改完要重算，暂时从看板撤下，避免拿旧数字对新实盘。</li>
+  <li>实盘某券商那 5 笔卖出仍未执行，那边是真钱，和仿真盘无关。</li>
+  <li>大潘老师那节课仍没进去：小鹅通要微信扫码或手机验证码，PC 端走不通。</li>
+</ul>
+
+<div class="footer">
+数据与脚本：<code>quant_sim\data_all\</code>（抓取、宽表、宽度、结构、因子）、<code>quant_sim\desk\</code>（择时、闸矩阵、权重扫描、本页生成器）。<br>
+本页由 <code>desk/mk_report.py</code> 生成，只读；策略口径以 <code>desk/strategy_v51.py</code> 与两个 <code>main.py</code> 为准。所有收益为回测口径，含 0.12% 单边成本，不含冲击成本与容量约束。
+</div>
+
+</div>
+</body>
+</html>

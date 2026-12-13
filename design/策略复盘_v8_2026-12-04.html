@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>策略复盘 2026-12-04</title>
+<style>
+  :root{--ink:#1a1a1a;--mut:#6b6b6b;--line:#e4e4e0;--bg:#fbfaf7;--up:#b3261e;--down:#1f6f43;--hl:#f3efe4}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font-family:"Songti SC","Source Han Serif SC",Georgia,"Microsoft YaHei",serif;
+       line-height:1.85;font-size:15.5px}
+  .wrap{max-width:820px;margin:0 auto;padding:56px 28px 80px}
+  h1{font-size:30px;line-height:1.35;margin:0 0 6px;letter-spacing:.5px}
+  .sub{color:var(--mut);font-size:13px;letter-spacing:.4px;margin-bottom:28px}
+  .lede{font-size:17px;line-height:1.9;background:var(--hl);padding:18px 22px;border-left:3px solid #c9b98a;margin:0 0 40px}
+  h2{font-size:19px;margin:44px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line);font-weight:600}
+  h2 .no{color:var(--mut);font-weight:400;font-size:14px;margin-right:8px}
+  p{margin:12px 0}
+  .mut{color:var(--mut)}
+  table{width:100%;border-collapse:collapse;margin:18px 0 8px;font-size:14px;
+        font-family:"Helvetica Neue",Arial,"Microsoft YaHei",sans-serif}
+  th{text-align:left;font-weight:500;color:var(--mut);border-bottom:1px solid var(--line);padding:8px 6px;font-size:12.5px;letter-spacing:.3px}
+  td{padding:8px 6px;border-bottom:1px solid #efefec;font-variant-numeric:tabular-nums}
+  td.num,th.num{text-align:right}
+  .up{color:var(--up)}
+  .down{color:var(--down)}
+  .row-hl td{background:#f7f4ea;font-weight:600}
+  .note{font-size:13px;color:var(--mut);margin:6px 0 0}
+  ul{margin:12px 0;padding-left:22px}
+  li{margin:7px 0}
+  .box{border:1px solid var(--line);background:#fff;padding:18px 22px;margin:18px 0}
+  .box h3{margin:0 0 8px;font-size:15px;font-weight:600}
+  code{font-family:Consolas,Menlo,monospace;font-size:13px;background:#f2f0eb;padding:1px 5px;border-radius:3px}
+  .foot{margin-top:56px;padding-top:16px;border-top:1px solid var(--line);color:var(--mut);font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>策略复盘</h1>
+<div class="sub">2026-12-04 深夜 ｜ 掘金仿真 ｜ **ST / ***ST 两盘</div>
+
+<p class="lede">这一轮没有再拧参数。先查出一个让所有历史回测结论作废的口径错误，然后把"仓位"这条从来没动过的线动了一刀。一句话结论：<b>这策略不是没赚到钱，是在场时间太短；九年里七年跑赢沪深300，输的两年都是普涨大反弹。</b></p>
+
+<h2><span class="no">一</span>先把之前的数字作废</h2>
+
+<p>一直引用的 <b>年化 14.7%、回撤 −19.3%</b> 是错的。</p>
+
+<p>错在一个很隐蔽的地方：周线重采样时，春节、国庆那种整周休市的周次会产生整行 NaN。均线计算吃到一个 NaN 之后，后面 39 周全是 NaN；而 NaN 和价格比较，结果恒为 False——等于"没跌破"。实测 445 个周次里有 302 周（68%）的 40 周线是 NaN，风控在这三分之二的时间里根本没有生效。</p>
+
+<p>线上跑着的 <code>main.py</code> 那一行恰好写着 <code>dropna</code>，它一直是对的；错的是所有回测脚本——它们用一份"风控半失效"的数据算出了漂亮的成绩，还被我引用了好几轮。</p>
+
+<div class="box">
+  <h3>修正后的真实基线</h3>
+  <p style="margin:4px 0">全期年化 <b>11.7%</b> ｜ 最大回撤 <b>−20.2%</b> ｜ 样本内 13.3% ｜ 样本外 10.6%</p>
+  <p class="note">旧口径下那份"样本外 4.6%、回撤 −31.1%"才是它在真实世界里该有的样子——大跌时没真正撤出去。</p>
+</div>
+
+<h2><span class="no">二</span>风控均线 40 周 → 52 周（v7）</h2>
+
+<p>在修好的口径上重扫一遍，26 / 40 / 52 周对应的全期年化是 8.9% → 11.7% → 12.7%，单调往上。选 52 不选 56 或 64，理由不是它最高（56 周有 13.6%），而是：</p>
+
+<ul>
+  <li>48 到 56 周是一整段平台，不是尖峰；60 周后掉下去、64 周又跳上来，参数不稳。</li>
+  <li>下跌年份 2018、2022 跟 40 周完全一致，最大回撤也一样是 −20.2%。</li>
+  <li>代价只有 2020 大牛年少赚 4 个点，换来 2021–2024 四年从 <b>−1.8%</b> 变成 <b>+9.2%</b>。</li>
+  <li>56/64 周在样本内更高，但它靠的是"更多时间待在权益里"，样本外反而掉到 9.4%~9.6%，不如 40 周——这种优势不可信。</li>
+</ul>
+
+<h2><span class="no">三</span>逐年对照：它到底有没有跑赢</h2>
+
+<table>
+  <tr><th>年份</th><th class="num">策略</th><th class="num">沪深300</th><th class="num">超额</th></tr>
+  <tr><td>2018</td><td class="num down">−5.5%</td><td class="num down">−19.0%</td><td class="num up">+13.5%</td></tr>
+  <tr><td>2019</td><td class="num up">+21.6%</td><td class="num up">+38.6%</td><td class="num down">−17.0%</td></tr>
+  <tr><td>2020</td><td class="num up">+70.3%</td><td class="num up">+29.1%</td><td class="num up">+41.2%</td></tr>
+  <tr><td>2021</td><td class="num up">+8.2%</td><td class="num down">−4.0%</td><td class="num up">+12.3%</td></tr>
+  <tr><td>2022</td><td class="num up">+2.7%</td><td class="num down">−20.1%</td><td class="num up">+22.8%</td></tr>
+  <tr><td>2023</td><td class="num down">−4.2%</td><td class="num down">−9.8%</td><td class="num up">+5.5%</td></tr>
+  <tr><td>2024</td><td class="num up">+2.7%</td><td class="num up">+17.3%</td><td class="num down">−14.6%</td></tr>
+  <tr><td>2025</td><td class="num up">+32.5%</td><td class="num up">+20.9%</td><td class="num up">+11.6%</td></tr>
+  <tr><td>2026 至今</td><td class="num up">+1.2%</td><td class="num down">−11.9%</td><td class="num up">+13.1%</td></tr>
+</table>
+<p class="note">口径：52 周风控、单只上限 85%（本轮 v8），日频复利，成本单边 0.12%。</p>
+
+<p>九年里七年赢，输的两年是 2019 和 2024——都是普涨的急速反弹年。它的钱是靠"确认趋势后再上车"赚的，这种年份它一定上得慢，这是方法的固有代价，不是 bug。</p>
+
+<p><b>2021 到 2024 四年，策略累计 +9.4%，同期沪深300 −18.8%，差了 28 个百分点。</b>所以"这四年在空转"这个感觉，是拿绝对收益跟牛市年份比出来的；放在同类里它是在稳定取胜的。真正的问题是绝对数小——而那由"在场时间"决定，不由选股决定。</p>
+
+<h2><span class="no">四</span>这轮试过、被否掉的方向</h2>
+
+<table>
+  <tr><th>假设</th><th class="num">全期年化</th><th class="num">回撤</th><th>结论</th></tr>
+  <tr><td>现版基线（52 周）</td><td class="num">12.7%</td><td class="num">−20.2%</td><td>—</td></tr>
+  <tr><td>广度择时：16 只 ETF 站上 60 日线比例</td><td class="num">12.2%</td><td class="num">−23.9%</td><td class="mut">样本外 10.3%，不如基线</td></tr>
+  <tr><td>指数且广度双重条件</td><td class="num">11.3%</td><td class="num">−22.2%</td><td class="mut">样本外 8.8%，更差</td></tr>
+  <tr><td>上升趋势里买回调（买最弱）</td><td class="num down">−0.9%</td><td class="num">−29.6%</td><td class="mut">方向彻底否掉</td></tr>
+  <tr><td>一个动量 + 一个回调</td><td class="num down">−0.9%</td><td class="num">−29.5%</td><td class="mut">同上</td></tr>
+  <tr><td>账户自身回撤闸门 8% / 10% / 20%</td><td class="num">4.5% / 11.2% / 14.7%</td><td class="num">—</td><td class="mut">全部劣于不加；8% 那把把 2020 从 +83% 砍到 +29%</td></tr>
+</table>
+
+<p class="note">另外，扩大标的池、替换防守资产、连续两周确认、调仓缓冲 5%、换手抑制十二组——前几轮都试过，无一超过现版。</p>
+
+<h2><span class="no">五</span>唯一有效的一刀：单只上限 65% → 85%（v8）</h2>
+
+<p>前十轮改的全是"买什么、何时买"，仓位从来没动过。可绝对收益上不去，最直接的原因就是两把锁：单只 65% 上限、组合波动 22% 预算。回撤是压住了，钱也被压在国债里。</p>
+
+<p>把单只上限单独放开（波动预算仍然 22%）：</p>
+
+<table>
+  <tr><th>单只上限</th><th class="num">全期年化</th><th class="num">最大回撤</th><th class="num">夏普</th><th class="num">样本内</th><th class="num">样本外</th></tr>
+  <tr><td>65%（v7）</td><td class="num">12.7%</td><td class="num">−20.2%</td><td class="num">0.76</td><td class="num">13.8%</td><td class="num">10.5%</td></tr>
+  <tr><td>75%</td><td class="num">13.1%</td><td class="num">−20.7%</td><td class="num">0.79</td><td class="num">14.0%</td><td class="num">11.3%</td></tr>
+  <tr class="row-hl"><td>85%（采用）</td><td class="num">13.2%</td><td class="num">−20.7%</td><td class="num">0.79</td><td class="num">14.1%</td><td class="num">11.2%</td></tr>
+  <tr><td>95%</td><td class="num">13.2%</td><td class="num">−20.7%</td><td class="num">0.79</td><td class="num">14.1%</td><td class="num">11.1%</td></tr>
+  <tr><td>100%</td><td class="num">13.2%</td><td class="num">−20.7%</td><td class="num">0.79</td><td class="num">14.1%</td><td class="num">11.1%</td></tr>
+</table>
+
+<p>75% 到 100% 是一整段平台，不是尖峰；样本内外都比 65% 好，回撤只多 0.5 个点。所以取平台中间的 85%，不去够 100%——差的那 0.05 个点是噪声，边界参数不值得要。</p>
+
+<p class="note">另有一条被否：把波动预算也一起松到 30%，年化到 13.8% 但回撤 −24.5%；完全不控波动则回撤 −29.3%、样本外掉到 9.0%。波动预算这把锁得留着，它管的正是回撤。</p>
+
+<h2><span class="no">六</span>小资金镜像盘：13.42% 也是错的，真实 7.74%</h2>
+
+<p>同一份错误口径也污染了 4.9 万本金的镜像盘。修正后，2019-03 到 2026-12 的年化从宣称的 13.42% 降到 <b>7.74%</b>，期末 8.77 万（原来算的是 13.06 万），回撤 −21.54%。</p>
+
+<p>摩擦是真实成本：无摩擦年化 10.22%，佣金吃掉 2.48 个点，占本金 9.9%。月频调仓在小资金上就这个代价。防守标的换成更便宜的一手（511020）年化 7.77%，几乎无差，维持原选择。</p>
+
+<p>现执行单：<code>SHSE.511020</code> 400 份 @119.839，占用 47,936 元，剩现金 1,224 元。</p>
+
+<h2><span class="no">七</span>今晚发生的事，如实记</h2>
+
+<p>掘金终端在 21:00 前后自己退了。我手动启，用 <code>Start-Process</code> 起的进程会在几秒内以退出码 0 自行结束；换成经 cmd 分离启动才留住。这一点已经补进守护的拉起逻辑：直接起没留住，就换分离方式再试一次。</p>
+
+<p>然后是虚惊一场：账户管理里 <code>***ST</code> 显示"未连接"，此时 SDK 查资金不报错，而是返回一整张 0 的单子。我据此判断"账户被清零"，从出入金转了 2 亿进去，核实后发现本金和持仓一直都在（净值 2.008 亿、三只票 1.775 亿市值），随即把 2 亿原路转出。出入金明细里 21:45:05 转入、21:45:37 转出就是这两笔，净值已回到 <b>200,837,752.39</b>，一分不差。</p>
+
+<p>这个坑也顺手堵了：日报原来遇到这种情况会把净值写成 0、累计 −100%，看着像爆仓；现在改为提示"账户未连接，读不到资金，不代表亏损"，并且不把 0 写进净值历史。</p>
+
+<h2><span class="no">八</span>两个基础 bug</h2>
+
+<p><b>守护的单实例锁。</b>它靠 <code>runner.pid</code> 判断"是不是已经有一个在跑"。进程退出后 pid 会被系统回收给别的程序，锁文件里的旧号一旦被别人占用，<code>OpenProcess</code> 照样能打开，于是永远判定"有人在跑"，守护再也起不来——今晚就是这样卡住的。改成命名互斥体，进程活着才持有，跟 pid 无关。</p>
+
+<p><b>终端的启动方式。</b>直接 Popen 起的子进程会随父进程一起被回收，表现是"启动了但秒退"。加了分离启动的兜底，失败时才走，正常路径不变。</p>
+
+<h2><span class="no">九</span>周一开盘</h2>
+
+<p>数据截止 12-04：沪深300 收 4.080，52 周线 4.622，偏离 −11.72%，距 60 日高点 −12.01%。结论是停手，全仓国债。</p>
+
+<ul>
+  <li><b>**ST</b>（一亿，空仓）：目标 <code>SHSE.511260</code> 100%，拆 7 笔。</li>
+  <li><b>***ST</b>（两亿）：月度再平衡，卖上海机场、国泰海通、海螺水泥，买 512890 七成 + 511260 三成，拆 13 笔。</li>
+</ul>
+
+<p class="note">改 52 周之前和之后，这个方向完全一致——指数在均线下方，只是偏离更大了一点。</p>
+
+<div class="foot">
+  数据来源：东财掘金仿真柜台与本地日线缓存（只读）。回测口径：周频信号、日频结算、成本单边 0.12%。<br>
+  仿真盘只用于验证策略，不构成投资建议。上一份《全面升级 v6》里的 14.7% / −19.3% 等数字以本页为准，作废。
+</div>
+
+</div>
+</body>
+</html>

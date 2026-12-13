@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>拾贝与解套 · 主观战法的量化拆解</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@400;600;700;900&family=Noto+Sans+SC:wght@300;400;500;700&display=swap">
+<style>
+:root{
+  --paper:#f6f1e7;
+  --paper2:#efe7d9;
+  --ink:#1e2520;
+  --muted:#6f756c;
+  --line:#d9cfbd;
+  --red:#a63a2e;
+  --red-soft:#f1ddd7;
+  --green:#2f6b52;
+  --green-soft:#dfeae2;
+  --gold:#a98245;
+  --white:#fffdf8;
+  --shadow:0 24px 60px rgba(48,38,24,.08);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  background:
+    radial-gradient(circle at 12% 0%, rgba(169,130,69,.10), transparent 30%),
+    radial-gradient(circle at 88% 18%, rgba(47,107,82,.07), transparent 28%),
+    var(--paper);
+  color:var(--ink);
+  font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+  line-height:1.72;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1180px;margin:0 auto;padding:34px 28px 90px}
+.topbar{
+  position:sticky;top:0;z-index:9;
+  display:flex;align-items:center;justify-content:space-between;gap:20px;
+  padding:14px 2px 12px;
+  background:linear-gradient(to bottom, rgba(246,241,231,.96), rgba(246,241,231,.78));
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid rgba(217,207,189,.55);
+}
+.brand{display:flex;align-items:center;gap:10px;font-size:13px;letter-spacing:.08em;color:var(--muted)}
+.brand b{color:var(--ink);font-weight:700}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--red);box-shadow:0 0 0 4px rgba(166,58,46,.12)}
+.nav{display:flex;gap:18px;font-size:12px;color:var(--muted);white-space:nowrap}
+.nav a{color:inherit;text-decoration:none}
+.nav a:hover{color:var(--red)}
+.hero{
+  display:grid;grid-template-columns:1.45fr .8fr;gap:48px;
+  padding:62px 0 44px;border-bottom:1px solid var(--line);
+}
+.kicker{display:inline-flex;align-items:center;gap:10px;font-size:11px;letter-spacing:.18em;color:var(--red);font-weight:700}
+.kicker:before{content:"";width:28px;height:1px;background:var(--red)}
+h1{
+  margin:16px 0 18px;
+  font-family:"Noto Serif SC","Songti SC",serif;
+  font-size:clamp(34px,5vw,58px);
+  line-height:1.16;letter-spacing:-.015em;font-weight:900;
+}
+h1 em{font-style:normal;color:var(--red)}
+.lede{max-width:760px;color:#4d554c;font-size:16px}
+.hero-side{
+  align-self:end;
+  background:var(--white);border:1px solid var(--line);
+  padding:24px 24px 22px;box-shadow:var(--shadow);
+}
+.meta-row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px dashed var(--line);font-size:12px;color:var(--muted)}
+.meta-row:last-child{border-bottom:0}
+.meta-row b{color:var(--ink);font-weight:600;text-align:right}
+.stamp{
+  margin-top:16px;padding:10px 12px;background:var(--red-soft);color:var(--red);
+  font-size:12px;font-weight:700;letter-spacing:.08em;text-align:center;
+}
+.section{padding:52px 0 0}
+.sec-head{display:flex;align-items:baseline;gap:16px;margin-bottom:22px}
+.sec-num{font-family:"Noto Serif SC",serif;font-size:14px;color:var(--gold);font-weight:700;letter-spacing:.08em}
+h2{margin:0;font-family:"Noto Serif SC",serif;font-size:clamp(24px,3vw,34px);font-weight:800;letter-spacing:-.01em}
+h3{margin:0 0 10px;font-family:"Noto Serif SC",serif;font-size:18px;font-weight:700}
+p{margin:0 0 14px}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.conclusion{
+  margin-top:28px;
+  display:grid;grid-template-columns:repeat(3,1fr);gap:16px;
+}
+.con-card{
+  background:var(--white);border:1px solid var(--line);padding:22px 20px 20px;
+  position:relative;overflow:hidden;
+}
+.con-card:before{content:"";position:absolute;left:0;top:0;width:100%;height:4px;background:var(--red)}
+.con-card:nth-child(2):before{background:var(--gold)}
+.con-card:nth-child(3):before{background:var(--green)}
+.con-no{font-size:11px;letter-spacing:.12em;color:var(--muted);font-weight:700;margin-bottom:10px}
+.con-card h3{font-size:17px;line-height:1.45;margin-bottom:8px}
+.con-card p{font-size:13.5px;color:#4e564d;margin:0}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:24px}
+.card{
+  background:var(--white);border:1px solid var(--line);padding:24px 24px 20px;
+}
+.card-tag{display:inline-block;font-size:10px;letter-spacing:.12em;font-weight:700;padding:3px 8px;margin-bottom:10px}
+.tag-red{background:var(--red-soft);color:var(--red)}
+.tag-green{background:var(--green-soft);color:var(--green)}
+.card h3{font-size:20px;margin-bottom:6px}
+.card .sub{font-size:12px;color:var(--muted);margin-bottom:12px}
+.card ul{margin:0;padding-left:18px}
+.card li{margin:8px 0;font-size:13.5px;color:#3f473f}
+.note{
+  margin-top:20px;background:var(--paper2);border-left:3px solid var(--gold);
+  padding:18px 18px 16px;font-size:12.5px;color:#535a50;
+}
+.note b{color:var(--ink)}
+.table-wrap{overflow-x:auto;background:var(--white);border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;min-width:760px}
+th,td{padding:13px 14px;border-bottom:1px solid #e8dfd0;text-align:left;vertical-align:top;font-size:13px}
+th{background:#efe7d9;font-weight:700;color:#3b433a;font-size:12px;letter-spacing:.03em}
+td span{display:inline}
+tr:last-child td{border-bottom:0}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.neg{color:var(--red);font-weight:700}
+.pos{color:var(--green);font-weight:700}
+.verdict{font-weight:700;font-size:12px;letter-spacing:.03em}
+.v-avoid{color:var(--red)}
+.v-watch{color:var(--gold)}
+.v-no{color:var(--muted)}
+.chart-box{
+  margin-top:18px;background:var(--white);border:1px solid var(--line);padding:18px 14px 8px;
+}
+.chart-title{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:0 8px 8px}
+.chart-title b{font-family:"Noto Serif SC",serif;font-size:16px}
+.chart-title span{font-size:11px;color:var(--muted)}
+svg{width:100%;height:auto;display:block}
+.axis{stroke:#d9cfbd;stroke-width:1}
+.grid{stroke:#e9dfcf;stroke-width:1}
+.zero{stroke:#7c8377;stroke-width:1.4}
+.bar-neg{fill:var(--red);opacity:.88}
+.bar-pos{fill:var(--green);opacity:.9}
+.lbl{fill:#303830;font-size:12px;font-family:"Noto Sans SC",sans-serif}
+.val{font-size:11.5px;font-weight:700;font-family:"Noto Sans SC",sans-serif}
+.val-neg{fill:var(--red)}
+.val-pos{fill:var(--green)}
+.axis-lbl{fill:#858c81;font-size:10px}
+.split{display:grid;grid-template-columns:1.05fr .95fr;gap:26px;align-items:start;margin-top:22px}
+.deep-card{background:var(--white);border:1px solid var(--line);padding:24px}
+.big-stat{display:flex;align-items:baseline;gap:12px;margin:2px 0 4px}
+.big-stat b{font-family:"Noto Serif SC",serif;font-size:42px;line-height:1;color:var(--green)}
+.big-stat small{font-size:12px;color:var(--muted)}
+.deep-card .warn{background:var(--red-soft);border-left:3px solid var(--red);padding:12px 13px;font-size:12.5px;margin-top:14px}
+.year-table{width:100%;border-collapse:collapse;margin-top:14px;min-width:0}
+.year-table th,.year-table td{padding:7px 6px;font-size:11.5px;text-align:center;border-bottom:1px solid #ece3d4}
+.year-table th{background:transparent;color:var(--muted);font-weight:600}
+.year-table td.pos,.year-table td.neg{font-weight:700}
+.decision-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:22px}
+.decision{background:var(--white);border:1px solid var(--line);padding:20px}
+.decision .tag{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.1em;padding:3px 8px;margin-bottom:10px}
+.decision h3{font-size:17px;margin-bottom:8px}
+.decision p{font-size:12.5px;color:#50584e;margin-bottom:8px}
+.decision ul{padding-left:16px;margin:6px 0 0}
+.decision li{font-size:12.5px;margin:5px 0}
+.quote{
+  margin:28px 0 0;padding:24px 28px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+  font-family:"Noto Serif SC",serif;font-size:20px;line-height:1.6;color:#31382f;
+}
+.quote span{display:block;font-family:"Noto Sans SC",sans-serif;font-size:11px;color:var(--muted);margin-top:10px;letter-spacing:.08em}
+.footer{margin-top:56px;padding-top:18px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:16px;font-size:11px;color:var(--muted)}
+@media (max-width:900px){
+  .hero{grid-template-columns:1fr;gap:28px;padding-top:44px}
+  .conclusion,.decision-grid{grid-template-columns:1fr}
+  .duo,.split{grid-template-columns:1fr}
+  .nav{display:none}
+}
+@media (max-width:520px){
+  .wrap{padding:22px 16px 70px}
+  h1{font-size:34px}
+  .hero-side{padding:18px}
+  .card,.deep-card,.decision{padding:18px}
+  .sec-head{gap:10px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="topbar">
+  <div class="brand"><span class="dot"></span><b>步天研究</b><span>·</span><span>主观战法拆解</span></div>
+  <div class="nav">
+    <a href="#material">材料</a>
+    <a href="#score">成绩单</a>
+    <a href="#ma">均线</a>
+    <a href="#deep">仙人指路</a>
+    <a href="#unlock">解套</a>
+    <a href="#fit">融合</a>
+  </div>
+</div>
+
+<header class="hero">
+  <div>
+    <div class="kicker">RESEARCH MEMO / 08</div>
+    <h1>拾贝与解套：<br>把主观战法拆成<em>可验证的规则</em></h1>
+    <p class="lede">9 张截图，两套东西。一套讲“被套之后怎么办”，一套讲“强势股异动之后怎么等回踩”。前者是亏损管理，不是选股 alpha；后者有观察价值，但大部分买点经不起全市场样本检验。本报告只回答一个问题：<b>哪些能进系统，哪些必须扔掉。</b></p>
+  </div>
+  <aside class="hero-side">
+    <div class="meta-row"><span>样本</span><b>5,032 只 · 1,923 个交易日</b></div>
+    <div class="meta-row"><span>区间</span><b>2019-01-02 — 2026-12-07</b></div>
+    <div class="meta-row"><span>数据</span><b>前复权 OHLC + 成交额</b></div>
+    <div class="meta-row"><span>口径</span><b>事件研究，非组合回测</b></div>
+    <div class="stamp">研究结论 · 不构成投资建议</div>
+  </aside>
+</header>
+
+<section class="section">
+  <div class="sec-head"><span class="sec-num">01 / 结论先行</span><h2>先给判断，再给证据</h2></div>
+  <div class="conclusion">
+    <div class="con-card">
+      <div class="con-no">FINDING 01</div>
+      <h3>“解套宝典”不是策略，是亏损后的心理与执行课</h3>
+      <p>做 T、先出后进、波段降成本，本质都是“已有底仓的减损动作”。能救急，不能当成选股信号；摊平、坐等、死扛必须直接排除。</p>
+    </div>
+    <div class="con-card">
+      <div class="con-no">FINDING 02</div>
+      <h3>“拾贝”五个异动里，四个是负超额</h3>
+      <p>涨停次日无溢价、首板炸板、高开低走、一字板跌停，在全市场长期样本里继续下跌。把它们当买点，是拿少数妖股的故事对抗大样本。</p>
+    </div>
+    <div class="con-card">
+      <div class="con-no">FINDING 03</div>
+      <h3>唯一为正的“仙人指路”，样本只有 28 次</h3>
+      <p>5 日平均 +1.93%、超额 +1.77%，但 t 值只有 0.76，2026 年 5 次样本平均 −11.39%。这不是可实盘的 edge，只能进观察池。</p>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="material">
+  <div class="sec-head"><span class="sec-num">02 / 材料拆解</span><h2>两套材料，两种完全不同的东西</h2></div>
+  <div class="duo">
+    <div class="card">
+      <span class="card-tag tag-red">第一组 · 解套</span>
+      <h3>被套之后：补救动作合集</h3>
+      <div class="sub">先进后出 / 先出后进 / 波段降成本 / 7 大策略</div>
+      <ul>
+        <li><b>先进后出：</b>开盘惯性下跌先买等量筹码，反弹后卖出原持仓，赚日内差价、降低持仓成本。</li>
+        <li><b>先出后进：</b>确认单边下跌或破位，早盘冲高先卖，尾盘再接回；判断次日仍跌可重复。</li>
+        <li><b>做波段：</b>反弹遇阻力卖出，回踩再接；本质是拿底仓做高抛低吸。</li>
+        <li><b>7 策略：</b>斩仓、换股、做空、盘中 T+0；摊平、坐等、心态。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <span class="card-tag tag-green">第二组 · 拾贝</span>
+      <h3>强势股异动之后：等回踩</h3>
+      <div class="sub">5 个前提 + 5 类异动 + 两个买点</div>
+      <ul>
+        <li><b>前提：</b>90 日地量盘整（90% 交易日低换手）、近 30 日累计涨跌幅 &lt;15%、市值 &lt;200 亿、老公/老婆线多头、150 日内有涨停或炸板。</li>
+        <li><b>异动：</b>涨停次日无溢价、首板/二板炸板、无征兆高开低走、仙人指路、一字板跳空回踩。</li>
+        <li><b>买点：</b>第一买点回踩“老公线”，第二买点回踩“老婆线”。</li>
+      </ul>
+    </div>
+  </div>
+  <div class="note"><b>关键差别：</b>第一组解决“已经亏了怎么办”，第二组解决“看到异动后怎么等”。前者不产生新 alpha，后者才需要证明有 alpha。把两者混在一起，就会把“解套”当成“进攻”。</div>
+</section>
+
+<section class="section" id="score">
+  <div class="sec-head"><span class="sec-num">03 / 五模型成绩单</span><h2>全市场样本：多数异动之后是负漂移</h2></div>
+  <p class="muted small">下表为事件日收盘买入、5 个交易日后收盘卖出的平均收益，已扣双边 0.2% 成本；“超额”为同日全市场等权收益之差。样本已剔除 ST、BJSE、退市名，价格 &lt;2 元或 20 日成交额 &lt;5,000 万的不纳入。</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>异动模型</th><th class="num">样本</th><th class="num">5 日平均</th><th class="num">5 日超额</th><th class="num">胜率</th><th class="num">t 值</th><th>判断</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><span>涨停次日无溢价</span></td><td class="num">2,667</td><td class="num neg">−1.01%</td><td class="num neg">−0.91%</td><td class="num">39.3%</td><td class="num">−5.48</td><td><span class="verdict v-avoid">负超额 · 否决</span></td></tr>
+        <tr><td><span>首板炸板</span></td><td class="num">531</td><td class="num neg">−0.96%</td><td class="num neg">−0.50%</td><td class="num">36.9%</td><td class="num">−2.43</td><td><span class="verdict v-avoid">负超额 · 否决</span></td></tr>
+        <tr><td><span>二板炸板</span></td><td class="num">10</td><td class="num neg">−1.62%</td><td class="num neg">−1.46%</td><td class="num">50.0%</td><td class="num">−0.78</td><td><span class="verdict v-no">样本太小 · 不结论</span></td></tr>
+        <tr><td><span>无征兆高开低走</span></td><td class="num">4,161</td><td class="num neg">−0.54%</td><td class="num neg">−0.25%</td><td class="num">41.6%</td><td class="num">−3.95</td><td><span class="verdict v-avoid">负超额 · 否决</span></td></tr>
+        <tr><td><span>仙人指路（收盘 &lt; 昨收）</span></td><td class="num">28</td><td class="num pos">+1.93%</td><td class="num pos">+1.77%</td><td class="num">50.0%</td><td class="num">0.76</td><td><span class="verdict v-watch">为正但不显著 · 观察</span></td></tr>
+        <tr><td><span>一字板次日跌停</span></td><td class="num">23</td><td class="num neg">−2.08%</td><td class="num neg">−2.67%</td><td class="num">43.5%</td><td class="num">−1.47</td><td><span class="verdict v-avoid">负超额 · 否决</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="chart-box">
+    <div class="chart-title"><b>5 日超额收益：0 轴是生死线</b><span>单位：%；红色为负，绿色为正</span></div>
+    <svg viewBox="0 0 900 360" role="img" aria-label="五模型五日超额收益柱状图">
+      <line class="zero" x1="450" y1="22" x2="450" y2="330"></line>
+      <line class="grid" x1="250" y1="22" x2="250" y2="330"></line>
+      <line class="grid" x1="350" y1="22" x2="350" y2="330"></line>
+      <line class="grid" x1="550" y1="22" x2="550" y2="330"></line>
+      <line class="grid" x1="650" y1="22" x2="650" y2="330"></line>
+      <text class="axis-lbl" x="250" y="348" text-anchor="middle">−2%</text>
+      <text class="axis-lbl" x="350" y="348" text-anchor="middle">−1%</text>
+      <text class="axis-lbl" x="450" y="348" text-anchor="middle">0</text>
+      <text class="axis-lbl" x="550" y="348" text-anchor="middle">+1%</text>
+      <text class="axis-lbl" x="650" y="348" text-anchor="middle">+2%</text>
+
+      <text class="lbl" x="18" y="52">涨停次日无溢价</text>
+      <rect class="bar-neg" x="359" y="38" width="91" height="24" rx="2"></rect>
+      <text class="val val-neg" x="352" y="55" text-anchor="end">−0.91%</text>
+
+      <text class="lbl" x="18" y="102">首板炸板</text>
+      <rect class="bar-neg" x="400" y="88" width="50" height="24" rx="2"></rect>
+      <text class="val val-neg" x="393" y="105" text-anchor="end">−0.50%</text>
+
+      <text class="lbl" x="18" y="152">二板炸板</text>
+      <rect class="bar-neg" x="304" y="138" width="146" height="24" rx="2"></rect>
+      <text class="val val-neg" x="297" y="155" text-anchor="end">−1.46%</text>
+
+      <text class="lbl" x="18" y="202">高开低走</text>
+      <rect class="bar-neg" x="425" y="188" width="25" height="24" rx="2"></rect>
+      <text class="val val-neg" x="418" y="205" text-anchor="end">−0.25%</text>
+
+      <text class="lbl" x="18" y="252">仙人指路</text>
+      <rect class="bar-pos" x="450" y="238" width="177" height="24" rx="2"></rect>
+      <text class="val val-pos" x="635" y="255">+1.77%</text>
+
+      <text class="lbl" x="18" y="302">一字板次日跌停</text>
+      <rect class="bar-neg" x="183" y="288" width="267" height="24" rx="2"></rect>
+      <text class="val val-neg" x="176" y="305" text-anchor="end">−2.67%</text>
+    </svg>
+  </div>
+  <div class="note"><b>读法：</b>“首板炸板”“无溢价”“高开低走”的负超额不是个别年份，而是在多个情绪区间都为负；这不是“洗盘”，是事件后的惯性下杀。二板炸板只有 10 个样本，不能用来证明任何事。</div>
+</section>
+
+<section class="section" id="ma">
+  <div class="sec-head"><span class="sec-num">04 / 均线买点</span><h2>“回踩老公/老婆线”不是充分条件</h2></div>
+  <p>截图没有给出老公线、老婆线的参数。网络上最接近的是“夫妻线 5/13 日均线拒绝死叉”，但不能直接等同。我们把它当成待定参数，分别测试 5/13、10/30、20/60 三组，买点统一为“事件后 1—5 日内回踩均线且收盘守住”。</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>异动 / 均线组合</th><th class="num">回踩样本</th><th class="num">5 日平均</th><th class="num">5 日超额</th><th class="num">胜率</th><th>结论</th></tr></thead>
+      <tbody>
+        <tr><td><span>涨停次日无溢价 · 5/13</span></td><td class="num">2,588</td><td class="num neg">−1.16%</td><td class="num neg">−0.99%</td><td class="num">37.5%</td><td><span class="verdict v-avoid">越等越弱</span></td></tr>
+        <tr><td><span>涨停次日无溢价 · 10/30</span></td><td class="num">2,215</td><td class="num neg">−1.04%</td><td class="num neg">−0.92%</td><td class="num">39.6%</td><td><span class="verdict v-avoid">越等越弱</span></td></tr>
+        <tr><td><span>涨停次日无溢价 · 20/60</span></td><td class="num">1,424</td><td class="num neg">−1.01%</td><td class="num neg">−0.89%</td><td class="num">40.2%</td><td><span class="verdict v-avoid">越等越弱</span></td></tr>
+        <tr><td><span>首板炸板 · 5/13</span></td><td class="num">517</td><td class="num neg">−0.34%</td><td class="num pos">+0.09%</td><td class="num">43.5%</td><td><span class="verdict v-no">不显著</span></td></tr>
+        <tr><td><span>首板炸板 · 10/30</span></td><td class="num">399</td><td class="num pos">+0.22%</td><td class="num pos">+0.52%</td><td class="num">45.9%</td><td><span class="verdict v-watch">唯一略正 · 观察</span></td></tr>
+        <tr><td><span>首板炸板 · 20/60</span></td><td class="num">240</td><td class="num pos">+0.01%</td><td class="num neg">−0.05%</td><td class="num">47.9%</td><td><span class="verdict v-no">不显著</span></td></tr>
+        <tr><td><span>高开低走 · 5/13</span></td><td class="num">3,972</td><td class="num neg">−0.62%</td><td class="num neg">−0.17%</td><td class="num">41.6%</td><td><span class="verdict v-avoid">负超额</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="note"><b>结论：</b>“回踩均线”最多是一个<b>观察点</b>，不是买点。首板炸板回踩 10/30 的 5 日略正，但 10 日超额又转负（−0.07%），胜率 45.9%，不足以支撑自动买入。真正有效的回踩需要三件事同时发生：均线不破、次日收盘确认、板块/情绪仍在。</div>
+</section>
+
+<section class="section" id="deep">
+  <div class="sec-head"><span class="sec-num">05 / 唯一为正的模型</span><h2>“仙人指路”：有一点意思，但还不够格</h2></div>
+  <div class="split">
+    <div class="deep-card">
+      <div class="big-stat"><b>+1.93%</b><small>5 日平均 · n=28</small></div>
+      <p class="small muted">事件定义：高开 ≥3%，盘中冲高 ≥2%，随后回落到昨收之下，日振幅 ≥6%，成交量不超过 20 日均量的 1.2 倍；再加“90 日低换手 + 近 30 日涨跌幅 &lt;15% + 均线多头 + 150 日有涨停/炸板”的前提。</p>
+      <div class="warn"><b>问题不在收益，在样本：</b>7 年只有 28 次；t 值 0.76，统计上无法区分于 0；2026 年 5 次平均 −11.39%。这不是“稳定 edge”，更像“某几个年份的幸存者”。</div>
+      <p class="small" style="margin-top:14px">若把“水下”定义改成“收盘 &lt; 开盘”，样本增到 112 次，5 日平均变成 −0.30%、超额 −0.41%。定义差一个字，结论就反转，说明它不稳健。</p>
+    </div>
+    <div class="deep-card">
+      <h3 style="margin-bottom:4px">分年表现：极不稳定</h3>
+      <p class="small muted">同一套前提，逐年 5 日平均收益</p>
+      <table class="year-table">
+        <thead><tr><th>年份</th><th>样本</th><th>5 日平均</th></tr></thead>
+        <tbody>
+          <tr><td>2019</td><td>0</td><td class="muted">—</td></tr>
+          <tr><td>2020</td><td>4</td><td class="pos">+12.60%</td></tr>
+          <tr><td>2021</td><td>4</td><td class="pos">+2.58%</td></tr>
+          <tr><td>2022</td><td>7</td><td class="pos">+7.08%</td></tr>
+          <tr><td>2023</td><td>0</td><td class="muted">—</td></tr>
+          <tr><td>2024</td><td>4</td><td class="pos">+0.45%</td></tr>
+          <tr><td>2025</td><td>4</td><td class="neg">−0.30%</td></tr>
+          <tr><td>2026</td><td>5</td><td class="neg">−11.39%</td></tr>
+        </tbody>
+      </table>
+      <p class="small muted" style="margin-top:12px">2020、2022 的小样本把总均值拉正；2025、2026 转负。按“年份正收益”看，只有 4/6 个有样本的年份为正，且样本都在 4—7 次。</p>
+    </div>
+  </div>
+  <div class="note"><b>市场情绪也救不了它：</b>按当日涨停家数分组，0—20 家时 5 日 +3.89%（n=29），20—40 家时 −0.61%（n=193），40—60 家时 +1.22%（n=302），60—80 家时 −0.22%（n=144），80—120 家时 +2.81%（n=137），120 家以上 −1.75%（n=19）。不是单调关系，不能提炼成“情绪越好越买”的规则。</div>
+</section>
+
+<section class="section" id="unlock">
+  <div class="sec-head"><span class="sec-num">06 / 解套七策略</span><h2>能用的只有“纪律”，不是“摊平”</h2></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>策略</th><th>本质</th><th>可取之处</th><th>系统处理</th></tr></thead>
+      <tbody>
+        <tr><td><span>斩仓</span></td><td><span>承认错误，切断亏损</span></td><td><span>唯一能防止小亏变大亏的动作</span></td><td><span class="verdict v-watch">保留 · 强化执行</span></td></tr>
+        <tr><td><span>换股</span></td><td><span>把弱势仓换到相对强势</span></td><td><span>需要主线、席位、相对强弱同时确认</span></td><td><span class="verdict v-watch">有条件使用</span></td></tr>
+        <tr><td><span>做空</span></td><td><span>对冲或反向</span></td><td><span>A 股个股融券券源少、成本高，不适合常规账户</span></td><td><span class="verdict v-no">不进入</span></td></tr>
+        <tr><td><span>盘中 T+0</span></td><td><span>用底仓做日内差价</span></td><td><span>只在已有底仓、分时确认时做一次</span></td><td><span class="verdict v-watch">执行层 · 有条件</span></td></tr>
+        <tr><td><span>摊平</span></td><td><span>越跌越买，拉低均价</span></td><td><span>没有——这是亏损放大器</span></td><td><span class="verdict v-avoid">禁止</span></td></tr>
+        <tr><td><span>坐等</span></td><td><span>不设时间止损，等解套</span></td><td><span>没有——A 股风格切换快，时间也是成本</span></td><td><span class="verdict v-avoid">禁止</span></td></tr>
+        <tr><td><span>心态</span></td><td><span>情绪管理</span></td><td><span>“不情绪化”可取，“死扛”不可取</span></td><td><span class="verdict v-watch">保留前半句</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="quote">“有时候不套不赚钱，套住了反而赚大钱。”<span>—— 截图原话。这句话是典型的“结果偏差”：用少数解套成功的案例，掩盖大多数越套越深的事实。不能进入任何自动策略。</span></div>
+
+  <h3 style="margin-top:30px">T+0 做 T 的可执行边界</h3>
+  <div class="duo">
+    <div class="card">
+      <span class="card-tag tag-green">先进后出</span>
+      <h3>先买后卖：只适合有底仓的人</h3>
+      <ul>
+        <li>前提：已有底仓，且当日分时前 30 分钟低点逐步抬高、价格站上 VWAP。</li>
+        <li>只做一次等量回补，不做第二次；买入后跌破前低或亏损 1.5% 立即止损。</li>
+        <li>反弹空间预期至少 5%；没有空间不做，不能“为了做 T 而做 T”。</li>
+        <li>本质是降低持仓成本，不是加仓；不能把“买”变成“补仓”。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <span class="card-tag tag-red">先出后进</span>
+      <h3>先卖后买：只在确认走弱时</h3>
+      <ul>
+        <li>前提：个股进入短期单边下跌、破位、一字板打开等明确弱势。</li>
+        <li>早盘冲高先卖，尾盘只在“跌势未加速、支撑有效”时接回；不确认就不接。</li>
+        <li>只做一次；若尾盘不跌反涨，接受卖飞，不追。</li>
+        <li>若判断次日仍跌，可以重复，但必须有止损/时间上限。</li>
+      </ul>
+    </div>
+  </div>
+  <div class="note"><b>对两个账户：</b><b>***ST</b> 是可转债 T+0，天然支持日内回转，不需要股票这套“解套 T+0”；<b>**ST</b> 是股票 T+1，做 T 只能发生在已有底仓上，不能用来给新仓摊平。</div>
+</section>
+
+<section class="section" id="fit">
+  <div class="sec-head"><span class="sec-num">07 / 融会贯通</span><h2>放进现有系统：先做否决，不急着做买点</h2></div>
+  <p>现有 <b>**ST</b> 的 v64 已经有 A（2—3 板打板）和 B（炸板龙头低吸），B 的盘中 VWAP/低点反弹确认，比“日线回踩均线”更接近真实交易。拾贝材料最有价值的地方，不是再造一个 C 模块，而是给 A/B 加一层<b>否决与观察</b>。</p>
+  <div class="decision-grid">
+    <div class="decision">
+      <span class="tag tag-red">P0 · 可落地（待确认）</span>
+      <h3>异动否决清单</h3>
+      <ul>
+        <li>涨停次日无溢价：不追、不持有过夜。</li>
+        <li>首板炸板：不接；已有持仓减。</li>
+        <li>高开低走：不买；持仓破 VWAP 减。</li>
+        <li>一字板次日跌停：不抄底。</li>
+      </ul>
+      <p>只做“不买/减仓”，不产生新交易信号，风险最低。</p>
+    </div>
+    <div class="decision">
+      <span class="tag tag-green">P1 · 纸上观察</span>
+      <h3>仙人指路观察池</h3>
+      <ul>
+        <li>严格前提：90 日低换手、30 日 &lt;15%、均线多头、150 日有异动。</li>
+        <li>每天收盘后记录，不实盘；跟踪 5/10 日收益。</li>
+        <li>至少 50 次样本、t≥1.5、胜率≥55%、超额≥1%，才谈上线。</li>
+      </ul>
+      <p>当前 28 次、t=0.76，不够格。</p>
+    </div>
+    <div class="decision">
+      <span class="tag tag-gold" style="background:#f3e8d2;color:#8a642e">P2 · 数据升级</span>
+      <h3>把“换手/市值/分时”补齐</h3>
+      <ul>
+        <li>历史流通市值、换手率、股本：目前只有实时 ltsz，历史矩阵没有。</li>
+        <li>分钟级 VWAP、封单、开板次数：做 T 与炸板低吸必需。</li>
+        <li>席位数据：现有 hot_money 只做否决/加分，不能单独成策略。</li>
+      </ul>
+      <p>没有这三样，无法精确复现截图，也无法验证 T+0。</p>
+    </div>
+  </div>
+
+  <div class="note" style="margin-top:24px"><b>三层过滤，而不是一层选股：</b>市场层看 <b>pulse</b> 的进攻/平衡/防守、涨停家数、封板率、最高板；板块层看主线前 5；个股层看异动 + 均线 + 席位。任何一层不成立，就不出手。用户要的是“高增长”，但高增长来自“少而准的进攻”，不是“开盘满仓”。</div>
+</section>
+
+<section class="section">
+  <div class="sec-head"><span class="sec-num">08 / 最终采纳清单</span><h2>拿走三样，扔掉三样</h2></div>
+  <div class="duo">
+    <div class="card">
+      <span class="card-tag tag-green">拿走</span>
+      <h3>可以进入系统的</h3>
+      <ul>
+        <li><b>不摊平、不坐等、不死扛</b>：亏损单只减不加，时间止损写死。</li>
+        <li><b>异动否决清单</b>：无溢价、首板炸板、高开低走、一字板跌停，不买。</li>
+        <li><b>仙人指路观察池</b>：只记录，不实盘；用 20 个交易日验证。</li>
+        <li><b>T+0 只做底仓</b>：分时确认、只做一次、跌破前低止损。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <span class="card-tag tag-red">扔掉</span>
+      <h3>不能进入系统的</h3>
+      <ul>
+        <li><b>把“回踩老公/老婆线”当自动买点</b>：三组均线测试全部不支持。</li>
+        <li><b>把“地量横盘”当保证</b>：前提太窄，7 年只剩 28 次，且不稳定。</li>
+        <li><b>把“妖股故事”当统计</b>：无溢价/炸板/高开低走是大样本负超额。</li>
+        <li><b>越跌越买、等解套</b>：与止损/日亏熔断直接冲突。</li>
+      </ul>
+    </div>
+  </div>
+  <div class="note" style="margin-top:22px"><b>本轮不改实盘代码：</b>以上是研究结论。若确认执行，下一步只做两件事：①把“异动否决清单”接进 <b>**ST</b> 的 B 模块与持仓管理；②把“仙人指路观察池”做成收盘后日志，不接下单。前者是减亏，后者是验证；都不需要动 <b>***ST</b> 的可转债主逻辑。</div>
+</section>
+
+<div class="footer">
+  <span>数据：quant_sim/data_all · 前复权 OHLC · 2019-01-02—2026-12-07</span>
+  <span>研究备忘 · 2026-12-08 · 不构成投资建议</span>
+</div>
+
+</div>
+</body>
+</html>

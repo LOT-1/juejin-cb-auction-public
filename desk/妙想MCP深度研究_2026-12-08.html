@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>妙想 MCP 深度研究迭代 · 2026-12-08</title>
+<style>
+:root{
+  --ink:#18202a; --muted:#65707d; --line:#d9ded6; --paper:#f6f3ea;
+  --card:#fffdf8; --navy:#1f3552; --red:#b23a32; --teal:#24756b; --gold:#9a7426;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);
+  font-family:"Source Han Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+  line-height:1.75;font-size:15px}
+.wrap{max-width:1080px;margin:0 auto;padding:54px 30px 80px}
+.hero{border-top:5px solid var(--navy);padding-top:26px;margin-bottom:34px}
+.kicker{letter-spacing:.18em;color:var(--red);font-size:12px;font-weight:700}
+h1{font-family:"Songti SC","Noto Serif SC",serif;font-size:37px;line-height:1.25;
+  margin:12px 0 10px;font-weight:700;letter-spacing:-.02em}
+.sub{color:var(--muted);font-size:14px;max-width:820px}
+.meta{display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:18px;color:var(--muted);font-size:12.5px}
+.meta b{color:var(--ink);font-weight:600}
+.lead{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--red);
+  padding:22px 24px;margin:28px 0 34px}
+.lead p{margin:0 0 10px}.lead p:last-child{margin:0}
+.lead strong{color:var(--navy)}
+h2{font-family:"Songti SC","Noto Serif SC",serif;font-size:24px;margin:42px 0 8px;
+  padding-bottom:7px;border-bottom:1px solid var(--line);color:var(--navy)}
+h3{font-size:17px;margin:27px 0 8px;color:var(--navy)}
+p{margin:8px 0 12px}
+.note{color:var(--muted);font-size:12.5px}
+table{width:100%;border-collapse:collapse;margin:12px 0 16px;background:var(--card);
+  border:1px solid var(--line);font-size:13.5px}
+th,td{padding:8px 10px;border-bottom:1px solid #e8ebe5;text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{background:#eef0e9;color:#34404c;font-weight:600;font-size:12.5px}
+tr:last-child td{border-bottom:0}
+td .bar{display:inline-block;height:7px;border-radius:3px;background:var(--teal);vertical-align:middle;
+  margin-right:6px;max-width:110px}
+.low{color:var(--teal);font-weight:600}.bad{color:var(--red);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0 22px}
+.stat{background:var(--card);border:1px solid var(--line);padding:15px 14px}
+.stat .v{font-family:"Songti SC",serif;font-size:25px;line-height:1.1;color:var(--navy)}
+.stat .k{font-size:12px;color:var(--muted);margin-top:7px}
+.timeline{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:16px 0 22px}
+.phase{background:var(--card);border:1px solid var(--line);padding:12px}
+.phase .d{font-size:11px;color:var(--muted);letter-spacing:.05em}
+.phase .t{font-weight:700;color:var(--navy);margin:4px 0}
+.phase .s{font-size:12px;color:var(--muted)}
+.phase.hot{border-top:3px solid var(--red)}
+.phase.cold{border-top:3px solid var(--teal)}
+.callout{background:#f0ece0;border:1px solid #ddd4be;padding:14px 16px;margin:16px 0;font-size:13.5px}
+.callout b{color:var(--navy)}
+ul,ol{margin:8px 0 12px 22px}
+li{margin:5px 0}
+.small{font-size:12.5px;color:var(--muted)}
+.footer{margin-top:44px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
+@media (max-width:760px){.grid{grid-template-columns:repeat(2,1fr)}.timeline{grid-template-columns:repeat(2,1fr)}
+ h1{font-size:28px}.wrap{padding:34px 18px 60px}table{font-size:12px}th,td{padding:6px 7px}}
+@media print{body{background:#fff}.wrap{max-width:none;padding:20px}.lead,.stat,.phase,table{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <div class="kicker">MIAOXIANG MCP · QUANT RESEARCH NOTE</div>
+    <h1>缩量宽度修复之后：<br>把“分化”写进仓位，而不是写进情绪</h1>
+    <div class="sub">用妙想 MCP 的 2026-12-08 收盘快照，重新核对市场宽度、涨停梯队、龙虎榜席位与 310 只可转债的定价结构；结论直接落到两个仿真盘的下一版参数。</div>
+    <div class="meta">
+      <span>数据日 <b>2026-12-08</b></span>
+      <span>生成 <b>2026-12-08 22:45 CST</b></span>
+      <span>样本 <b>全 A 宽度 20 日 · 108 只涨停 · 310 只转债 · 60 只龙虎榜标的</b></span>
+      <span>数据源 <b>妙想 MCP / mx-ds-mcp</b></span>
+    </div>
+  </div>
+
+  <div class="lead">
+    <p><strong>一句话结论：</strong>12-08 是“退潮后的修复确认日”，不是主升。它的特征是<strong>宽度极强、高度没起、成交额反而缩量</strong>：上涨 5235 家、下跌 312 家，涨停约 108 家，但首板 95 家、最高板只有 4 板，成交 1.57 万亿、较前一日缩量。历史上这种存量普涨，次日最常见的路径是“一日宽度、二日分化”。</p>
+    <p><strong>所以迭代不是加仓，而是换挡：</strong>01 进攻盘把“宽度修复日/修复次日”压到 3 只 × 16%、最多 5 只；02 转债盘把高价段从“完全不碰”改为“2 只 × 6% 的有限弹性”，主仓仍留在低价趋势与 T+0。两个账户都不在开盘一次性打满。</p>
+  </div>
+
+  <h2>一、市场状态：强宽度，弱高度</h2>
+  <div class="grid">
+    <div class="stat"><div class="v">5235 / 312</div><div class="k">上涨 / 下跌家数，上涨占比 94.4%</div></div>
+    <div class="stat"><div class="v">1.57 万亿</div><div class="k">沪深京成交额，较前一日缩量约 166–200 亿</div></div>
+    <div class="stat"><div class="v">108–110</div><div class="k">涨停家数，首板 95 家，占比约 88%</div></div>
+    <div class="stat"><div class="v">4 板</div><div class="k">最高板：电科网安；12-03 的 6 板仍未挑战</div></div>
+  </div>
+
+  <h3>近 20 个交易日的宽度脉冲</h3>
+  <table>
+    <thead><tr><th>日期</th><th>上涨</th><th>下跌</th><th>上涨占比</th><th>成交额（亿）</th><th>读法</th></tr></thead>
+    <tbody>
+      <tr><td>12-08</td><td>5235</td><td>312</td><td><span class="bar" style="width:104px"></span>94.4%</td><td>15,700</td><td>修复确认，缩量普涨</td></tr>
+      <tr><td>12-07</td><td>1556</td><td>3887</td><td><span class="bar" style="width:31px"></span>28.6%</td><td>15,900</td><td>冰点弱修复，跌停仍多</td></tr>
+      <tr><td>12-04</td><td>460</td><td>5096</td><td><span class="bar" style="width:9px"></span>8.3%</td><td>20,400</td><td>退潮冰点，首板次日 -4.15%</td></tr>
+      <tr><td>12-03</td><td>3534</td><td>1866</td><td><span class="bar" style="width:72px"></span>65.4%</td><td>16,400</td><td>高位分歧，梯队断层</td></tr>
+      <tr><td>12-02</td><td>3803</td><td>1598</td><td><span class="bar" style="width:78px"></span>70.4%</td><td>18,300</td><td>高位震荡</td></tr>
+      <tr><td>12-01</td><td>1533</td><td>3904</td><td><span class="bar" style="width:31px"></span>28.2%</td><td>19,200</td><td>分歧加剧</td></tr>
+      <tr><td>11-30</td><td>4958</td><td>525</td><td><span class="bar" style="width:100px"></span>90.4%</td><td>23,500</td><td>高潮加速，量能峰值</td></tr>
+      <tr><td>11-27</td><td>5382</td><td>181</td><td><span class="bar" style="width:107px"></span>96.7%</td><td>20,200</td><td>启动日，情绪一次打满</td></tr>
+      <tr><td>11-25</td><td>586</td><td>4926</td><td><span class="bar" style="width:12px"></span>10.6%</td><td>13,900</td><td>恐慌冰点</td></tr>
+      <tr><td>11-20</td><td>313</td><td>5236</td><td><span class="bar" style="width:6px"></span>5.6%</td><td>14,300</td><td>极致冰点</td></tr>
+      <tr><td>11-23</td><td>4658</td><td>783</td><td><span class="bar" style="width:94px"></span>85.6%</td><td>15,600</td><td>反抽</td></tr>
+      <tr><td>11-11</td><td>3537</td><td>1827</td><td><span class="bar" style="width:72px"></span>65.9%</td><td>16,900</td><td>偏强</td></tr>
+    </tbody>
+  </table>
+  <div class="note">注：成交额与涨跌家数为妙想 MCP 日频口径；不同资讯口径把 12-08 成交额写作 1.56 万亿、缩量 166 亿，差异来自沪深京/沪深两市统计范围，不影响“缩量”判断。</div>
+
+  <div class="timeline">
+    <div class="phase hot"><div class="d">11-27</div><div class="t">启动</div><div class="s">涨停 417，上涨 5382，跌停 0</div></div>
+    <div class="phase hot"><div class="d">11-30</div><div class="t">高潮</div><div class="s">涨停 226，二连 133，成交 2.35 万亿</div></div>
+    <div class="phase"><div class="d">12-01—12-03</div><div class="t">高位分歧</div><div class="s">涨停 65→85→88，最高 6 板，但梯队断层</div></div>
+    <div class="phase cold"><div class="d">12-04</div><div class="t">退潮冰点</div><div class="s">涨停 37，跌停 58，上涨仅 460</div></div>
+    <div class="phase hot"><div class="d">12-07—12-08</div><div class="t">修复确认</div><div class="s">涨停 51→108，跌停 42→4，炸板率 34.5%→18.8%</div></div>
+  </div>
+
+  <div class="callout"><b>关键不是“涨停多”，而是“涨停的结构”。</b>12-08 首板 95/108、最高板 4、连板组晋级率 40%、首板晋级率 22%。资金把面铺开，但没有把高度顶起来；这种结构不支持“次日继续全面追高”，支持“只做主线里的强封板”。</div>
+
+  <h3>钱去了哪里：主线集中在军工航天、黄金、机器人、半导体</h3>
+  <table>
+    <thead><tr><th>板块</th><th>涨幅</th><th>成交额</th><th>主力净额</th><th>盘面证据</th></tr></thead>
+    <tbody>
+      <tr><td>国防军工</td><td>+5.55%</td><td>432.7 亿</td><td>+21.27 亿</td><td>航天装备 +6.96%，航空装备 +5.91%；大飞机订单催化</td></tr>
+      <tr><td>黄金 / 贵金属</td><td>+6.92% / +6.61%</td><td>132.8 / 176.7 亿</td><td>+11.99 / +15.37 亿</td><td>金价历史新高，央行连续增持</td></tr>
+      <tr><td>机器人</td><td>+6.26%</td><td>112.6 亿</td><td>+7.45 亿</td><td>24 只涨停，占全场 22%，唯一过百亿题材</td></tr>
+      <tr><td>半导体 / 分立器件</td><td>+6.23%</td><td>147.1 亿</td><td>+13.96 亿</td><td>硬科技修复，成长弹性强于权重</td></tr>
+      <tr><td>大消费</td><td>分化</td><td>—</td><td>—</td><td>13 只涨停，但白酒 -0.63%，金徽酒断板</td></tr>
+      <tr><td>量子科技</td><td>分化</td><td>—</td><td>—</td><td>仅电科网安 4 板，后排回落</td></tr>
+    </tbody>
+  </table>
+  <p class="small">读法：机器人是“宽度主线”，军工/黄金是“事件+避险主线”，半导体是“超跌修复”。白酒和量子是昨日主线，今日已出现分歧；01 不接“昨日强、今日弱”的断板方向。</p>
+
+  <h2>二、龙虎榜：星级席位不是稳定 alpha，强 T+1 席位才是</h2>
+  <p>此前的席位研究样本是 <b>617 个龙虎榜事件、17,817 条买入席位记录、10,861 条席位—个股—周期记录</b>；结论很反直觉：<b>“知名游资净买”本身没有稳定次日超额</b>，真正有区分度的是“席位类型 × 买入/卖出方向 × 持有周期”。12-08 的盘后数据再次验证：净买额最大的席位，不一定是次日胜率最高的席位。</p>
+
+  <h3>12-08 净买额前列的席位</h3>
+  <table>
+    <thead><tr><th>席位</th><th>净买额</th><th>涉及标的</th><th>研究标签</th></tr></thead>
+    <tbody>
+      <tr><td>国泰海通 · 上海长宁区江苏路</td><td>+3.11 亿</td><td>7</td><td class="bad">近期 T+1 负溢价：219 次，胜率 42.9%，中位 -1.22%</td></tr>
+      <tr><td>国泰海通 · 连云港巨龙南路</td><td>+2.09 亿</td><td>5</td><td>未入核心池，观察</td></tr>
+      <tr><td>开源证券 · 西安西大街</td><td>+1.99 亿</td><td>5</td><td>中性：302 次，50.7%，中位 +0.21%</td></tr>
+      <tr><td>中信证券 · 上海分公司</td><td>+1.73 亿</td><td>9</td><td>量化/通道：192 次，50.5%，中位 +0.08%</td></tr>
+      <tr><td>国泰海通 · 深圳海岸城海德三道</td><td>+1.54 亿</td><td>2</td><td class="bad">负溢价：13 次，46.2%，5 日中位 -11.1%</td></tr>
+      <tr><td>中国银河 · 大连黄河路</td><td>+1.39 亿</td><td>3</td><td class="low">强 T+1：14 次，85.7%，中位 +6.70%</td></tr>
+      <tr><td>国泰海通 · 总部</td><td>+1.03 亿</td><td>22</td><td>量化/通道，不加分不单独否决</td></tr>
+      <tr><td>华泰证券 · 总部</td><td>+0.98 亿</td><td>8</td><td>量化做 T，不加分不单独否决</td></tr>
+    </tbody>
+  </table>
+
+  <h3>六类席位的用法</h3>
+  <table>
+    <thead><tr><th>类型</th><th>代表席位</th><th>样本</th><th>T+1 胜率 / 中位超额</th><th>5 日中位</th><th>用法</th></tr></thead>
+    <tbody>
+      <tr><td class="low">T+1 强接力</td><td>大连黄河路、福州东街、宁波和源路</td><td>14 / 18 / 10</td><td>85.7% / +6.70%；77.8% / +5.55%；60% / +7.16%</td><td>-3.15% / +3.59% / +8.46%</td><td>净买 3000 万以上才小幅加分；次日兑现，不隔多日</td></tr>
+      <tr><td>T+1 弱正 / 一日游</td><td>上海松江、上海陆家嘴、南京太平南路</td><td>28 / 19 / 38</td><td>57.1% / +2.30%；52.6% / +2.01%；55.3% / +0.53%</td><td>-2.35% / +1.15% / -4.54%</td><td>只做 T+1，不当中线；加分力度低于强接力</td></tr>
+      <tr><td>量化 / 通道</td><td>中信上海分、华鑫瑞平路、国泰海通总部、华泰总部</td><td>192 / 139 / —</td><td>50.5% / +0.08%；50.4% / +0.10%</td><td>-0.88% / -0.41%</td><td>不加分；净卖是均值回归，不单独当利空</td></tr>
+      <tr><td class="bad">负溢价</td><td>上海长宁江苏路、宁波桑田路、西安朱雀、海岸城、西安太华</td><td>219 / 27 / 10 / 13 / 42</td><td>42.9% / -1.22%；33.3% / -3.73%；30% / -3.51%；46.2% / -2.6%；40.5% / -2.31%</td><td>-4.24% / -10.07% / -5.75% / -11.1% / -6.07%</td><td>净买降权 -0.04；大额净卖一票否决</td></tr>
+      <tr><td>机构 / 北向</td><td>机构专用、沪股通、深股通、高盛、摩根大通</td><td>—</td><td>资金流，不是短线席位</td><td>—</td><td>只做卖出否决，不做买入加分</td></tr>
+      <tr><td>散户 / 拉萨</td><td>拉萨东环路、拉萨江苏大道等</td><td>—</td><td>噪声</td><td>—</td><td>不纳入评分</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout"><b>12-08 的席位信号：</b>60 只上榜标的中，16 只触发卖出否决、1 只强席位净买加分、2 只弱席位净买降权。最大的净买入（上海长宁 +3.11 亿）恰好落在“负溢价”组；01 不会因为“名字大”就给分，这是本次迭代最重要的一条。</div>
+
+  <h2>三、可转债：高价妖债主导成交，低价债仍有底</h2>
+  <div class="grid">
+    <div class="stat"><div class="v">310</div><div class="k">有效定价转债；全表 312 只</div></div>
+    <div class="stat"><div class="v">126.15</div><div class="k">价格中位数；均值 139.47，P90 166.08</div></div>
+    <div class="stat"><div class="v">795 亿</div><div class="k">全市场成交额；Top10 占 34%，Top20 占 51.5%</div></div>
+    <div class="stat"><div class="v">61.7%</div><div class="k">转股溢价率中位数；P90 140.99%</div></div>
+  </div>
+
+  <h3>价格分层：越贵的组，成交越集中、弹性越大</h3>
+  <table>
+    <thead><tr><th>价格组</th><th>只数</th><th>平均涨幅</th><th>平均成交额</th><th>平均转股溢价</th><th>上涨占比</th><th>读法</th></tr></thead>
+    <tbody>
+      <tr><td>&lt;120</td><td>118</td><td>+1.01%</td><td>0.65 亿</td><td>90.5%</td><td>94.1%</td><td>低价底仓，弹性小但回撤可控</td></tr>
+      <tr><td>120–150</td><td>142</td><td>+2.03%</td><td>1.42 亿</td><td>66.6%</td><td>97.9%</td><td>主仓区，流动性与弹性平衡</td></tr>
+      <tr><td>150–200</td><td>32</td><td>+3.62%</td><td>7.35 亿</td><td>60.6%</td><td>96.9%</td><td>高价弹性区，适合小仓短打</td></tr>
+      <tr><td>200–300</td><td>10</td><td>+5.16%</td><td>13.17 亿</td><td>87.7%</td><td>100%</td><td>妖债核心，波动极大，02 不碰</td></tr>
+      <tr><td>&gt;300</td><td>8</td><td>+2.32%</td><td>18.94 亿</td><td>91.5%</td><td>75%</td><td>尾部风险，单日反转可能极大</td></tr>
+    </tbody>
+  </table>
+
+  <h3>成交额前 10 的转债</h3>
+  <table>
+    <thead><tr><th>代码</th><th>名称</th><th>价格</th><th>涨跌幅</th><th>成交额</th><th>转股溢价</th><th>余额</th></tr></thead>
+    <tbody>
+      <tr><td>111012</td><td>福新转债</td><td>643.51</td><td>+2.59%</td><td>46.71 亿</td><td>45.82%</td><td>1.02 亿</td></tr>
+      <tr><td>118058</td><td>微导转债</td><td>284.64</td><td>+7.06%</td><td>43.23 亿</td><td>38.88%</td><td>11.70 亿</td></tr>
+      <tr><td>123273</td><td>三江转债</td><td>404.57</td><td>-1.42%</td><td>38.77 亿</td><td>479.17%</td><td>2.90 亿</td></tr>
+      <tr><td>113643</td><td>风语转债</td><td>152.49</td><td>+6.71%</td><td>23.37 亿</td><td>12.81%</td><td>4.99 亿</td></tr>
+      <tr><td>111024</td><td>澳弘转债</td><td>178.40</td><td>+2.47%</td><td>21.96 亿</td><td>45.08%</td><td>5.80 亿</td></tr>
+      <tr><td>123229</td><td>艾录转债</td><td>132.05</td><td>+6.64%</td><td>21.47 亿</td><td>86.90%</td><td>1.78 亿</td></tr>
+      <tr><td>123241</td><td>欧通转债</td><td>391.33</td><td>+1.65%</td><td>19.42 亿</td><td>30.73%</td><td>2.60 亿</td></tr>
+      <tr><td>113677</td><td>华懋转债</td><td>172.30</td><td>+4.39%</td><td>19.01 亿</td><td>30.74%</td><td>10.49 亿</td></tr>
+      <tr><td>123176</td><td>精测转2</td><td>242.50</td><td>+4.09%</td><td>18.55 亿</td><td>31.46%</td><td>12.75 亿</td></tr>
+      <tr><td>118064</td><td>联瑞转债</td><td>253.53</td><td>+6.20%</td><td>17.55 亿</td><td>45.90%</td><td>6.94 亿</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout"><b>对 02 的含义：</b>原版 150 元硬顶，把 150–200 元组 32 只、平均日成交 7.35 亿的弹性段全部挡在外面；但 200 元以上组溢价中位数 87.7%、300 元以上组上涨占比只有 75%，尾部风险不适合作为常规仓。v6 只开一个“150–160 元、2 只 × 6%”的小口，且要求 20 日均额 ≥5000 万、20 日动量为正，止盈止损与原 T+0 一致。</div>
+
+  <h2>四、两个盘的迭代</h2>
+  <h3>01 进攻盘 v67：把“修复次日”写成预算</h3>
+  <table>
+    <thead><tr><th>维度</th><th>v65</th><th>v67</th></tr></thead>
+    <tbody>
+      <tr><td>宽度修复日</td><td>情绪分 70 → 进攻档 4 只 × 18%</td><td>涨停 ≥90、连板/涨停 ≤16%、最高板 ≤4、封板率 ≥75% → 3 只 × 16%，最多 5 只</td></tr>
+      <tr><td>盘前研究条</td><td>无</td><td><code>research/mx_regime_latest.json</code>：日期匹配且 mode=caution → 3 只 / 16% / 最多 5 只，关闭 B 引擎</td></tr>
+      <tr><td>席位加分</td><td>星级净买 >5000 万即 +0.04</td><td>强 T+1 席位 >3000 万，或星级净买 >1.5 亿才 +0.04；弱席位净买 >1 亿且强席位不及一半 → -0.04</td></tr>
+      <tr><td>席位否决</td><td>星级/砸盘/机构净卖</td><td>保留，并把上海长宁、西安太华移入弱席位组，卖出否决更完整</td></tr>
+      <tr><td>行业集中度</td><td>无上限，按分数排序可能 4 只全压一个板块</td><td>同行业最多 2 只；机器人这种 24 只涨停的板块，不再让组合变成单一板块押注</td></tr>
+      <tr><td>极窄高度</td><td>宽度修复统一 3 只 × 16%</td><td>连板/涨停 ≤12% 再降一档到 3 只 × 15%、最多 4 只；12%–16% 才用 3 只 × 16%</td></tr>
+      <tr><td>指数闸 / 硬止损</td><td>沪深300 MA20，跌破 1% 关；-5%</td><td>不变</td></tr>
+    </tbody>
+  </table>
+  <p><b>12-09 的实际预算：</b>盘前研究条已写入 <code>trade_date=2026-12-09, mode=caution</code>；若 09:35 情绪不出现冰点（涨停 ≥25、封板率 ≥55%），01 只做 3 只 × 16%，最多 5 只，且只做主线板块里的强封板/首板补位。若开盘后成交额明显放大、最高板抬到 5 板以上，研究条不会自动解除——这是刻意保留的“一日观察”，避免在分化日把仓位打满。</p>
+
+  <h3>02 转债盘 v6：给高价段一个小口，不给一把梭</h3>
+  <table>
+    <thead><tr><th>维度</th><th>v4</th><th>v6</th></tr></thead>
+    <tbody>
+      <tr><td>价格上限</td><td>150 元</td><td>160 元；150 元以上仅 2 只 × 6%，且要求 20 日均额 ≥5000 万、20 日动量 ≥3%</td></tr>
+      <tr><td>高价惩罚</td><td>价格偏好自然衰减</td><td>额外 -0.05 × (price-150)/(160-150)，避免“越贵越买”</td></tr>
+      <tr><td>主仓</td><td>10 只 × 8.5%，总仓位 ≤85%</td><td>不变；三阶段建仓、盘口价差、强赎过滤、14:55 全平全部保留</td></tr>
+      <tr><td>盘前研究条</td><td>无，只看盘中涨停/封板率</td><td><code>cb_regime=hot/neutral/cold</code>：hot 才给 2 只 6% 弹性；neutral 只给 1 只 5%；cold 压回 140 元、弹性归零，并再砍 10% 阶段仓位</td></tr>
+      <tr><td>止损后冷却</td><td>无，刚割就可能反手追</td><td>止损 / 移动止盈 / 时间止损后 15 分钟不碰同一只；止盈不冷却，动量还在可以再上</td></tr>
+      <tr><td>触发条件</td><td>涨停 ≥100、封板率 ≥70%、转债宽度 ≥65% 才算 hot</td><td>不变；高价弹性由盘前研究条与盘中 hot 双重门控，冷/温环境自动不参与</td></tr>
+</tbody>
+</table>
+  <p><b>为什么不是直接放到 200 元：</b>200–300 元组平均涨 5.16%，但平均溢价 87.7%，且只有 10 只；>300 元组上涨占比降到 75%，单日反转足以吃掉多日 T+0 收益。02 的目标是“高频、可重复”，不是“用一只妖债赌净值”。</p>
+
+  <h2>五、全面升级：从“手写参数”到“研究条驱动”</h2>
+  <p>这轮的重点不是再调两个数字，而是把“研究 → 参数 → 执行”接成一条可重复的链路。新增 <code>mx_preopen.py</code>：盘前用妙想 MCP 一次拉全 A 宽度、510300、行业板块、可转债横截面与资讯，算出市场状态和转债温度，写入 <code>research/mx_regime_latest.json</code>。两个策略都只认“当天日期”的研究条；日期不匹配就完全忽略，避免拿昨天的结论做今天的交易。</p>
+  <table>
+    <thead><tr><th>研究条字段</th><th>01 怎么用</th><th>02 怎么用</th></tr></thead>
+    <tbody>
+      <tr><td><code>mode / max_pos / weight / max_total</code></td><td>caution → 3 只 × 16%、最多 5 只；risk_off → 2 只 × 15%、最多 4 只；offense/neutral 不覆盖原有档位</td><td>不直接改仓位；<code>stage_cut</code> 来自同一份市场判断，弱市场同步下调三阶段上限</td></tr>
+      <tr><td><code>cb_regime / cb_max_price / elastic_pos</code></td><td>不参与打板选股，只作为盘前风险背景</td><td>hot → 160 元、2 只 6%；neutral → 150 元、1 只 5%；cold → 140 元、弹性归零</td></tr>
+      <tr><td><code>hot_sectors / avoid_sectors</code></td><td>研究条给出当日主线与回避方向，盘前人工复核，不硬编码进选股</td><td>不直接用于选券；转债温度由 <code>cb_regime</code> 决定，板块只作为盘前背景</td></tr>
+    </tbody>
+  </table>
+  <p><b>组合层的两道新约束：</b>01 加“同行业最多 2 只”，解决 12-08 机器人 24 只涨停、按分数排序可能 4 只全压一个板块的问题；02 加“止损后 15 分钟冷却”，解决高频 T+0 最容易出现的“刚割就反手追、来回打脸”。前者是组合风险，后者是执行纪律，都比继续调 1% 仓位更有价值。</p>
+  <p><b>实际执行：</b>盘前 08:30–09:00 在项目根目录运行 <code>python mx_preopen.py</code>；运行前需要在当前终端设置 <code>EM_API_KEY</code> 环境变量（密钥不写进代码、不落盘）。脚本生成 <code>research/mx_regime_latest.json</code> 后，01 和 02 会在下一次循环自动读取；若当天忘记运行，策略不会报错，只是退回原有盘中情绪判断。</p>
+
+  <h2>六、验证清单与风险</h2>
+  <ol>
+    <li><b>12-09 09:30 重置本金</b>：两个账户从 150 万出金到 100 万，重置成功后才改 <code>live_accounts.py</code> 的 init；未成功前不要手动改。</li>
+    <li><b>09:20 / 09:25 计划任务</b>：开盘前拉起与守护看门狗均已注册，使用 <code>pythonw.exe</code> 无窗口启动；盘前体检的“守护进程未运行”是收盘后正常状态，但 09:25 必须确认守护真的起来。</li>
+    <li><b>01 首日观察</b>：重点看 09:35 的涨停数、封板率、最高板、成交额；若 10:00 前涨停 <25 或封板率 <55%，v67 仍会空仓，不会为了“第一天”硬做。</li>
+    <li><b>02 高价弹性</b>：只会在 hot 环境触发；若触发，单只 6%、最多 2 只，止损 -1.5%，14:55 全平。没有触发不是 bug，是条件没到。</li>
+    <li><b>席位样本风险</b>：大连黄河路 14 次、宁波和源 10 次，样本小；v2 只用它做“小幅加分”，不改变仓位档位，避免过拟合。</li>
+    <li><b>数据边界</b>：妙想 MCP 是收盘/日频研究数据，不是实时 Level-2；龙虎榜是 T+1 披露，01 只能用前一交易日的席位，不能假装盘中知道。</li>
+  </ol>
+
+  <div class="callout"><b>最后一句：</b>这次迭代的核心不是“找到更猛的票”，而是“在强宽度、弱高度的修复日，承认自己不知道明天会不会主升，所以只给 48% 的进攻仓，把剩下的留给确认”。可转债也一样：高价段可以看，但只用小仓看；主仓仍留在能反复 T+0 的低价趋势里。</div>
+
+  <div class="footer">
+    数据与文件：<code>research/mx_market_metrics.json</code>、<code>research/mx_cb_metrics.json</code>、<code>research/mx_regime_latest.json</code>、<code>mx_preopen.py</code>；策略：01 <code>main.py v67</code>、02 <code>main.py v6</code>；席位：<code>hot_money.py v2</code>。本报告是量化研究与仿真盘迭代记录，不构成投资建议。
+  </div>
+</div>
+</body>
+</html>

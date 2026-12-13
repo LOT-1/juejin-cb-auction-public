@@ -1,0 +1,64 @@
+{
+ "overall": {
+  "cagr": 0.12732956669319395,
+  "mdd": -0.2017085400758829,
+  "sharpe": 0.764684987405391,
+  "trades": 239
+ },
+ "rows": [
+  {
+   "year": 2018,
+   "strategy": -0.0704,
+   "index": -0.1901,
+   "excess": 0.1197
+  },
+  {
+   "year": 2019,
+   "strategy": 0.2236,
+   "index": 0.386,
+   "excess": -0.1623
+  },
+  {
+   "year": 2020,
+   "strategy": 0.6953,
+   "index": 0.2908,
+   "excess": 0.4045
+  },
+  {
+   "year": 2021,
+   "strategy": 0.0858,
+   "index": -0.0403,
+   "excess": 0.126
+  },
+  {
+   "year": 2022,
+   "strategy": 0.027,
+   "index": -0.2014,
+   "excess": 0.2284
+  },
+  {
+   "year": 2023,
+   "strategy": -0.0441,
+   "index": -0.0975,
+   "excess": 0.0534
+  },
+  {
+   "year": 2024,
+   "strategy": 0.0246,
+   "index": 0.1735,
+   "excess": -0.1489
+  },
+  {
+   "year": 2025,
+   "strategy": 0.3036,
+   "index": 0.209,
+   "excess": 0.0946
+  },
+  {
+   "year": 2026,
+   "strategy": 0.0099,
+   "index": -0.1193,
+   "excess": 0.1292
+  }
+ ]
+}

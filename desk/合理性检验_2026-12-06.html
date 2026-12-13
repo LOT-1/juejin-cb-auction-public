@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>合理性检验 · 把 25% 拆开</title>
+<style>
+  :root{--ink:#14161a;--ink2:#3d434d;--ink3:#767d88;--line:#e6e8ec;--bg:#fbfbfa;
+    --good:#0f7b5f;--bad:#b3352c;--warn:#9a6b16}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Songti SC","Noto Serif SC",-apple-system,"PingFang SC","Microsoft YaHei",serif;
+    -webkit-font-smoothing:antialiased;line-height:1.78}
+  .wrap{max-width:880px;margin:0 auto;padding:52px 26px 96px}
+  .kicker{font-family:-apple-system,"PingFang SC",sans-serif;font-size:11px;letter-spacing:.22em;color:var(--ink3)}
+  h1{font-size:34px;line-height:1.32;margin:14px 0 10px;font-weight:600;letter-spacing:-.01em}
+  .sub{color:var(--ink2);font-size:15.5px;max-width:660px}
+  .meta{margin-top:20px;padding-top:16px;border-top:1px solid var(--line);
+    font-family:-apple-system,"PingFang SC",sans-serif;font-size:12.5px;color:var(--ink3);
+    display:flex;gap:24px;flex-wrap:wrap}
+  h2{font-size:19px;margin:54px 0 12px;font-weight:600}
+  h2 .n{font-family:-apple-system,sans-serif;font-size:12px;color:var(--ink3);letter-spacing:.16em;display:block;margin-bottom:6px}
+  p{margin:0 0 14px;font-size:15.5px;color:var(--ink2)}
+  em{font-style:normal;background:linear-gradient(transparent 62%,#f2e6c8 62%);padding:0 2px;color:var(--ink)}
+  strong{font-weight:600;color:var(--ink)}
+  table{width:100%;border-collapse:collapse;margin:16px 0 8px;font-family:-apple-system,"PingFang SC",sans-serif;
+    font-size:13.5px;font-variant-numeric:tabular-nums}
+  th{text-align:right;font-weight:500;color:var(--ink3);font-size:11.5px;letter-spacing:.06em;
+    padding:0 0 9px;border-bottom:1px solid var(--ink)}
+  th:first-child,td:first-child{text-align:left}
+  td{text-align:right;padding:9px 0;border-bottom:1px solid var(--line)}
+  tr.hl td{background:#f7f6f2}
+  .ok{color:var(--good)} .no{color:var(--bad)} .dim{color:var(--ink3)}
+  .box{background:#fff;border:1px solid var(--line);border-radius:3px;padding:22px 24px;margin:20px 0}
+  .box .big{font-family:-apple-system,"PingFang SC",sans-serif;font-size:30px;font-weight:600;
+    letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-bottom:6px}
+  .grid{display:grid;grid-template-columns:1fr;gap:14px;margin:20px 0}
+  @media(min-width:720px){.grid{grid-template-columns:1fr 1fr 1fr}}
+  .cell{background:#fff;border:1px solid var(--line);padding:18px 20px;border-radius:3px}
+  .cell .t{font-family:-apple-system,sans-serif;font-size:10.5px;letter-spacing:.16em;color:var(--ink3)}
+  .cell .v{font-family:-apple-system,sans-serif;font-size:24px;font-weight:600;margin:8px 0 4px;font-variant-numeric:tabular-nums}
+  .cell .d{font-size:13px;color:var(--ink2);line-height:1.6}
+  .bar{height:6px;background:#eee;border-radius:3px;margin:18px 0 4px;position:relative;overflow:hidden}
+  .bar i{position:absolute;left:0;top:0;bottom:0;background:var(--bad);opacity:.75}
+  .note{font-family:-apple-system,sans-serif;font-size:12.5px;color:var(--ink3)}
+  .quote{margin:24px 0;padding:18px 22px;border-left:2px solid var(--ink);background:#fff;font-size:15px;color:var(--ink2)}
+  .foot{margin-top:64px;padding-top:18px;border-top:1px solid var(--line);
+    font-family:-apple-system,sans-serif;font-size:12px;color:var(--ink3)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="kicker">Reasonableness Audit · Round 41</div>
+  <h1>把 25% 拆开：<br>哪一部分是规则，哪一部分是挑池</h1>
+  <p class="sub">你说得对，先验合理性。我把回测拆成三层检查——数据有没有脏、引擎有没有偷看未来、最后才是最关键的那层：<strong>这 11 只 ETF 是怎么来的。</strong></p>
+
+  <div class="meta">
+    <span>样本 2019-01-21 ~ 2026-12-04 · 1909 个交易日</span>
+    <span>候选 159 只 ETF（2018 年前上市）</span>
+    <span>2026-12-06</span>
+  </div>
+
+  <h2><span class="n">01 / 先排掉低级错误</span>数据、引擎、复权</h2>
+  <table>
+    <thead><tr><th>检查项</th><th>结果</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>重复日期 / 缺价 / 零成交</td><td class="ok">0 / 0 / 0</td><td class="dim">15 只 × 2066 行逐条查</td></tr>
+      <tr><td>单日涨跌越界</td><td class="ok">0 处异常</td><td class="dim">最大 20.0%，落在创业板/科创 50 的 20% 限制内</td></tr>
+      <tr><td>复权口径</td><td class="ok">前复权</td><td class="dim">ADJUST_PREV，含分红</td></tr>
+      <tr><td>信号是否偷看当日</td><td class="ok">否</td><td class="dim">止损用 shift(1)，波动窗口 iloc[pos-60:pos] 不含当日</td></tr>
+      <tr><td>成交时点</td><td class="ok">次日收盘价</td><td class="dim">偏乐观 0.2%/笔（上轮已知），不是前视</td></tr>
+    </tbody>
+  </table>
+  <p>这一层全过。<strong>回测没有 bug，数据没有脏。</strong>所以下面这个问题才致命。</p>
+
+  <h2><span class="n">02 / 问一</span>这 11 只是不是看着答案挑的</h2>
+  <p>把"当时能买的 71 只 ETF"（日均成交额 ≥1000 万、非债非金非商品）当成全市场，随机抽 11 只组成池子，跑 40 次同样的规则：</p>
+  <div class="grid">
+    <div class="cell"><div class="t">随机池中位</div><div class="v">6.65%</div><div class="d">40 次里最好的也只有 12.10%</div></div>
+    <div class="cell"><div class="t">现役 11 只</div><div class="v no">22.75%</div><div class="d">40 次随机里没有一次追上</div></div>
+    <div class="cell"><div class="t">全市场 71 只</div><div class="v">8.76%</div><div class="d">回撤 −23.97%，卡玛 0.37</div></div>
+  </div>
+  <p class="note">注：40 次抽样能把"运气"卡到 p&lt;2.5%，但给不出精确分位；说"100 分位"不如说"40 次里零次"。</p>
+  <p>再换一种不那么苛刻的池子——只留窄基行业 ETF（去掉沪深 300、上证 50 这类宽基），不同流动性门槛下：</p>
+  <table>
+    <thead><tr><th>池子</th><th>只数</th><th>年化</th><th>回撤</th><th>卡玛</th></tr></thead>
+    <tbody>
+      <tr><td>窄基 · 日均 ≥100 万</td><td>42</td><td>9.08%</td><td>−19.66%</td><td>0.46</td></tr>
+      <tr><td>窄基 · 日均 ≥1000 万</td><td>35</td><td>9.11%</td><td>−19.66%</td><td>0.46</td></tr>
+      <tr><td>窄基 · 日均 ≥2000 万</td><td>29</td><td class="no">5.39%</td><td>−19.23%</td><td>0.28</td></tr>
+      <tr><td>窄基 · 日均 ≥5000 万</td><td>21</td><td class="no">5.76%</td><td>−20.70%</td><td>0.28</td></tr>
+      <tr class="hl"><td>现役 11 只（手工）</td><td>11</td><td class="ok">22.75%</td><td>−10.51%</td><td class="ok">2.17</td></tr>
+    </tbody>
+  </table>
+  <p><strong>没有任何一个能事先声明、事后可复现的池子，能走到 22.75%。</strong>越讲究流动性，结果越差——因为流动性最好的恰好是宽基，而宽基之间没有横截面差异，动量进去就是买 beta。</p>
+
+  <h2><span class="n">03 / 问二</span>排序本身有没有价值</h2>
+  <p>池子固定不动，只把"按动量分排"换成"随机抽两只"，跑 40 次：</p>
+  <table>
+    <thead><tr><th>做法</th><th>中位</th><th>90 分位</th><th>最好</th><th>最差</th></tr></thead>
+    <tbody>
+      <tr><td>随机排序（池固定）</td><td>15.63%</td><td>17.90%</td><td>20.06%</td><td>12.59%</td></tr>
+      <tr class="hl"><td>动量排序</td><td class="ok">22.75%</td><td class="dim">—</td><td class="dim">—</td><td class="dim">—</td></tr>
+    </tbody>
+  </table>
+  <p>动量排序比随机高出 <strong>7.1 个百分点</strong>，也在 40 次随机之外。<strong>规则是真的有内容</strong>——但池子本身值 9 个点。</p>
+  <div class="bar"><i style="width:29%"></i></div>
+  <p class="note">6.65%（市场基线）+ 9.0（选池）+ 7.1（排序）≈ 22.75%。</p>
+
+  <h2><span class="n">04 / 钱是哪几年赚的</span>2020 与 2025</h2>
+  <table>
+    <thead><tr><th>年份</th><th>2019</th><th>2020</th><th>2021</th><th>2022</th><th>2023</th><th>2024</th><th>2025</th><th>2026</th></tr></thead>
+    <tbody><tr><td>卫星腿</td><td>+7%</td><td class="ok">+76%</td><td>+35%</td><td>+3%</td><td class="no">−6%</td><td>+18%</td><td class="ok">+56%</td><td>+13%</td></tr></tbody>
+  </table>
+  <div class="box">
+    <div class="big">11.02%</div>
+    <div class="d">拿掉 2020（+76%）与 2025（+56%）两年，其余 5.9 年卫星腿合计 +84.7%，折算年化 <strong>11.02%</strong>。<br>
+    这个数字，恰好落在"随机抽池 6.65%"和"随机排序 15.63%"之间——也就是说，<em>除了那两个大年，它就是一个 11% 的普通轮动策略。</em></div>
+  </div>
+
+  <h2><span class="n">05 / 结论</span>能拿出去讲的前景是多少</h2>
+  <p>可复现、可事先声明的版本，年化大约 <strong>9%~11%</strong>，回撤 −19% 到 −24%。1 号盘那个 <strong>25.01% / −11.18% / 卡玛 2.24</strong>，是把三个东西叠在一起的结果：一个恰好选中了 2020 和 2025 的池子、一套确实有效的动量排序、外加一段 beta。</p>
+  <div class="quote">这不等于策略是假的。动量排序在两个检验里都跑赢了随机，这是真的；但它只值 7 个点，不是 20 个点。<br>剩下的 15 个点，是 2026 年回头挑 ETF 挑出来的。</div>
+  <p>对账户的直接含义，有三条：</p>
+  <table>
+    <thead><tr><th></th><th>原来以为</th><th>更合理的预期</th></tr></thead>
+    <tbody>
+      <tr><td>01 进攻-ST</td><td>25.0% / −11.2%</td><td><strong>11%~13% / −18%~−22%</strong></td></tr>
+      <tr><td>02 稳健-ST</td><td>19.2% / −6.5%</td><td><strong>11%~12% / −10%~−12%</strong></td></tr>
+      <tr><td>两盘差距</td><td>6 个点</td><td><strong>基本抹平</strong>——01 的优势全部来自 2020/2025</td></tr>
+    </tbody>
+  </table>
+  <p>所以：<strong>不要按 25% 的预期加本金、加杠杆、或者把 02 的钱挪到 01。</strong>两盘继续跑，但把它当成一个 10%~15% 的策略来用；真正干净的样本外，从下周一（12-07）才算开始——那两个盘现在还都是空仓 100 万。</p>
+
+  <div class="foot">
+    这一轮没有改任何一行生产代码，因为它不需要改：代码是对的、数据是对的，错的是我们一直在用"事后挑出来的池子"给策略打分。
+  </div>
+</div>
+</body>
+</html>
