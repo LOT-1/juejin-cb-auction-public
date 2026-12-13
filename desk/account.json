@@ -1,0 +1,19 @@
+{
+  "as_of": "2026-12-04",
+  "broker": "某券商 ****",
+  "cash": 6.72,
+  "holdings": [
+    {"symbol": "SHSE.688469", "name": "芯联集成", "qty": 4841, "cost": 8.171, "kind": "stock"},
+    {"symbol": "SHSE.603293", "name": "埃泰克", "qty": 500, "cost": 33.490, "kind": "stock"},
+    {"symbol": "SHSE.118070", "name": "南芯转债", "qty": 10, "cost": 100.000, "kind": "cb"},
+    {"symbol": "SZSE.123286", "name": "国科转债", "qty": 10, "cost": 100.000, "kind": "cb"},
+    {"symbol": "SHSE.601238", "name": "广汽集团", "qty": 100, "cost": 5.240, "kind": "stock"}
+  ],
+  "rules": {
+    "max_stock_weight": 0.30,
+    "max_cb_weight": 0.10,
+    "min_cash": 0.15,
+    "max_etf_weight": 0.30,
+    "max_etf_single": 0.15
+  }
+}

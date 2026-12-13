@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>席位不是答案 · 游资牛散席位行为研究</title>
+<style>
+  :root{
+    --ink:#111417; --ink-2:#252a2f; --paper:#f2eee5; --paper-2:#e9e3d6;
+    --red:#b23a2a; --red-soft:#d9a79b; --gold:#a98145; --muted:#6f6a60;
+    --line:rgba(17,20,23,.14); --green:#3f6b52;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--paper); color:var(--ink);
+    font-family:"Noto Serif SC","Songti SC","SimSun",Georgia,serif;
+    line-height:1.75; -webkit-font-smoothing:antialiased;
+  }
+  body::before{
+    content:""; position:fixed; inset:0; pointer-events:none; opacity:.35;
+    background:
+      radial-gradient(circle at 12% 0%, rgba(178,58,42,.10), transparent 38%),
+      radial-gradient(circle at 92% 8%, rgba(169,129,69,.12), transparent 34%),
+      repeating-linear-gradient(0deg, rgba(17,20,23,.025) 0 1px, transparent 1px 4px);
+    z-index:-1;
+  }
+  .wrap{max-width:1180px; margin:0 auto; padding:0 28px}
+  nav{
+    position:sticky; top:0; z-index:5; background:rgba(242,238,229,.88);
+    backdrop-filter:blur(10px); border-bottom:1px solid var(--line);
+  }
+  nav .wrap{display:flex; align-items:center; justify-content:space-between; height:58px; gap:18px}
+  .brand{font-size:12px; letter-spacing:.22em; color:var(--muted); white-space:nowrap}
+  .navlinks{display:flex; gap:18px; overflow:auto; scrollbar-width:none}
+  .navlinks a{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif; font-size:12px; color:var(--ink-2); text-decoration:none; white-space:nowrap; border-bottom:1px solid transparent; padding-bottom:2px}
+  .navlinks a:hover{border-color:var(--red); color:var(--red)}
+  header.hero{padding:76px 0 42px; border-bottom:1px solid var(--line)}
+  .kicker{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif; font-size:12px; letter-spacing:.2em; color:var(--red); text-transform:uppercase}
+  h1{font-size:clamp(38px,6.3vw,78px); line-height:1.08; margin:18px 0 20px; letter-spacing:-.03em; font-weight:700}
+  h1 em{font-style:normal; color:var(--red); position:relative; white-space:nowrap}
+  h1 em::after{content:""; position:absolute; left:0; right:0; bottom:.03em; height:.11em; background:var(--red-soft); z-index:-1}
+  .dek{max-width:850px; font-size:18px; color:var(--ink-2); line-height:1.9}
+  .byline{display:flex; flex-wrap:wrap; gap:10px 22px; margin-top:26px; font-family:"Noto Sans SC","Microsoft YaHei",sans-serif; font-size:12px; color:var(--muted)}
+  .byline b{color:var(--ink); font-weight:500}
+  .hero-grid{display:grid; grid-template-columns:1.55fr .9fr; gap:34px; align-items:end}
+  .hero-note{border-left:3px solid var(--red); padding:4px 0 4px 20px; font-size:14px; color:var(--ink-2); line-height:1.8}
+  .hero-note span{display:block; font-family:"Noto Sans SC","Microsoft YaHei",sans-serif; font-size:11px; letter-spacing:.16em; color:var(--muted); margin-bottom:8px}
+  .kpis{display:grid; grid-template-columns:repeat(4,1fr); gap:0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); margin-top:42px}
+  .kpi{padding:20px 16px 18px; border-right:1px solid var(--line)}
+  .kpi:last-child{border-right:0}
+  .kpi b{display:block; font-size:30px; line-height:1.1; letter-spacing:-.02em}
+  .kpi span{display:block; margin-top:7px; font-family:"Noto Sans SC","Microsoft YaHei",sans-serif; font-size:11px; color:var(--muted); letter-spacing:.06em}
+  .section{padding:54px 0 58px; border-bottom:1px solid var(--line)}
+  .sec-head{display:grid; grid-template-columns:64px 1fr; gap:18px; align-items:start; margin-bottom:30px}
+  .sec-no{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif; font-size:12px; color:var(--red); letter-spacing:.12em; padding-top:8px}
+  .sec-head h2{font-size:clamp(26px,3.8vw,42px); line-height:1.28; margin:0; letter-spacing:-.02em}
+  .sec-head p{margin:8px 0 0; color:var(--muted); font-size:14px; max-width:820px}
+  .two{display:grid; grid-template-columns:1.1fr .9fr; gap:34px}
+  .three{display:grid; grid-template-columns:repeat(3,1fr); gap:18px}
+  .card{background:rgba(255,255,255,.36); border:1px solid var(--line); padding:22px 22px 20px}
+  .card .tag{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif; font-size:10px; letter-spacing:.16em; color:var(--red); text-transform:uppercase}
+  .card h3{font-size:19px; margin:10px 0 8px; line-height:1.45}
+  .card p{font-size:14px; color:var(--ink-2); margin:0; line-height:1.8}
+  .card .num{font-size:28px; margin-top:12px; letter-spacing:-.02em}
+  .card .num small{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif; font-size:11px; color:var(--muted); margin-left:6px}
+  .quote{border-left:3px solid var(--gold); padding:10px 0 10px 22px; margin:28px 0 0; font-size:17px; color:var(--ink-2); line-height:1.9}
+  .quote b{color:var(--ink)}
+  .table-wrap{overflow:auto; border:1px solid var(--line); background:rgba(255,255,255,.26)}
+  table{width:100%; border-collapse:collapse; min-width:720px}
+  th,td{padding:11px 12px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top}
+  th{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif; font-size:11px; color:var(--muted); letter-spacing:.05em; font-weight:500; background:rgba(233,227,214,.55); white-space:nowrap}
+  td{font-size:13px; line-height:1.65}
+  td b{font-weight:600}
+  .num-cell{font-variant-numeric:tabular-nums; white-space:nowrap}
+  .pos{color:var(--red); font-weight:600}
+  .neg{color:var(--green); font-weight:600}
+  .muted{color:var(--muted)}
+  .seat-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:16px; margin-top:18px}
+  .seat-card{border-top:3px solid var(--ink); padding:18px 18px 16px; background:rgba(255,255,255,.32); border-left:1px solid var(--line); border-right:1px solid var(--line); border-bottom:1px solid var(--line)}
+  .seat-card.s{border-top-color:var(--red)}
+  .seat-card.c{border-top-color:var(--green)}
+  .seat-card.q{border-top-color:var(--gold)}
+  .seat-card .role{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif; font-size:10px; letter-spacing:.15em; color:var(--muted)}
+  .seat-card h4{font-size:19px; margin:7px 0 4px}
+  .seat-card .alias{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif; font-size:11px; color:var(--muted); margin-bottom:10px}
+  .seat-card p{font-size:13px; color:var(--ink-2); margin:8px 0 0; line-height:1.75}
+  .meter{height:3px; background:var(--paper-2); margin-top:12px; position:relative}
+  .meter i{display:block; height:100%; background:var(--red)}
+  .seat-card.c .meter i{background:var(--green)}
+  .seat-card.q .meter i{background:var(--gold)}
+  .chart{margin:28px 0 6px}
+  .bar-row{display:grid; grid-template-columns:110px 1fr 66px 66px; gap:10px; align-items:center; margin:9px 0; font-family:"Noto Sans SC","Microsoft YaHei",sans-serif; font-size:12px}
+  .bar-label{color:var(--ink-2)}
+  .bar-track{height:12px; background:var(--paper-2); position:relative; overflow:hidden}
+  .bar-fill{height:100%; background:var(--ink-2)}
+  .bar-fill.red{background:var(--red)}
+  .bar-fill.green{background:var(--green)}
+  .bar-fill.gold{background:var(--gold)}
+  .bar-val{text-align:right; font-variant-numeric:tabular-nums; color:var(--ink)}
+  .bar-sub{text-align:right; color:var(--muted); font-variant-numeric:tabular-nums}
+  .thesis{background:var(--ink); color:var(--paper); padding:30px 30px 28px; margin:34px 0 0}
+  .thesis .t-kicker{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif; font-size:11px; letter-spacing:.18em; color:var(--red-soft)}
+  .thesis p{font-size:clamp(19px,2.6vw,27px); line-height:1.6; margin:12px 0 0; letter-spacing:-.01em}
+  .thesis small{display:block; margin-top:16px; font-family:"Noto Sans SC","Microsoft YaHei",sans-serif; font-size:12px; color:#b9b3a7; line-height:1.8}
+  .codebox{background:rgba(17,20,23,.04); border:1px solid var(--line); padding:18px 20px; margin:18px 0; font-family:"Noto Sans SC","Microsoft YaHei",sans-serif; font-size:12px; line-height:1.9; overflow:auto}
+  .codebox b{color:var(--red); font-weight:600}
+  .rules{counter-reset:rule; display:grid; grid-template-columns:repeat(2,1fr); gap:0 30px; margin-top:8px}
+  .rule{display:grid; grid-template-columns:34px 1fr; gap:12px; padding:16px 0; border-top:1px solid var(--line)}
+  .rule:before{counter-increment:rule; content:counter(rule,decimal-leading-zero); font-family:"Noto Sans SC","Microsoft YaHei",sans-serif; font-size:11px; color:var(--red); padding-top:3px}
+  .rule h4{font-size:16px; margin:0 0 4px; line-height:1.5}
+  .rule p{font-size:13px; margin:0; color:var(--ink-2); line-height:1.75}
+  .footnotes{padding:38px 0 60px; font-size:12px; color:var(--muted); line-height:1.8}
+  .footnotes h3{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif; font-size:11px; letter-spacing:.16em; color:var(--ink); margin:0 0 12px}
+  .footnotes p{margin:0 0 8px}
+  .footnotes a{color:var(--ink-2); text-decoration:none; border-bottom:1px solid var(--line)}
+  .footnotes a:hover{color:var(--red); border-color:var(--red)}
+  .endnote{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif; font-size:11px; color:var(--muted); margin-top:16px}
+  @media (max-width:900px){
+    .hero-grid,.two,.three,.seat-grid,.rules{grid-template-columns:1fr}
+    .kpis{grid-template-columns:repeat(2,1fr)}
+    .kpi:nth-child(2){border-right:0}
+    .kpi:nth-child(1),.kpi:nth-child(2){border-bottom:1px solid var(--line)}
+    h1{font-size:clamp(34px,9vw,52px)}
+    nav .wrap{height:52px}
+    .navlinks{display:none}
+    .sec-head{grid-template-columns:1fr; gap:8px}
+    .sec-no{padding-top:0}
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <div class="brand">席位研究 / 2026.12.08</div>
+    <div class="navlinks">
+      <a href="#market">盘面</a>
+      <a href="#regime">生态</a>
+      <a href="#types">六类席位</a>
+      <a href="#evidence">数据验证</a>
+      <a href="#strategy">策略融合</a>
+      <a href="#rules">规律</a>
+      <a href="#method">方法</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div>
+        <div class="kicker">游资牛散 · 席位行为 · 2-3板接力</div>
+        <h1>席位不是<em>答案</em></h1>
+        <p class="dek">把 617 个 2-3 板样本、17,817 条龙虎榜买方记录、10,861 条营业部周期战绩摊开之后，结论并不浪漫：<b>星级席位净买没有显著超额，星级席位净卖才是真正该躲的坑。</b>龙虎榜早已不是“游资榜”，但“谁在买、谁在卖、买卖结构如何”仍然能作为否决项，而不是信仰。</p>
+        <div class="byline">
+          <span>数据截止 <b>2026-12-08 收盘</b></span>
+          <span>样本 <b>2026-10-09 至 12-07</b></span>
+          <span>事件研究 <b>41 个交易日 / 617 个 2-3 板候选</b></span>
+        </div>
+      </div>
+      <div class="hero-note">
+        <span>一句话结论</span>
+        明星席位净买，只能当“主线确认”；明星席位净卖，才值得一票否决。把席位当核心 alpha，是把别人的流动性当自己的胜率。
+      </div>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><b>108</b><span>东财涨停池家数</span></div>
+      <div class="kpi"><b>81.2%</b><span>封板率 / 25 只炸板</span></div>
+      <div class="kpi"><b>4</b><span>最高连板 · 13 只连板</span></div>
+      <div class="kpi"><b>617</b><span>2-3 板事件样本</span></div>
+    </div>
+  </div>
+</header>
+
+<section class="section" id="market">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-no">01 / 盘面</div>
+      <div>
+        <h2>修复日，不是主升日</h2>
+        <p>指数全线收红、上涨家数 5,234、下跌 312，但高位只剩一只 4 板；这是资金在低位首板里试错的结构性修复，不是全面加速。</p>
+      </div>
+    </div>
+
+    <div class="two">
+      <div>
+        <p>12 月 8 日，上证指数涨 <b>1.08%</b>，深证成指涨 <b>1.59%</b>，创业板指涨 <b>1.51%</b>；全市场 5,234 只上涨、312 只下跌，54 只个股登上龙虎榜，其中 30 只净买入、24 只净卖出。<sup><a href="#fn2">[2]</a></sup> 但东财涨停池口径只有 108 只涨停、25 只炸板，封板率 81.2%，最高连板 4 板、连板 13 只、开板 42 只——<b>赚钱效应不差，高度却压得很低。</b></p>
+        <p>结构上，1 板占绝大多数，2 板 9 只、3 板 3 只（长虹美菱、华立股份、捷荣技术），4 板只有电科网安。大成交首板明显增多：利欧股份 20.9 亿、东方海洋 29.9 亿、欧菲光 7.7 亿、瑞芯微 39.8 亿、江淮汽车 20.5 亿。<b>这不是高标一致，而是资金从连板小票向“大成交首板”扩散。</b></p>
+        <p>宽度数据也支持“修复”而非“主升”：12 月 7 日 20 日新高占比 21.5%、60 日新高占比 14.1%，较 11 月底的低点抬升，但仍低于 12 月 3 日的 50.9%/19.3%。<b>指数在涨，扩散度没有同步回到高位。</b></p>
+      </div>
+      <div class="three" style="grid-template-columns:1fr; gap:14px">
+        <div class="card"><div class="tag">指数</div><h3>+1.08% / +1.59% / +1.51%</h3><p>上证、深成、创业板全线收红；上涨 5,234 家、下跌 312 家，普涨但高度不足。</p></div>
+        <div class="card"><div class="tag">涨停生态</div><div class="num">108 <small>涨停</small></div><p>25 只炸板、81.2% 封板率、4 板高度、13 只连板；2-3 板是当前最有容量的接力层。</p></div>
+        <div class="card"><div class="tag">结构</div><h3>低位首板多，高位只剩一只</h3><p>1 板为主、2 板 9 只、3 板 3 只、4 板 1 只；大成交首板增加，说明资金在试错而非抱团高标。</p></div>
+      </div>
+    </div>
+
+    <div class="quote"><b>对 01 进攻盘的含义：</b>情绪分 67.85，仍在“进攻档”，可以做 4 只×18%；但 4 板以上不接、2-3 板只做主线，首板只留同板块≥3 只涨停的补位——这正好对应“高度低、首板多”的盘面。</div>
+  </div>
+</section>
+
+<section class="section" id="regime">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-no">02 / 生态</div>
+      <div>
+        <h2>龙虎榜已经不是“游资榜”</h2>
+        <p>2026 年前三季度百强席位成交 3.03 万亿元，前十贡献 57.53%；国泰海通总部、高盛、中信上海、瑞银、开源西安太华路、摩根、中金占据前排，拉萨系退出前十。<sup><a href="#fn1">[1]</a></sup></p>
+      </div>
+    </div>
+
+    <div class="two">
+      <div>
+        <p>这意味着两件事。第一，<b>“看席位跟游资”的赔率在下降</b>：头部成交额里，总部、分公司、外资、量化、互联网席位占多数，传统游资只剩少数高频席位。第二，<b>龙虎榜越来越像“大资金交易结构表”</b>，而不是“牛散点名册”。</p>
+        <p>12 月 8 日的合并净额也印证了这一点：净买前排是章盟主（+3.11 亿 / 7 只）、连云港巨龙南路（+2.09 亿 / 5 只）、开源西安西大街（+1.99 亿 / 5 只，量化）、中信上海（+1.73 亿 / 9 只）、海岸城海德三道（+1.54 亿 / 2 只）、东莞南京（+1.48 亿 / 1 只）、陈小群（+1.39 亿 / 3 只）、平安浙江（+1.37 亿 / 4 只）。<b>真正的“游资净买”只占前排一部分，量化和机构才是成交主力。</b><sup><a href="#fn5">[5]</a></sup></p>
+        <p>同日龙虎榜净卖出前列：德业股份 -2.23 亿、宁波东力 -1.25 亿、凡拓数创 -0.91 亿、钶锐锶 -0.86 亿；机构整体净卖出 1.59 亿元，北向资金净买入 13.14 亿元。<b>外资和机构是“配置/对倒”，不是“接力”。</b><sup><a href="#fn2">[2]</a></sup></p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>12-08 合并净买前列</th><th class="num-cell">净额 / 亿</th><th class="num-cell">股票数</th><th>属性</th></tr></thead>
+          <tbody>
+            <tr><td><b>章盟主</b> · 上海长宁区江苏路</td><td class="num-cell pos">+3.11</td><td class="num-cell">7</td><td>趋势总舵主</td></tr>
+            <tr><td>连云港巨龙南路</td><td class="num-cell pos">+2.09</td><td class="num-cell">5</td><td>地方游资</td></tr>
+            <tr><td>开源西安西大街</td><td class="num-cell pos">+1.99</td><td class="num-cell">5</td><td>量化 / 平铺</td></tr>
+            <tr><td>中信上海分公司</td><td class="num-cell pos">+1.73</td><td class="num-cell">9</td><td>机构 / 大资金</td></tr>
+            <tr><td>海岸城海德三道</td><td class="num-cell pos">+1.54</td><td class="num-cell">2</td><td>趋势 / 波段</td></tr>
+            <tr><td>东莞南京分公司</td><td class="num-cell pos">+1.48</td><td class="num-cell">1</td><td>地方游资</td></tr>
+            <tr><td><b>陈小群</b> · 大连黄河路</td><td class="num-cell pos">+1.39</td><td class="num-cell">3</td><td>接力突击手</td></tr>
+            <tr><td>平安浙江分公司</td><td class="num-cell pos">+1.37</td><td class="num-cell">4</td><td>地方游资</td></tr>
+            <tr><td>国泰海通总部</td><td class="num-cell pos">+1.03</td><td class="num-cell">22</td><td>机构 / 总部</td></tr>
+            <tr><td>高盛世纪大道</td><td class="num-cell pos">+0.94</td><td class="num-cell">13</td><td>外资</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="quote"><b>不要被“席位净买”三个字骗了：</b>同一席位可能同时在 7 只股票上买、在 6 只股票上卖；单边买入额和合并净额是两回事。这张表用的是买入行与卖出行合并后的净额，仍然只能说明“钱在这边多”，不能说明“明天会涨”。</div>
+  </div>
+</section>
+
+<section class="section" id="types">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-no">03 / 画像</div>
+      <div>
+        <h2>六类席位，六种用法</h2>
+        <p>同样是“知名游资”，章盟主、陈小群、炒股养家、桑田路的次日行为完全不同。把席位分成六类，比记一百个名字有用。</p>
+      </div>
+    </div>
+
+    <div class="seat-grid">
+      <div class="seat-card">
+        <div class="role">TYPE 01 · 趋势总舵主</div>
+        <h4>章盟主</h4>
+        <div class="alias">国泰海通上海长宁区江苏路 · 常用席位</div>
+        <p>大额、多股、偏主线，12-08 合并净买 +3.11 亿、覆盖 7 只。但近一年 T+1 胜率 52.5%、平均 +0.76%；近两月实际次日超额胜率只有 <b>42.9%</b>、超额中位数 <b>-1.22%</b>。<b>他是“主线确认器”，不是“次日溢价器”。</b></p>
+        <div class="meter"><i style="width:43%"></i></div>
+      </div>
+      <div class="seat-card s">
+        <div class="role">TYPE 02 · 接力突击手</div>
+        <h4>陈小群 / 中山东路 / 陆家嘴</h4>
+        <div class="alias">大连黄河路 · 上海松江中山东路 · 上海陆家嘴</div>
+        <p>近一年 T+1：陈小群 64.3%、中山东路 61.6%、陆家嘴 59.7%；近两月陈小群 14 次样本、次日超额胜率 85.7%、中位 +6.7%。<b>这是唯一一组“净买”值得给小幅加分的席位，但样本仍然很小。</b></p>
+        <div class="meter"><i style="width:71%"></i></div>
+      </div>
+      <div class="seat-card">
+        <div class="role">TYPE 03 · 情绪周期派</div>
+        <h4>炒股养家 / 赵老哥 / 方新侠</h4>
+        <div class="alias">中信上海 · 绍兴解放大道 · 西安朱雀大街</div>
+        <p>近一年 T+1：47.2%、45.6%、46.7%；近两月中信上海 192 次、次日超额中位 +0.08%，赵老哥 +0.79%，方新侠 -3.51%。<b>他们的强项是周期与龙头理解，不是隔日接力；用他们的名字做 T+1，容易把节奏做反。</b></p>
+        <div class="meter"><i style="width:47%"></i></div>
+      </div>
+      <div class="seat-card c">
+        <div class="role">TYPE 04 · 砸盘 / 一日游</div>
+        <h4>桑田路 / 上塘路 / 海岸城 / 五星路</h4>
+        <div class="alias">宁波桑田路 · 杭州环城北路 · 深圳海岸城 · 杭州五星路</div>
+        <p>近两月次日超额：桑田路 -3.73%、海岸城 -2.60%、五星路 -2.30%、上塘路样本仅 5 次；近一年 T+1 也普遍在 40%-53%。<b>这类席位出现在卖方，比出现在买方更有信息量。</b><sup><a href="#fn4">[4]</a></sup></p>
+        <div class="meter"><i style="width:33%"></i></div>
+      </div>
+      <div class="seat-card q">
+        <div class="role">TYPE 05 · 量化 / 外资 / 机构</div>
+        <h4>开源西安系 / 高盛 / 瑞银 / 沪股通</h4>
+        <div class="alias">开源西大街 · 高盛世纪大道 · 瑞银花园石桥路 · 沪股通专用</div>
+        <p>成交额巨大，但次日行为接近均值回归：开源太华路近两月 42 次、次日超额胜率 40.5%、中位 -2.31%；开源西大街 302 次、中位 +0.21%。<b>它们是大资金交易结构，不是游资接力信号；不能计入“星级净买”。</b></p>
+        <div class="meter"><i style="width:50%"></i></div>
+      </div>
+      <div class="seat-card c">
+        <div class="role">TYPE 06 · 散户 / 互联网</div>
+        <h4>拉萨系 / 国信浙江 / 东财山南</h4>
+        <div class="alias">拉萨金融城 · 拉萨东环路 · 国信浙江互联网 · 山南香曲东路</div>
+        <p>近一年 T+1 仅 36%-38%，近两月次日超额中位 -1.4% 到 -2.4%。它们仍是上榜次数最多的一类，但成交额已退出前十；<b>把它们当“散户情绪温度计”，不要当买入信号。</b><sup><a href="#fn1">[1]</a></sup></p>
+        <div class="meter"><i style="width:37%"></i></div>
+      </div>
+    </div>
+
+    <div class="quote"><b>同一个名字，不等于同一种手法。</b>章盟主可以大额锁仓主线，也可以次日反手；陈小群可以接力加速，也可以低吸反包。看席位之前，先看它当天是“净买 + 低卖出”，还是“买卖对倒 + 尾盘回落”。</div>
+  </div>
+</section>
+
+<section class="section" id="evidence">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-no">04 / 验证</div>
+      <div>
+        <h2>617 个 2-3 板样本：净买不神，净卖很真</h2>
+        <p>用全市场日线重建连续涨停，取 2026-10-09 至 12-07 的 2-3 板候选，再匹配当日龙虎榜买卖席位；按“星级净买 / 星级净卖 / 无席位 / 中性”分组，看次日收盘超额。</p>
+      </div>
+    </div>
+
+    <div class="two">
+      <div>
+        <div class="chart">
+          <div class="bar-row"><span class="bar-label">无席位数据</span><span class="bar-track"><span class="bar-fill" style="width:100%"></span></span><span class="bar-val">+1.76%</span><span class="bar-sub">57.6%</span></div>
+          <div class="bar-row"><span class="bar-label">星级净买</span><span class="bar-track"><span class="bar-fill red" style="width:89%"></span></span><span class="bar-val">+1.56%</span><span class="bar-sub">52.0%</span></div>
+          <div class="bar-row"><span class="bar-label">席位中性</span><span class="bar-track"><span class="bar-fill gold" style="width:61%"></span></span><span class="bar-val">+1.07%</span><span class="bar-sub">50.7%</span></div>
+          <div class="bar-row"><span class="bar-label">星级净卖</span><span class="bar-track"><span class="bar-fill green" style="width:25%"></span></span><span class="bar-val">+0.44%</span><span class="bar-sub">43.3%</span></div>
+          <div class="muted" style="font-family:'Noto Sans SC','Microsoft YaHei',sans-serif;font-size:11px;margin-top:10px">条形长度 = 次日平均收益；右侧小字 = 次日上涨概率。样本 617。</div>
+        </div>
+
+        <p>这组数据最反直觉的地方：<b>“星级净买”组并没有跑赢“无席位数据”组</b>。无席位组 304 个样本、平均 +1.76%、胜率 57.6%；星级净买组 102 个样本、平均 +1.56%、胜率 52.0%。<b>龙虎榜本身是一种关注度筛选，没上榜的 2-3 板反而筹码更干净。</b></p>
+        <p>真正稳定的负向信号是“星级净卖”：67 个样本、平均 +0.44%、胜率 43.3%、次日超额中位数 -0.75%。3 板子样本里，星级净卖 15 个、平均 +1.11%、胜率 53.3%，也明显弱于无席位组的 +3.37%/66.1%。<b>所以席位因子应该做“否决”，而不是“加分”。</b></p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>分组</th><th class="num-cell">样本</th><th class="num-cell">次日平均</th><th class="num-cell">胜率</th><th class="num-cell">超额中位</th></tr></thead>
+          <tbody>
+            <tr><td><b>无席位数据</b></td><td class="num-cell">304</td><td class="num-cell pos">+1.76%</td><td class="num-cell">57.6%</td><td class="num-cell pos">+1.87%</td></tr>
+            <tr><td><b>星级净买</b></td><td class="num-cell">102</td><td class="num-cell pos">+1.56%</td><td class="num-cell">52.0%</td><td class="num-cell pos">+1.87%</td></tr>
+            <tr><td>席位中性</td><td class="num-cell">144</td><td class="num-cell">+1.07%</td><td class="num-cell">50.7%</td><td class="num-cell">+0.56%</td></tr>
+            <tr><td><b>星级净卖</b></td><td class="num-cell">67</td><td class="num-cell neg">+0.44%</td><td class="num-cell neg">43.3%</td><td class="num-cell neg">-0.75%</td></tr>
+          </tbody>
+        </table>
+        <div class="muted" style="font-family:'Noto Sans SC','Microsoft YaHei',sans-serif;font-size:11px;padding:12px 12px 0">次日收益 = 候选日收盘到下一交易日收盘；超额 = 个股收益 - 当日全市场收益中位数。未计交易成本与排队成交。</div>
+      </div>
+    </div>
+
+    <div class="thesis">
+      <div class="t-kicker">THE ONE THING</div>
+      <p>星级席位净买，只能证明“有人愿意在这个位置接”，不能证明“明天还有人接”。星级席位净卖，才是在告诉你“这个位置有人不想拿了”。</p>
+      <small>所以 01 v64 只做两件事：星级/机构净卖一票否决；星级净买最多 +0.04 分。把席位从“选股核心”降级为“风险否决”，才是对 617 个样本的尊重。</small>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="strategy">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-no">05 / 融合</div>
+      <div>
+        <h2>写进 01 v64：只否决，不迷信</h2>
+        <p>研究结论已经落到代码：新增 <code>hot_money.py</code>，09:20 盘前刷新上一交易日席位信号；01 候选在原评分之后过一道“否决/加分”，不改仓位、不改卖点。</p>
+      </div>
+    </div>
+
+    <div class="two">
+      <div>
+        <p><b>否决条件（任一成立）：</b></p>
+        <div class="codebox">
+          <b>star_sell</b> &gt; max(star_buy, 0) × 25% 且 &gt; 0.5 亿<br>
+          <b>dump_sell</b> &gt; 0.5 亿<br>
+          <b>inst_sell</b> &gt; 1 亿 且 &gt; inst_buy × 60%
+        </div>
+        <p><b>加分条件：</b><code>star_buy &gt; 0.5 亿</code> 且没有明显反手，最多 <b>+0.04</b> 分。量化、外资、机构、总部的净买<b>不计入</b> star_buy。</p>
+        <p>这样做的原因不是“席位没用”，而是数据说：<b>正向席位的边际信息很弱，负向席位的边际信息更强。</b>把有限的仓位押在“星级净买”上，不如先把“星级净卖”排掉。</p>
+        <p>12-08 收盘后，01 候选出现了一个实际变化：<b>会稽山</b>（2 板）被机构/外资合计净卖约 2.9 亿，触发否决，从候选中移除；<b>中央商场</b>（2 板）因陈小群、章盟主等星级净买 +0.04 分；<b>利欧股份</b>（首板、通用设备 11 只涨停）因星级净买 +0.04 分，进入前四。长虹美菱（3 板）无席位数据，维持原分。</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>12-08 候选</th><th class="num-cell">板数</th><th class="num-cell">原分</th><th>席位结论</th><th class="num-cell">v64 分</th></tr></thead>
+          <tbody>
+            <tr><td><b>长虹美菱</b></td><td class="num-cell">3</td><td class="num-cell">0.982</td><td>无席位数据</td><td class="num-cell">0.982</td></tr>
+            <tr><td><b>中央商场</b></td><td class="num-cell">2</td><td class="num-cell">0.823</td><td>星级净买（陈小群/章盟主/新闸路）</td><td class="num-cell pos">0.863</td></tr>
+            <tr><td>泰嘉股份</td><td class="num-cell">1</td><td class="num-cell">0.817</td><td>无席位数据</td><td class="num-cell">0.817</td></tr>
+            <tr><td><b>利欧股份</b></td><td class="num-cell">1</td><td class="num-cell">0.591</td><td>星级净买（章盟主/中山东路/湛江）</td><td class="num-cell pos">0.631</td></tr>
+            <tr><td>二六三</td><td class="num-cell">1</td><td class="num-cell">0.619</td><td>无席位数据</td><td class="num-cell">0.619</td></tr>
+            <tr><td><b>会稽山</b></td><td class="num-cell">2</td><td class="num-cell">0.585</td><td class="neg">机构/外资净卖 2.9 亿，否决</td><td class="num-cell neg">移除</td></tr>
+            <tr><td>博云新材</td><td class="num-cell">1</td><td class="num-cell">0.616</td><td>无席位数据</td><td class="num-cell">0.616</td></tr>
+          </tbody>
+        </table>
+        <div class="muted" style="font-family:'Noto Sans SC','Microsoft YaHei',sans-serif;font-size:11px;padding:12px 12px 0">评分只影响排序，不改变 4 只×18% 的仓位预算；会稽山被移除后，若前四出现空缺，按排序补位。</div>
+      </div>
+    </div>
+
+    <div class="quote"><b>不要误读“中央商场”的星级净买：</b>同一天五星路（近两月次日超额 -2.3%）也在买方，属于“正负席位混买”。这种票只能小加分，不能因为陈小群三个字就加仓。席位因子只值 0.04，不值 0.18。</div>
+  </div>
+</section>
+
+<section class="section" id="rules">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-no">06 / 规律</div>
+      <div>
+        <h2>十条可执行的规律</h2>
+        <p>从 617 个样本和 12-08 的席位地图里，抽出十条能直接写进交易纪律的规则；不是“跟谁买”，而是“什么时候不买”。</p>
+      </div>
+    </div>
+
+    <div class="rules">
+      <div class="rule"><div><h4>先看周期，再看席位</h4><p>涨停 &lt;25 或封板率 &lt;55% 时，任何星级席位净买都不做；周期不对，席位越豪华越容易变成接盘。</p></div></div>
+      <div class="rule"><div><h4>席位只做否决</h4><p>星级净卖、砸盘型净卖、机构/外资大额净卖，直接剔除；星级净买最多 +0.04，不给核心仓位。</p></div></div>
+      <div class="rule"><div><h4>看净买比，不看单日净买额</h4><p>净买 / 买入 &gt; 70%、卖出 &lt; 买入 30%，才是真进攻；买卖对倒的大净买，多数是 T 或出货。</p></div></div>
+      <div class="rule"><div><h4>2-3 板 + 主线 + 封板质量优先</h4><p>席位是第四层过滤；先满足 2-3 板、同板块≥3 只涨停、封单/成交额达标，再谈席位。</p></div></div>
+      <div class="rule"><div><h4>量化/外资/机构不是游资</h4><p>开源西安系、高盛、瑞银、摩根、沪股通、机构专用、总部席位，净买不计 star；它们只用来判断风格和流动性。</p></div></div>
+      <div class="rule"><div><h4>老牌游资也会钝化</h4><p>赵老哥、炒股养家、方新侠近一年 T+1 都在 45%-47%；不是他们不强，是“隔日跟”不适合他们的周期手法。</p></div></div>
+      <div class="rule"><div><h4>砸盘席位看卖方，不看买方</h4><p>桑田路、海岸城、五星路、上塘路出现在卖方列表，比出现在买方列表更有信息量；买方可能是低吸，卖方才是真出货。</p></div></div>
+      <div class="rule"><div><h4>无席位不等于弱</h4><p>617 个样本里，无席位组次日最强；没上龙虎榜的 2-3 板，筹码更干净，不要为了“有席位”硬找理由。</p></div></div>
+      <div class="rule"><div><h4>龙虎榜是 T+1 信息</h4><p>收盘后才披露，只能用于次日候选，不能拿来做当日追涨；当日盘中看到的“席位”大多是延迟数据。</p></div></div>
+      <div class="rule"><div><h4>别名不是官方标签</h4><p>章盟主、陈小群、桑田路都是市场俗称，席位可能迁移、分仓、混用；所有结论都要滚动更新，不能刻舟求剑。</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="method">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-no">07 / 方法</div>
+      <div>
+        <h2>数据、口径与边界</h2>
+        <p>这份研究不是“看图说话”，但也不是能直接上实盘的圣杯。把口径写清楚，比多给几个结论重要。</p>
+      </div>
+    </div>
+
+    <div class="two">
+      <div>
+        <p><b>样本。</b>2026-10-09 至 2026-12-07，41 个交易日；用全市场日线按 9.5%/19.5%/29.5% 阈值重建连续涨停，取 2-3 板候选 617 个；匹配 2026-10-08 至 12-08 的龙虎榜买方 17,817 条原始记录（去重后 11,862 条可计算收益）。</p>
+        <p><b>收益。</b>候选日收盘到下一交易日收盘，计算个股收益与全市场收益中位数之差；不计算开盘排队、滑点、手续费。龙虎榜数据按“日期 + 股票 + 席位 + 买入 + 卖出”去重，避免同一上榜原因重复计数。</p>
+        <p><b>席位分档。</b>近一年官方 T+1 战绩（东方财富营业部排行，周期=4）+ 近两月实际次日超额，人工分为 S/A/C/量化/散户；分档是研究标签，不是永久评级。官方排行共 10,861 条周期战绩，近一月与近一年分别使用周期 1 与 4。</p>
+      </div>
+      <div>
+        <p><b>边界。</b>第一，龙虎榜是收盘后信息，存在披露延迟与席位别名问题；第二，2 个月样本不足以覆盖所有情绪周期，星级净买的 +0.04 很可能在下一轮失效；第三，收盘价成交假设忽略了涨停排队与开盘缺口；第四，席位可能分仓、迁移、混用，同一营业部不同客户的行为不能画等号。</p>
+        <p><b>结论的用法。</b>把这份研究当“否决清单”，不要当“买入清单”。01 v64 只改了候选排序和会稽山一只票，没有改 4 只×18% 的仓位预算，也没有改 09:35 兑现的节奏；先让它在 12-09 的首轮实盘里跑，再决定要不要扩大席位权重。</p>
+      </div>
+    </div>
+
+    <div class="quote"><b>最后一句：</b>游资牛散的席位，是市场结构的脚印，不是明天的天气预报。你能从中学到的是“谁在什么位置不愿意拿”，而不是“谁买了我就跟着买”。</div>
+  </div>
+</section>
+
+<footer class="footnotes">
+  <div class="wrap">
+    <h3>数据与注释</h3>
+    <p id="fn1">[1] 财联社，《游资退潮，新势力霸榜，百强龙虎榜营业部正清晰变局》，2026-10-04。前三季度百强席位成交 3.03 万亿元、前十占 57.53%、拉萨系退出前十。<a href="https://www.cls.cn/detail/2497644" target="_blank" rel="noopener">cls.cn/detail/2497644</a></p>
+    <p id="fn2">[2] 21 世纪经济报道，《4.18 亿元资金抢筹拓维信息，机构卖出宁波东力丨龙虎榜》，2026-12-08。指数、涨跌家数、54 只龙虎榜、30 净买/24 净卖、机构净卖 1.59 亿、北向净买 13.14 亿、个股净买卖前列。<a href="https://news.qq.com/rain/a/20261208A0D91300" target="_blank" rel="noopener">news.qq.com/rain/a/20261208A0D91300</a></p>
+    <p id="fn3">[3] 证券时报 / 券商中国，2026 年下半年龙虎榜营业部成交额前 20 名，2026-10-14。国泰海通总部 1277.20 亿、高盛 945.12 亿、中信上海 900.59 亿等。<a href="https://stcn.com/article/kx-tag-detail.html?tag=tL0y0lq1Tmro" target="_blank" rel="noopener">stcn.com/article/kx-tag-detail.html?tag=tL0y0lq1Tmro</a></p>
+    <p id="fn4">[4] 每日经济新闻，《游资圈“江湖名号”盘点》，2025-02-09。章盟主、作手新一、陈小群、消闲派、桑田路、方新侠、佛山无影脚等市场俗称与常用席位对照；本文仅作别名参考，不代表官方认定。<a href="https://www.nbd.com.cn/articles/2025-02-09/3775267.html" target="_blank" rel="noopener">nbd.com.cn/articles/2025-02-09/3775267.html</a></p>
+    <p id="fn5">[5] 东方财富龙虎榜数据中心，营业部买卖明细与每日上榜股票；本文使用 2026-10-08 至 2026-12-08 的买方/卖方席位表，按日期、股票、席位、金额去重。<a href="https://data.eastmoney.com/stock/lhb.html" target="_blank" rel="noopener">data.eastmoney.com/stock/lhb.html</a></p>
+    <p id="fn6">[6] 本地研究数据：`quant_sim/data_lhb/seat_buy_recent.csv`、`seat_sell_recent.csv`、`seat_rank.csv`、`seat_profiles.csv`、`event_2_3_board_seat.csv`；日线 `data_all/mx_close.parquet`；涨停池 `live_feed.py`。研究脚本 `strategies/analyze_lhb.py`、`strategies/event_lhb.py`。样本区间与计算口径见正文第七节。</p>
+    <p class="endnote">本报告只用于策略研究，不构成投资建议。龙虎榜席位是公开信息，但席位背后的账户、资金性质与交易意图无法从公开数据完全确认；任何“跟席位”策略都必须经过滚动验证与风险控制。</p>
+  </div>
+</footer>
+
+</body>
+</html>

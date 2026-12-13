@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>掘金仿真盘 · 全面升级报告 2026-12-04</title>
+<style>
+:root{--bg:#0b0f16;--card:#141a24;--line:#222c3c;--txt:#dbe2ee;--mut:#7c889d;--gold:#e6b45a;--red:#e05d5d;--green:#3ba76a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.75}
+.wrap{max-width:940px;margin:0 auto;padding:40px 20px 64px}
+.top{border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:26px}
+.eyebrow{color:var(--gold);font-size:12px;letter-spacing:3px}
+h1{font-size:28px;margin:8px 0 4px;font-weight:600}
+.stamp{color:var(--mut);font-size:12.5px}
+h2{font-size:15px;color:#a7b3c7;letter-spacing:1.5px;margin:34px 0 12px;font-weight:600}
+h2::before{content:"";display:inline-block;width:2px;height:12px;background:var(--gold);margin-right:9px;vertical-align:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 22px;margin:14px 0}
+.lead{background:linear-gradient(135deg,#1a2130,#141a24);border:1px solid #2d3a4f;border-left:3px solid var(--gold);border-radius:10px;padding:16px 20px;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:13px;margin:10px 0 4px}
+th,td{padding:8px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mut);font-weight:500;font-size:12.5px}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.up{color:var(--red)}.down{color:var(--green)}.mut{color:var(--mut)}
+.bad{color:var(--red)}.good{color:var(--green)}.gold{color:var(--gold)}
+p{margin:10px 0}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:4px;background:#26313f;color:#a9b7cc;margin-left:8px;vertical-align:2px}
+.foot{color:#5b677a;font-size:11.5px;margin-top:32px;border-top:1px solid var(--line);padding-top:14px}
+code{background:#10161f;border:1px solid var(--line);border-radius:4px;padding:1px 6px;font-size:12px;color:#a9b7cc}
+</style></head><body><div class="wrap">
+
+<div class="top">
+<div class="eyebrow">东财掘金 · 仿真交易</div>
+<h1>全面升级报告</h1>
+<div class="stamp">2026-12-04 20:10 ｜ 两个仿真账户 ｜ 本轮不调参，动的是运行方式和真实缺陷</div>
+</div>
+
+<div class="lead">
+本轮查下来，模拟盘"不够好"根本不是策略选股不行，是<strong>它压根没在执行</strong>。三个叠在一起的问题：调仓门槛写着只在周一触发、掘金框架的常驻循环一断就返回、每天 09:20 那个唤醒计划任务是个空壳。三件事同时成立，一亿资金从建仓到现在一笔没动，日志里除了"非交易时段启动"什么都没有。
+</div>
+
+<h2>一、三个真缺陷，逐条修掉</h2>
+
+<div class="card">
+<table>
+<tr><th style="width:26%">缺陷</th><th style="width:37%">后果</th><th>修法</th></tr>
+<tr>
+<td>唤醒任务是空壳<br><span class="mut" style="font-size:11.5px">pythonw -c "import sys; sys.exit(0)"</span></td>
+<td>每天 09:20 开了个进程立刻自行退出，守护从来没被拉起。开盘前无人值守。</td>
+<td>改不了原任务（管理员权限被拒），另建用户级任务「掘金仿真-开盘前拉起」工作日 09:20，再放登录自启，重启也不会断。</td>
+</tr>
+<tr>
+<td>守护把正常退出当连接故障</td>
+<td>框架收尾返回的 -1 被当成 1001 连接失败累计，三次就去 taskkill 掘金终端再拉起。<strong>每个收盘后约 50 分钟误杀一次</strong>，窗口反复弹出。</td>
+<td>只有真 1001 才计入；-1 单独识别为正常收尾。终端不再被无故杀掉。</td>
+</tr>
+<tr>
+<td>策略进程活不到调度点</td>
+<td><code>run()</code> 内部是 <code>while running: gmi_poll()</code>，本地服务一抖就返回；进程一退，<code>first_run</code> 重置、09:35 的调度永远等不到。<strong>小时级空转</strong>。</td>
+<td>改成"谁拉起它就当场判断时间、自己干一次、状态写盘、主动收工"。09:35 / 13:05 / 14:45 各起一个短进程，干完就退，不依赖框架常驻。</td>
+</tr>
+</table>
+</div>
+
+<p>另外把非交易时段的进程彻底停掉。以前收盘后两个策略进程各自 87MB 挂在那里反复启停，现在收盘后只剩守护本身。</p>
+
+<div class="card">
+<table>
+<tr><th>指标</th><th class="num">升级前</th><th class="num">升级后</th></tr>
+<tr><td>非交易时段内存占用</td><td class="num">约 187 MB</td><td class="num good">17 MB</td></tr>
+<tr><td>策略进程异常退出频率</td><td class="num bad">每 16 分钟一次</td><td class="num good">0</td></tr>
+<tr><td>掘金终端被误杀</td><td class="num bad">约每 50 分钟一次</td><td class="num good">0</td></tr>
+<tr><td>09:20 自动拉起</td><td class="num bad">空壳，从未启动</td><td class="num good">工作日 09:20 + 登录自启</td></tr>
+<tr><td>重复下单风险</td><td class="num">无防护</td><td class="num good">单实例锁 + 每日任务落盘幂等</td></tr>
+</table>
+</div>
+
+<h2>二、策略层：又测了 24 组，结论是别再调了</h2>
+
+<p>前面几轮已经把参数空间翻了两遍（v3 的 24 组、v4 的 14 组、v5 的 12 组）。这轮换了思路，不再动阈值，只改结构——仓位连续化、双防守资产、风险调整动量、量能确认、入场慢出场快，一共又 24 组，样本内 2018-06 到 2023-12，样本外 2024-01 到 2026-12。</p>
+
+<div class="card">
+<table>
+<tr><th>方案</th><th class="num">样本内 年化/回撤/夏普</th><th class="num">样本外 年化/回撤/夏普</th><th>判断</th></tr>
+<tr><td>现版（40 周线二元开关）</td><td class="num">16.2% / -18.4% / 1.13</td><td class="num">11.0% / -18.3% / 0.65</td><td class="mut">基准</td></tr>
+<tr><td>连续仓位 band=0.015</td><td class="num">14.3% / -18.4% / 1.24</td><td class="num">12.6% / -16.6% / 0.77</td><td class="mut">样本外更好，但 2020 少赚 21 个点</td></tr>
+<tr><td>风险调整动量</td><td class="num">18.9% / -14.8% / 1.37</td><td class="num bad">5.5% / -16.8% / 0.39</td><td class="bad">过拟合，样本外崩</td></tr>
+<tr><td>量能确认</td><td class="num bad">7.6% / -18.6% / 0.70</td><td class="num">15.5% / -16.6% / 0.94</td><td class="bad">内外方向相反，赌运气</td></tr>
+<tr><td>入场等 2 周、出场即时</td><td class="num">12.2% / -30.9% / 0.76</td><td class="num bad">6.2% / -30.9% / 0.41</td><td class="bad">错过主升段，回撤反而更深</td></tr>
+<tr><td>国债 70% + 黄金 30%</td><td class="num">15.9% / -18.9% / 1.10</td><td class="num">11.2% / -18.4% / 0.66</td><td class="mut">几乎无差别</td></tr>
+</table>
+</div>
+
+<p>最接近上线的是那条窄缓冲：只在 40 周线上下 1.5% 的临界带里做线性过渡，全年调仓次数只多 3 次，样本外年化从 11.0% 抬到 12.6%、回撤从 -18.3% 收窄到 -16.6%、夏普从 0.65 升到 0.77。但它在大牛市里会让出真金白银——2020 年从 +82.8% 变成 +61.7%，一整年少赚 21 个百分点，全期年化反而低 0.6 个点。</p>
+
+<p><strong>结论：这条也不上。</strong>对一个要"小本金快速翻倍"的账户，用大牛年少赚 21 个点去换熊年少亏三四个点，这笔账不划算。策略就停在现版，参数一行不改。</p>
+
+<h2>三、现在它到底会不会动</h2>
+
+<p>收盘后我按线上完全一样的算法算了一遍（沪深300 周线 4.080、40 周线 4.588，低于周线 11.07%；距 60 日高点回撤 12.01%，急跌熔断同时触发）：</p>
+
+<div class="card">
+<p style="margin:0 0 8px"><span class="gold">下个调仓日目标</span>：国债 ETF <code>SHSE.511260</code> 100%</p>
+<p style="margin:0;font-size:13px;color:#93a0b5">不是它不想买股票，是市场在深度风控区。16 只候选里没有一只同时满足"站上 60 日线且 60 日动量为正"，所以整仓退到国债等信号。这一仓要在周一的 09:35 那个短进程里才会真正落地——以前它连这一步都没走到。</p>
+</div>
+
+<p>周一打开日报，健康条上应该能看到 <span class="good">**ST 调仓 09:3x</span> 和 <span class="good">巡检</span> 两个绿点，那就说明整条链路通了。如果 09:45 之后还是"今日未执行"，红点会直接标出来，不用等你自己去翻日志。</p>
+
+<h2>四、顺手补的两件小东西</h2>
+
+<p><strong>收盘后能预知明天：</strong>新增 <code>predict.py</code>，用与线上同一套算法（16 只池、0.4×20日 + 0.6×60日动量、60 日线过滤、波动率倒数加权、22% 波动预算、40 周线 + 熔断）算出下一个调仓日的目标权重和当前持仓对比，只读数据不下单。</p>
+
+<p><strong>日报的健康灯换了口径：</strong>以前看"心跳文件几秒前更新"，现在策略不常驻了，心跳没有意义。改成读每日任务状态，直接显示"今天调仓做完了没有、巡检做完了没有"，14:50 之后还没巡检就亮红。这比心跳诚实。</p>
+
+<h2>五、还挂着没动的</h2>
+
+<div class="card">
+<p style="margin:4px 0"><span class="tag">待你拍板</span> <strong>***ST 本金 2 亿</strong>。建账户时期初资金那一栏写的 1 亿没生效，实际是 2 亿。两个盘现在基准不同，横向比收益没有意义。要调回 1 亿得重建账户，不可逆，所以一直没动。</p>
+<p style="margin:12px 0 4px"><span class="tag">长期没执行</span> <strong>作战单里的卖出动作</strong>。你中信建投那张 4.9 万的账户，芯联集成占 67.5%、埃泰克 26.1%，合计 93.6%，可用现金 6.72 元——这违反你自己定的"单票 30% 上限、现金 15% 下限"。作战单生成过好几版，一直没动。要不要现在处理，你说。</p>
+</div>
+
+<div class="foot">
+数据来源：掘金终端本地服务（7001）实时账户快照、<code>desk\data</code> 日线缓存、<code>backtest_v6/v7/v8.json</code>。回测口径为单边成本 0.12%，未计冲击成本。仿真盘结果不代表实盘可比业绩。
+</div>
+
+</div></body></html>

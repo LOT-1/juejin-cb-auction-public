@@ -1,0 +1,172 @@
+# -*- coding: utf-8 -*-
+"""全线静态核验：代码常量 / 版本闸 / 守卫 / 目录卫生 / 状态文件。只读，不改任何生产文件。"""
+import ast
+import io
+import json
+import os
+import sys
+
+ROOT = r"C:\Users\user\掘金"
+MAIN02 = r"C:\Users\user\.emgm3\projects\00000001-0000-4000-8000-000000000001\main.py"
+MAIN01 = r"C:\Users\user\.emgm3\projects\00000002-0000-4000-8000-000000000002\main.py"
+
+rows = []
+
+
+def ck(ok, name, detail=""):
+    rows.append((bool(ok), name, detail))
+
+
+def read(p):
+    return io.open(p, encoding="utf-8").read()
+
+
+def consts(path):
+    """提取模块级常量，不执行文件。"""
+    tree = ast.parse(read(path))
+    out = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1:
+            t = node.targets[0]
+            if isinstance(t, ast.Name):
+                try:
+                    expr = ast.Expression(body=node.value)
+                    ast.fix_missing_locations(expr)
+                    out[t.id] = eval(compile(expr, "<c>", "eval"), {"__builtins__": {}})  # noqa: S307
+                except Exception:
+                    out[t.id] = "<expr>"
+    return out, tree, read(path)
+
+
+# ---------- 02 转债盘 ----------
+try:
+    c2, t2, s2 = consts(MAIN02)
+    ck(c2.get("TAG") == "***ST-v19.3", "02 TAG", str(c2.get("TAG")))
+    exp = {
+        "SEND_AT": 9 * 3600 + 24 * 60 + 52,
+        "SEND_LAST": 9 * 3600 + 31 * 60 + 30,
+        "CANCEL_AT": 9 * 3600 + 29 * 60 + 55,
+        "PLAN_B_AT": 9 * 3600 + 31 * 60 + 30,
+        "PLAN_B_CANCEL": 9 * 3600 + 34 * 60,
+        "DONE_HM": 11 * 60 + 29,
+        "EXIT_HM": 9 * 60 + 31,
+        "LOOP_END": 14 * 60 + 55,
+        "SR_END": 11 * 60 + 20,
+        "GRID_START": 13 * 60 + 5,
+        "GRID_END": 14 * 60 + 40,
+    }
+    bad = [k for k, v in exp.items() if c2.get(k) != v]
+    ck(not bad, "02 时刻常量", "全部匹配" if not bad else "不符: " + ",".join(bad))
+    ck(c2.get("SR_ON") is False and c2.get("SR_LIVE") is False,
+       "02 SR 开关", "SR_ON=%s SR_LIVE=%s" % (c2.get("SR_ON"), c2.get("SR_LIVE")))
+    ck(c2.get("GAP_HI") == -0.004, "02 跳空上沿", str(c2.get("GAP_HI")))
+    ck(c2.get("MM_ON") is False, "02 MM 关停", "MM_ON=%s" % (c2.get("MM_ON"),))
+    ck(c2.get("MAX_EXPOSURE") == 0.90, "02 敞口上限", str(c2.get("MAX_EXPOSURE")))
+    ck(c2.get("ORDERS") == 6, "02 单数上限", str(c2.get("ORDERS")))
+    # 空跑守卫：_manage_exits 里 state['algo']=True 必须在 DONE_HM 判断之内
+    fn = None
+    for n in ast.walk(t2):
+        if isinstance(n, ast.FunctionDef) and n.name == "_manage_exits":
+            fn = n
+            break
+    ck(fn is not None, "02 主循环存在", "_manage_exits")
+    if fn is not None:
+        seg = ast.get_source_segment(s2, fn) or ""
+        guard = "if _hm() >= DONE_HM:" in seg
+        ck(guard, "02 空跑守卫", "state['algo'] 受 DONE_HM 保护" if guard else "缺失，空跑会标完成")
+    ck("'filled': bool(vol > 0)" in s2, "02 审计 filled 标记",
+       "存在" if "'filled': bool(vol > 0)" in s2 else "缺失")
+except Exception as exc:  # noqa: BLE001
+    ck(False, "02 代码解析", repr(exc))
+
+# ---------- 01 股票盘：只核版本闸，不动内容 ----------
+try:
+    c1, _, _ = consts(MAIN01)
+    ck(c1.get("TAG") == "**ST-v79.1", "01 TAG", str(c1.get("TAG")))
+except Exception as exc:  # noqa: BLE001
+    ck(False, "01 代码解析", repr(exc))
+
+# ---------- live_accounts ----------
+try:
+    la_path = os.path.join(ROOT, "live_accounts.py")
+    ast.parse(read(la_path))
+    ck(True, "live_accounts 语法", "AST 通过")
+    ns = {"__file__": la_path, "__name__": "live_accounts_probe"}
+    exec(compile(read(la_path), la_path, "exec"), ns)  # noqa: S102
+    accs = ns.get("ACCOUNTS") or ns.get("ACCOUNT") or []
+    if isinstance(accs, dict):
+        accs = list(accs.values())
+    ck(len(accs) == 2, "账户数量", "%d 个" % len(accs))
+    tags = {str(a.get("tag")) for a in accs}
+    ck(tags == {"**ST-v79.1", "***ST-v19.3"}, "账户版本闸", " / ".join(sorted(tags)))
+    req = ["name", "key", "id", "sid", "tag", "project", "state", "heartbeat", "log"]
+    miss = [k for k in req if any(k not in a for a in accs)]
+    ck(not miss, "账户字段完整", "齐全" if not miss else "缺 " + ",".join(miss))
+    rs_ = read(os.path.join(ROOT, "runner.py"))
+    ck('"timeout": 20400' in rs_ and "for _a in LIVE_ACCOUNTS" in rs_,
+       "守护超时", "20400 秒，两账户共用")
+except Exception as exc:  # noqa: BLE001
+    ck(False, "live_accounts 解析", repr(exc))
+
+# ---------- runner ----------
+try:
+    rp = os.path.join(ROOT, "runner.py")
+    rs = read(rp)
+    ast.parse(rs)
+    cr, _, _ = consts(rp)
+    ck(True, "runner 语法", "AST 通过")
+    ck(cr.get("CONN_CHECK_SECONDS") == 300, "连接巡检间隔", str(cr.get("CONN_CHECK_SECONDS")))
+    ck(cr.get("CHECK_SECONDS") == 20, "主循环间隔", str(cr.get("CHECK_SECONDS")))
+    ck("gbk" in rs, "子进程解码", "gbk/replace" if "gbk" in rs else "仍可能 utf-8 崩")
+    ck("ensure_terminal" in rs, "终端自愈入口", "存在")
+    ck("MAX_ATTEMPTS" in cr, "重试上限", str(cr.get("MAX_ATTEMPTS")))
+except Exception as exc:  # noqa: BLE001
+    ck(False, "runner 解析", repr(exc))
+
+# ---------- preflight ----------
+try:
+    pp = os.path.join(ROOT, "preflight.py")
+    ps = read(pp)
+    ast.parse(ps)
+    ck("gbk" in ps, "preflight 解码", "gbk/replace")
+    ck("TAG" in ps and "tag=" in ps, "preflight 动态版本闸", "存在")
+except Exception as exc:  # noqa: BLE001
+    ck(False, "preflight 解析", repr(exc))
+
+# ---------- 状态文件 ----------
+for f, label in [("cb2_v14_state.json", "02"), ("dp_state_01.json", "01")]:
+    p = os.path.join(ROOT, "logs", f)
+    try:
+        d = json.load(io.open(p, encoding="utf-8"))
+        ck(True, "%s 状态可读" % label,
+           "date=%s algo=%s pos=%d halt=%s" % (
+               d.get("date"), d.get("algo"), len(d.get("positions") or {}), d.get("halt")))
+    except Exception as exc:  # noqa: BLE001
+        ck(False, "%s 状态可读" % label, repr(exc))
+
+# ---------- 目录卫生 ----------
+stale = []
+for base, _, files in os.walk(ROOT):
+    # logs / 备份 / desk（测试与补丁脚本会合法提到旧名字）不参与扫描
+    if any(x in base for x in ("logs", "removed_tasks", "desk", ".bak")):
+        continue
+    for fn in files:
+        if fn.lower().endswith((".py", ".cmd", ".bat", ".vbs", ".ps1")):
+            p = os.path.join(base, fn)
+            try:
+                txt = read(p)
+            except Exception:
+                continue
+            for bad in ("stock_tools", "new-chat-16", "chats\\2026-12-03"):
+                if bad in txt:
+                    stale.append("%s <- %s" % (fn, bad))
+ck(not stale, "旧路径引用", "无" if not stale else "; ".join(stale[:5]))
+
+# ---------- 输出 ----------
+ok = sum(1 for r in rows if r[0])
+print("=" * 62)
+for good, name, detail in rows:
+    print("[%s] %-16s %s" % ("PASS" if good else "FAIL", name, detail))
+print("=" * 62)
+print("共 %d 项，通过 %d，失败 %d" % (len(rows), ok, len(rows) - ok))
+sys.exit(0 if ok == len(rows) else 1)

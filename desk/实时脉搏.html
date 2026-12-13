@@ -1,0 +1,27 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="refresh" content="60">
+<title>实时脉搏</title><style>
+body{margin:0;background:#0b0f16;color:#dbe2ee;font-family:"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:28px 22px 44px}
+h1{font-size:24px;margin:0}.mut{color:#7c889d;font-size:12px}
+.card{background:#141a24;border:1px solid #222c3c;border-radius:12px;padding:18px 20px;margin:16px 0}
+.big{font-size:42px;font-weight:600;letter-spacing:2px}
+.up{color:#e05d5d}.down{color:#3ba76a}.warn{color:#e6b45a}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+.kpi{background:#10161f;border:1px solid #222c3c;border-radius:9px;padding:12px 14px}
+.kpi .k{font-size:11px;color:#7c889d}.kpi .v{font-size:20px;font-weight:600;margin-top:4px}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+th,td{padding:8px 6px;border-bottom:1px solid #222c3c;text-align:left}
+th{color:#7c889d;font-weight:500}.n{text-align:right;font-variant-numeric:tabular-nums}
+.foot{color:#5b677a;font-size:11px;margin-top:18px}
+</style></head><body><div class="wrap">
+<h1>实时脉搏</h1><div class="mut">2026-12-11 · 每分钟刷新 · 数据 2026-12-11 14:55</div>
+<div class="card"><div class="mut">市场状态</div><div class="big up">进攻</div>
+<div class="grid">
+<div class="kpi"><div class="k">沪深300 / VWAP</div><div class="v">4.067 / 4.050</div></div>
+<div class="kpi"><div class="k">卫星池站上 VWAP</div><div class="v">100%</div></div>
+<div class="kpi"><div class="k">转债宽度（日频）</div><div class="v">55%</div></div>
+</div></div>
+<div class="card"><table><tr><th>标的</th><th class="n">日内</th><th class="n">VWAP</th><th class="n">偏离</th><th class="n">30 分钟斜率</th></tr><tr><td>沪深300</td><td class="n up">+0.17%</td><td class="n">4.050</td><td class="n up">+0.42%</td><td class="n up">+0.02%</td></tr><tr><td>中证500</td><td class="n up">+0.76%</td><td class="n">6.506</td><td class="n up">+0.51%</td><td class="n up">+0.21%</td></tr><tr><td>科创50</td><td class="n down">-0.28%</td><td class="n">1.424</td><td class="n up">+0.22%</td><td class="n up">+0.14%</td></tr><tr><td>创业板</td><td class="n up">+1.65%</td><td class="n">2.316</td><td class="n up">+0.96%</td><td class="n up">+0.09%</td></tr><tr><td>红利低波</td><td class="n up">+0.24%</td><td class="n">1.246</td><td class="n up">+0.01%</td><td class="n up">+0.16%</td></tr><tr><td>黄金</td><td class="n up">+0.01%</td><td class="n">7.460</td><td class="n up">+0.22%</td><td class="n up">+0.35%</td></tr><tr><td>十年国债</td><td class="n down">-0.00%</td><td class="n">136.836</td><td class="n down">-0.04%</td><td class="n down">-0.05%</td></tr></table></div>
+<div class="foot">状态规则：沪深300 在 VWAP 上且卫星池 ≥60% 站上 → 进攻；跌破 VWAP 且 ≤40% → 防守；其余观察。本页只描述，不构成指令。</div>
+</div></body></html>

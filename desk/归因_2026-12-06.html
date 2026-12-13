@@ -1,0 +1,77 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>策略归因 · 钱是哪条腿赚的</title><style>
+:root{--bg:#0b0f16;--card:#141a24;--line:#222c3c;--txt:#dbe2ee;--mut:#7c889d;--gold:#e6b45a;--red:#e05d5d;--green:#3ba76a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.65}
+.wrap{max-width:1000px;margin:0 auto;padding:34px 20px 60px}
+.eyebrow{color:var(--gold);font-size:12px;letter-spacing:2px}
+h1{font-size:27px;margin:6px 0 4px;font-weight:600}.sub{color:var(--mut);font-size:12.5px}
+h2{font-size:15px;color:#a7b3c7;letter-spacing:1px;margin:28px 0 8px;font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0 4px}
+.kpi{background:#10161f;border:1px solid var(--line);border-radius:9px;padding:12px 14px}
+.kpi .k{color:var(--mut);font-size:12px}.kpi .v{font-size:19px;font-weight:600;margin-top:3px;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mut);font-weight:500}.num{text-align:right;font-variant-numeric:tabular-nums}
+.up{color:var(--red)}.down{color:var(--green)}.mut{color:var(--mut)}
+.note{background:#10161f;border-left:3px solid var(--gold);border-radius:8px;padding:12px 14px;font-size:13px;margin:10px 0}
+.foot{color:#5b677a;font-size:11px;margin-top:26px;border-top:1px solid var(--line);padding-top:12px}
+</style></head><body><div class="wrap">
+<div class="eyebrow">东财掘金 · 第五十一版</div>
+<h1>策略归因：钱是哪条腿赚的</h1>
+<div class="sub">全样本 2019-01-21 ~ 2026-12-04 · 口径与 main.py 逐项一致（含过热兑现、入场确认、5% 死区）</div>
+<h2>01进攻-ST<span class="mut"> · 核心 20% / 卫星 80%</span></h2>
+<div class="card"><div class="grid">
+<div class="kpi"><div class="k">年化</div><div class="v">25.01%</div></div>
+<div class="kpi"><div class="k">最大回撤</div><div class="v">-11.18%</div></div>
+<div class="kpi"><div class="k">夏普</div><div class="v">1.60</div></div>
+<div class="kpi"><div class="k">卡玛</div><div class="v">2.24</div></div>
+</div><table><thead><tr><th>年份</th><th class="num">核心贡献</th><th class="num">卫星贡献</th><th class="num">成本</th><th class="num">合计</th></tr></thead><tbody>
+<tr><td>2019</td><td class="num up">+3.2</td><td class="num up">+22.9</td><td class="num mut">+0.9</td><td class="num up"><b>+27.6</b></td></tr>
+<tr><td>2020</td><td class="num up">+2.2</td><td class="num up">+55.3</td><td class="num mut">+3.6</td><td class="num up"><b>+61.8</b></td></tr>
+<tr><td>2021</td><td class="num up">+3.1</td><td class="num up">+27.2</td><td class="num mut">+0.1</td><td class="num up"><b>+31.4</b></td></tr>
+<tr><td>2022</td><td class="num up">+1.3</td><td class="num up">+2.2</td><td class="num mut">-0.0</td><td class="num up"><b>+3.5</b></td></tr>
+<tr><td>2023</td><td class="num up">+2.2</td><td class="num down">-4.7</td><td class="num mut">-0.3</td><td class="num down"><b>-2.9</b></td></tr>
+<tr><td>2024</td><td class="num up">+4.2</td><td class="num up">+14.3</td><td class="num mut">-0.5</td><td class="num up"><b>+18.6</b></td></tr>
+<tr><td>2025</td><td class="num up">+2.1</td><td class="num up">+43.0</td><td class="num mut">+3.6</td><td class="num up"><b>+49.6</b></td></tr>
+<tr><td>2026</td><td class="num up">+1.5</td><td class="num up">+10.3</td><td class="num mut">+0.2</td><td class="num up"><b>+12.2</b></td></tr>
+</tbody></table></div>
+<div class="card"><div class="mut" style="font-size:12px;margin-bottom:6px">卫星每只标的占<b>卫星层</b>毛收益的份额（%，归一后相加正好 100；只统计被持有过的）</div>
+<table><thead><tr><th>标的</th><th class="num">占卫星收益</th><th class="num">持有天数</th></tr></thead><tbody>
+<tr><td>半导体</td><td class="num up">+36.9</td><td class="num mut">381</td></tr>
+<tr><td>创业板</td><td class="num up">+24.6</td><td class="num mut">208</td></tr>
+<tr><td>新能源车</td><td class="num up">+23.8</td><td class="num mut">217</td></tr>
+<tr><td>酒</td><td class="num up">+20.0</td><td class="num mut">280</td></tr>
+<tr><td>中概互联</td><td class="num up">+10.0</td><td class="num mut">189</td></tr>
+<tr><td>证券</td><td class="num up">+5.3</td><td class="num mut">224</td></tr>
+</tbody></table></div>
+<h2>02稳健-ST<span class="mut"> · 核心 60% / 卫星 40%</span></h2>
+<div class="card"><div class="grid">
+<div class="kpi"><div class="k">年化</div><div class="v">19.16%</div></div>
+<div class="kpi"><div class="k">最大回撤</div><div class="v">-6.50%</div></div>
+<div class="kpi"><div class="k">夏普</div><div class="v">1.94</div></div>
+<div class="kpi"><div class="k">卡玛</div><div class="v">2.95</div></div>
+</div><table><thead><tr><th>年份</th><th class="num">核心贡献</th><th class="num">卫星贡献</th><th class="num">成本</th><th class="num">合计</th></tr></thead><tbody>
+<tr><td>2018</td><td class="num up">+2.1</td><td class="num up">+0.8</td><td class="num mut">-0.0</td><td class="num up"><b>+2.8</b></td></tr>
+<tr><td>2019</td><td class="num up">+5.2</td><td class="num up">+10.5</td><td class="num mut">+0.5</td><td class="num up"><b>+16.8</b></td></tr>
+<tr><td>2020</td><td class="num up">+10.6</td><td class="num up">+21.9</td><td class="num mut">+1.7</td><td class="num up"><b>+36.3</b></td></tr>
+<tr><td>2021</td><td class="num up">+13.4</td><td class="num up">+10.5</td><td class="num mut">+0.2</td><td class="num up"><b>+25.5</b></td></tr>
+<tr><td>2022</td><td class="num up">+3.5</td><td class="num up">+1.1</td><td class="num mut">-0.1</td><td class="num up"><b>+4.5</b></td></tr>
+<tr><td>2023</td><td class="num up">+7.1</td><td class="num down">-2.2</td><td class="num mut">-0.1</td><td class="num up"><b>+4.6</b></td></tr>
+<tr><td>2024</td><td class="num up">+16.9</td><td class="num up">+5.9</td><td class="num mut">-0.0</td><td class="num up"><b>+23.5</b></td></tr>
+<tr><td>2025</td><td class="num up">+9.2</td><td class="num up">+17.9</td><td class="num mut">+1.5</td><td class="num up"><b>+30.4</b></td></tr>
+<tr><td>2026</td><td class="num up">+11.1</td><td class="num up">+4.6</td><td class="num mut">+0.1</td><td class="num up"><b>+16.3</b></td></tr>
+</tbody></table></div>
+<div class="card"><div class="mut" style="font-size:12px;margin-bottom:6px">卫星每只标的占<b>卫星层</b>毛收益的份额（%，归一后相加正好 100；只统计被持有过的）</div>
+<table><thead><tr><th>标的</th><th class="num">占卫星收益</th><th class="num">持有天数</th></tr></thead><tbody>
+<tr><td>半导体</td><td class="num up">+35.5</td><td class="num mut">381</td></tr>
+<tr><td>创业板</td><td class="num up">+27.1</td><td class="num mut">208</td></tr>
+<tr><td>新能源车</td><td class="num up">+19.5</td><td class="num mut">217</td></tr>
+<tr><td>酒</td><td class="num up">+19.5</td><td class="num mut">280</td></tr>
+<tr><td>中概互联</td><td class="num up">+10.1</td><td class="num mut">189</td></tr>
+<tr><td>证券</td><td class="num up">+7.9</td><td class="num mut">224</td></tr>
+</tbody></table></div>
+<div class="note"><b>怎么读这张表。</b>核心贡献是"钱放着不动"的那部分——股息、债券票息、黄金；卫星贡献是"择时换仓"的那部分。如果某一年的正收益几乎全来自核心，说明那年是防守年；如果几乎全来自卫星，说明那年吃到了主线。两列的绝对值加起来比"合计"略高，差的是每次调仓的成本。判断策略有没有坏掉，看的是"卫星贡献是否长期为正"——它连续三年为负，就说明动量层失效了，该动的不是参数，是这一层要不要留。</div>
+<div class="foot">口径：strategy_v51.py · 数据截至最近收盘 · 生成于 2026-12-06 00:53<br>规则推演，不构成投资建议。</div>
+</div></body></html>

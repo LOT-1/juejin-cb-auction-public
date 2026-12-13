@@ -1,0 +1,110 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>掘金仿真盘日报 2026-12-11</title>
+<style>
+:root{--bg:#0b0f16;--card:#141a24;--line:#222c3c;--txt:#dbe2ee;--mut:#7c889d;--gold:#e6b45a;--red:#e05d5d;--green:#3ba76a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.6}
+.wrap{max-width:980px;margin:0 auto;padding:32px 20px 56px}
+.top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:18px}
+.eyebrow{color:var(--gold);font-size:12px;letter-spacing:2px}
+h1{font-size:28px;margin:6px 0 0;font-weight:600}.stamp{color:var(--mut);font-size:12px;text-align:right}
+h2{font-size:15px;color:#a7b3c7;letter-spacing:1px;margin:26px 0 10px;font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0 6px}
+.kpi{background:#10161f;border:1px solid var(--line);border-radius:9px;padding:12px 14px}
+.kpi .k{color:var(--mut);font-size:12px}.kpi .v{font-size:19px;font-weight:600;margin-top:3px;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:4px;background:#26313f;color:#a9b7cc;margin-left:8px;vertical-align:2px}
+table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mut);font-weight:500}.num{text-align:right;font-variant-numeric:tabular-nums}
+.up{color:var(--red)}.down{color:var(--green)}.mut{color:var(--mut)}
+.log{font-size:12px;color:#93a0b5;font-family:Consolas,monospace;white-space:pre-wrap;line-height:1.8}
+.banner{background:linear-gradient(135deg,#1a2130,#141a24);border:1px solid #2d3a4f;border-left:3px solid var(--gold);border-radius:10px;padding:14px 16px;font-size:13px;margin:0 0 6px}
+.health{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.ok{background:#3ba76a}.bad{background:#e05d5d}.warn{background:#c8963e}
+.foot{color:#5b677a;font-size:11px;margin-top:26px;border-top:1px solid var(--line);padding-top:12px}
+</style></head><body><div class="wrap">
+<div class="top"><div><div class="eyebrow">东财掘金 · 仿真交易</div><h1>仿真盘日报 · 2026-12-11</h1></div>
+<div class="stamp">数据 2026-12-11 15:05<br>沪深300 同期 -0.87%</div></div>
+<div class="banner" style="border-left-color:#e6b45a">新口径：01 进攻盘改成 <b>多引擎</b>——打板主仓只做 <b>2-3 板</b>，首板只留“同板块≥3只涨停”的主线补位，最多 4 只各 18%；炸板龙头低吸试验仓最多 2 只各 8%，合计最多 6 只约 88%；0-100 情绪分决定 2/3/4 只，不是每天都打板。02 稳健盘做 <b>可转债高频 T+0</b>（120 只流动性池、突破/回踩、最多 8 只各 11%、移动止盈、20日内有赎回公告不新开、14:55 全平）。旧的红利/国债/黄金 ETF 核心+卫星规则已停用，下面账户卡里的策略描述才是现役规则。<br><b>本金重置</b>：已重置：01/02 各 100 万；重置完成前，账户卡按原口径显示。<br><b>首次运行</b>：2026-12-09 09:35。</div>
+<div class="card"><div class="health">
+<span><i class="dot ok"></i>终端服务 7001 在线</span>
+<span><i class="dot ok"></i>守护进程 在跑</span>
+<span><i class="dot ok"></i>**ST 调仓 14:55、巡检</span>
+<span><i class="dot bad"></i>***ST 调仓 09:30</span>
+</div></div>
+<div class="card"><div class="mut" style="font-size:12px;margin-bottom:6px">两盘并列 · 口径统一为收益率（两盘本金各 100 万，加减本金后仍可横比）</div>
+<table><tr><th>账户</th><th>定位</th><th class="num">本金</th><th class="num">总资产</th><th class="num">累计收益</th><th class="num">较沪深300</th></tr>
+<tr><td>**ST</td><td class="mut">进攻</td><td class="num">100 万</td><td class="num">97 万</td><td class="num down">-3.44%</td><td class="num down">-2.57%</td></tr>
+<tr><td>***ST</td><td class="mut">高频转债</td><td class="num">100 万</td><td class="num">100 万</td><td class="num down">-0.15%</td><td class="num up">+0.72%</td></tr>
+</table></div>
+<div class="card">
+<div style="font-size:17px;font-weight:600">**ST<span class="tag">进攻</span><span class="tag">进攻盘 v78（多引擎：打板主仓只做2-3板，首板仅留同板块≥3只涨停的10cm主板主线补位，20cm/30cm首板不接；S3首板回调已关闭——14:25实测256笔全部封死、重开率1.3%，挂涨停价等炸板等于不成交，全天挂单真实成交单 -1.49%、组合年化 -73%；S5龙头首阴已关闭——生产口径338笔单笔 -2.55%、t=-11.5、胜率24.6%、2019-2026八年全负，加-3%止损仍 -1.94%；S4弱转强保留——2382笔 +1.42%、八年全正；A主引擎2-3板 +3.17%、换手板 +2.73%、八年全正；最多4只18%；同行业最多2只；沪深300 MA20 指数闸·跌破1%才关；0-100情绪分决定2/3/4只；盘中涨停峰值回落/炸板潮自动停新开；龙虎榜知名席位净卖≥3000万一票否决；隔日09:35兑现·日亏5%停手）</span></div>
+<div class="mut" style="font-size:12px;margin-top:2px">本金 100 万 ｜ 每交易日 09:35—14:55 盘中连续扫描，10秒一轮；14:55 停止新开 ｜ 记账起点 2026-12-04</div>
+<div class="grid">
+<div class="kpi"><div class="k">总资产</div><div class="v">97 万</div></div>
+<div class="kpi"><div class="k">累计收益 · 较沪深300 -2.57%</div><div class="v down">-3.44%</div></div>
+<div class="kpi"><div class="k">今日盈亏</div><div class="v down">-1 万 / -1.42%</div></div>
+<div class="kpi"><div class="k">可用 / 持仓市值</div><div class="v" style="font-size:15px">97 万 / 0</div></div>
+</div>
+<div class="mut" style="font-size:12.5px;margin-top:10px">当前空仓</div>
+<div style="margin-top:14px"><div class="mut" style="font-size:11px;margin-bottom:4px">仿真净值</div><svg viewBox="0 0 560 90" width="100%" height="90" preserveAspectRatio="none"><polyline fill="none" stroke="#e6b45a" stroke-width="1.6" points="0.0,6.0 112.0,6.0 224.0,83.6 336.0,84.0 448.0,84.0 560.0,84.0"/></svg></div>
+</div>
+<div class="card">
+<div style="font-size:17px;font-weight:600">***ST<span class="tag">高频转债</span><span class="tag">高频转债 v18.1（两段都跑，09:22 一个进程管到 14:40）。A 段：09:25 看竞价开盘价 → 09:30 买入 → 09:31 全平。选券：开盘价相对昨收低开 -6%~-0.8%，按深度排序封顶 6 只；仓位 90%/n 自适应等权、单票≤35%；限价=开盘价×1.005；09:30:20 撤残余；读不到开盘价当日 A 段不做，绝不兜底。B 段：09:35-14:40 全天挂触价网，只做沪市转债，现价跌破昨收 -5.5% 就接，单笔 20% 仓位、持 10 分钟、-6% 止损、日内最多 3 笔、同券最多试 2 次，14:40 全部强平。两段共用 -2.5% 日亏熔断；B 段整段 try/except 隔离，出错只写日志，不影响已成交的 A 段。回测（109 日、310 只、真实费率+10bp 滑点）：A 段日均 4.2 笔、日均 +0.3264%、年化 +120.8%、t=4.86、回撤 -3.01%；B 段日均 1.0 笔、单笔净 +27.19bp、年化 +14.5%、回撤 -1.64%；合计日均 5.2 笔、年化 +152.7%、t=4.80、回撤 -3.15%，逐月全正，09:31 之后账户不再空转。为什么换：v17.x 在 09:23:30 读指示价，实测 price 恒等于昨收，跳空恒为 0，永远掉进兜底；12-11 实盘 8 单 0 成交，3 单限价高于开盘价仍未成交，证明竞价前挂单在仿真柜台走不通。</span></div>
+<div class="mut" style="font-size:12px;margin-top:2px">本金 100 万 ｜ 09:22 起进程待命 → 09:25:05 轮询竞价开盘价 → 09:29:5x 报单 → 09:30:00 成交 → 09:31 全平（A 段收工）→ 09:35 起转全天触价网，每 15 秒扫一遍沪市转债，跌破昨收 -5.5% 即挂单，持 10 分钟 → 14:40 强平收网 → 14:45 风控巡检 ｜ 记账起点 2026-12-04</div>
+<div class="grid">
+<div class="kpi"><div class="k">总资产</div><div class="v">100 万</div></div>
+<div class="kpi"><div class="k">累计收益 · 较沪深300 +0.72%</div><div class="v down">-0.15%</div></div>
+<div class="kpi"><div class="k">今日盈亏</div><div class="v up">0 / +0.00%</div></div>
+<div class="kpi"><div class="k">可用 / 持仓市值</div><div class="v" style="font-size:15px">100 万 / 0</div></div>
+</div>
+<div class="mut" style="font-size:12.5px;margin-top:10px">当前空仓</div>
+<div style="margin-top:14px"><div class="mut" style="font-size:11px;margin-bottom:4px">仿真净值</div><svg viewBox="0 0 560 90" width="100%" height="90" preserveAspectRatio="none"><polyline fill="none" stroke="#e6b45a" stroke-width="1.6" points="0.0,6.0 112.0,6.0 224.0,83.8 336.0,84.0 448.0,84.0 560.0,84.0"/></svg></div>
+</div>
+<h2>03转债-ST · 只做可转债（独立纸面盘 100 万，不占掘金名额）</h2>
+<div class="card">
+<div class="grid">
+<div class="kpi"><div class="k">净值</div><div class="v">1,002,613</div></div>
+<div class="kpi"><div class="k">累计收益</div><div class="v up">+0.26%</div></div>
+<div class="kpi"><div class="k">现金</div><div class="v">12,890</div></div>
+<div class="kpi"><div class="k">宽度 / 仓位上限</div><div class="v">55% · 100%</div></div>
+</div>
+<table><tr><th>代码</th><th class="num">张数</th><th class="num">价格</th><th class="num">市值</th><th class="num">占比</th></tr>
+<tr><td>SHSE.110085</td><td class="num">340</td><td class="num">98.06</td><td class="num">33,340</td><td class="num">3.3%</td></tr>
+<tr><td>SHSE.110087</td><td class="num">300</td><td class="num">108.12</td><td class="num">32,435</td><td class="num">3.2%</td></tr>
+<tr><td>SHSE.110093</td><td class="num">300</td><td class="num">109.39</td><td class="num">32,816</td><td class="num">3.3%</td></tr>
+<tr><td>SHSE.110095</td><td class="num">340</td><td class="num">99.35</td><td class="num">33,779</td><td class="num">3.4%</td></tr>
+<tr><td>SHSE.111009</td><td class="num">180</td><td class="num">110.57</td><td class="num">19,902</td><td class="num">2.0%</td></tr>
+<tr><td>SHSE.113042</td><td class="num">290</td><td class="num">112.54</td><td class="num">32,638</td><td class="num">3.3%</td></tr>
+<tr><td>SHSE.113048</td><td class="num">300</td><td class="num">109.40</td><td class="num">32,820</td><td class="num">3.3%</td></tr>
+<tr><td>SHSE.113049</td><td class="num">310</td><td class="num">106.50</td><td class="num">33,015</td><td class="num">3.3%</td></tr>
+<tr><td>SHSE.113051</td><td class="num">300</td><td class="num">110.52</td><td class="num">33,154</td><td class="num">3.3%</td></tr>
+<tr><td>SHSE.113052</td><td class="num">300</td><td class="num">111.10</td><td class="num">33,331</td><td class="num">3.3%</td></tr>
+<tr><td>SHSE.113053</td><td class="num">290</td><td class="num">113.22</td><td class="num">32,834</td><td class="num">3.3%</td></tr>
+<tr><td>SHSE.113059</td><td class="num">300</td><td class="num">108.78</td><td class="num">32,636</td><td class="num">3.3%</td></tr>
+<tr><td>SHSE.113616</td><td class="num">300</td><td class="num">109.80</td><td class="num">32,940</td><td class="num">3.3%</td></tr>
+<tr><td>SHSE.113627</td><td class="num">300</td><td class="num">108.22</td><td class="num">32,468</td><td class="num">3.2%</td></tr>
+<tr><td>SHSE.113633</td><td class="num">300</td><td class="num">109.19</td><td class="num">32,756</td><td class="num">3.3%</td></tr>
+<tr><td>SHSE.113647</td><td class="num">300</td><td class="num">109.51</td><td class="num">32,853</td><td class="num">3.3%</td></tr>
+<tr><td>SHSE.113648</td><td class="num">300</td><td class="num">108.90</td><td class="num">32,670</td><td class="num">3.3%</td></tr>
+<tr><td>SHSE.118022</td><td class="num">300</td><td class="num">109.09</td><td class="num">32,726</td><td class="num">3.3%</td></tr>
+<tr><td>SHSE.118031</td><td class="num">340</td><td class="num">97.18</td><td class="num">33,040</td><td class="num">3.3%</td></tr>
+<tr><td>SHSE.118034</td><td class="num">320</td><td class="num">105.10</td><td class="num">33,633</td><td class="num">3.4%</td></tr>
+<tr><td>SZSE.123091</td><td class="num">300</td><td class="num">110.83</td><td class="num">33,250</td><td class="num">3.3%</td></tr>
+<tr><td>SZSE.123107</td><td class="num">300</td><td class="num">109.86</td><td class="num">32,956</td><td class="num">3.3%</td></tr>
+<tr><td>SZSE.123216</td><td class="num">300</td><td class="num">109.61</td><td class="num">32,883</td><td class="num">3.3%</td></tr>
+<tr><td>SZSE.127030</td><td class="num">300</td><td class="num">108.17</td><td class="num">32,450</td><td class="num">3.2%</td></tr>
+<tr><td>SZSE.127038</td><td class="num">300</td><td class="num">110.37</td><td class="num">33,110</td><td class="num">3.3%</td></tr>
+<tr><td>SZSE.127045</td><td class="num">300</td><td class="num">110.16</td><td class="num">33,049</td><td class="num">3.3%</td></tr>
+<tr><td>SZSE.127049</td><td class="num">320</td><td class="num">102.85</td><td class="num">32,912</td><td class="num">3.3%</td></tr>
+<tr><td>SZSE.127056</td><td class="num">300</td><td class="num">111.70</td><td class="num">33,511</td><td class="num">3.3%</td></tr>
+<tr><td>SZSE.127068</td><td class="num">320</td><td class="num">104.15</td><td class="num">33,328</td><td class="num">3.3%</td></tr>
+<tr><td>SZSE.127103</td><td class="num">300</td><td class="num">110.86</td><td class="num">33,257</td><td class="num">3.3%</td></tr>
+<tr><td>SZSE.128142</td><td class="num">120</td><td class="num">110.26</td><td class="num">13,231</td><td class="num">1.3%</td></tr>
+</table>
+<div class="mut" style="font-size:11.5px;margin-top:10px">策略：95~125 低价 + 流动性倾斜前 30 只等权；宽度 &lt;25% 建 60%、25~50% 建 75%、&gt;50% 满仓；周五调仓，跌破 90 止损。回测 2019-2026 年化 6.4%、回撤 −15.2%、Calmar 0.42；2024 起样本外年化 18.2%。</div>
+</div>
+<div class="foot">数据来源：东财掘金仿真柜台（只读）。本页由 sim_report.py 生成，交易日 15:05 自动刷新；仿真盘只验证策略，不构成投资建议。</div>
+</div></body></html>

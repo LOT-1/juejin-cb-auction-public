@@ -1,0 +1,145 @@
+# -*- coding: utf-8 -*-
+"""游资席位信号：把龙虎榜买卖席位翻译成 01 进攻盘可用的否决/加分项。
+
+只做两件事：
+1) 卖出否决：星级席位净卖、砸盘型席位净卖、机构/外资大额净卖 -> 不接；
+2) 买入加分：星级席位净买且没有明显反手 -> 小幅加分，不重仓押注。
+"""
+import json
+import os
+import time
+from datetime import date, datetime
+
+import pandas as pd
+import requests
+
+BASE = r'C:\Users\user\掘金'
+LHB = os.path.join(BASE, 'data_lhb')
+LOGS = os.path.join(BASE, 'logs')
+os.makedirs(LOGS, exist_ok=True)
+URL = 'https://datacenter-web.eastmoney.com/api/data/v1/get'
+HEAD = {'User-Agent': 'Mozilla/5.0', 'Referer': 'https://data.eastmoney.com/'}
+
+S = ['大连黄河路', '上海松江区中山东路', '上海陆家嘴', '福州东街', '南京胜利路',
+     '宁波和源路', '杭州庆春路', '上海徐汇区龙启路', '上海徐汇区瑞平路']
+A = ['上海长宁区江苏路', '南京太平南路', '武汉紫阳东路', '宜昌沿江大道',
+     '上海静安区新闸路', '湛江万豪世家', '成都天府大道']
+C = ['宁波桑田路', '西安朱雀大街', '绍兴解放大道', '杭州环城北路', '佛山绿景路',
+     '深圳香蜜湖', '广州寺右新马路', '昌都两江大道', '嘉兴中环南路',
+     '海岸城海德三道', '杭州五星路', '深圳红荔西路']
+INST = ['沪股通专用', '深股通专用', '机构专用', '高盛', '摩根大通', '瑞银',
+        '中信证券股份有限公司上海分公司', '中国国际金融股份有限公司上海分公司',
+        '国泰海通证券股份有限公司总部']
+
+
+def norm_symbol(secucode):
+    if not isinstance(secucode, str) or '.' not in secucode:
+        return None
+    code, mkt = secucode.split('.', 1)
+    if mkt == 'SH':
+        return 'SHSE.' + code
+    if mkt == 'SZ':
+        return 'SZSE.' + code
+    return None
+
+
+def hit(name, keys):
+    return any(k in str(name) for k in keys)
+
+
+def fetch(report, date_str):
+    rows, page = [], 1
+    while True:
+        p = {'reportName': report, 'columns': 'ALL',
+             'filter': "(TRADE_DATE='{}')".format(date_str),
+             'pageNumber': page, 'pageSize': 500,
+             'sortColumns': 'TRADE_DATE', 'sortTypes': '-1',
+             'source': 'WEB', 'client': 'WEB'}
+        for attempt in range(3):
+            try:
+                r = requests.get(URL, params=p, headers=HEAD, timeout=25)
+                j = r.json()
+                if j.get('success'):
+                    break
+            except Exception:
+                time.sleep(1 + attempt)
+        res = j.get('result') or {}
+        data = res.get('data') or []
+        rows.extend(data)
+        if page >= int(res.get('pages') or 0) or not data:
+            break
+        page += 1
+    return rows
+
+
+def _save(df, path):
+    df.to_csv(path, index=False, encoding='utf-8-sig')
+
+
+def refresh(date_str=None):
+    date_str = date_str or date.today().strftime('%Y-%m-%d')
+    buy = pd.DataFrame(fetch('RPT_BILLBOARD_DAILYDETAILSBUY', date_str))
+    sell = pd.DataFrame(fetch('RPT_BILLBOARD_DAILYDETAILSSELL', date_str))
+    for df in (buy, sell):
+        if df.empty:
+            continue
+        df['symbol'] = df['SECUCODE'].map(norm_symbol)
+        for c in ('BUY', 'SELL', 'NET'):
+            df[c] = pd.to_numeric(df[c], errors='coerce').fillna(0.0)
+        df.drop_duplicates(subset=['SECURITY_CODE', 'OPERATEDEPT_CODE', 'OPERATEDEPT_NAME',
+                                   'BUY', 'SELL'], inplace=True)
+    _save(buy, os.path.join(LHB, 'seat_buy_{}.csv'.format(date_str.replace('-', ''))))
+    _save(sell, os.path.join(LHB, 'seat_sell_{}.csv'.format(date_str.replace('-', ''))))
+
+    rows = []
+    all_syms = set(buy.get('symbol', pd.Series(dtype=str)).dropna()).union(
+        set(sell.get('symbol', pd.Series(dtype=str)).dropna()))
+    for sym in sorted(s for s in all_syms if isinstance(s, str)):
+        b = buy[buy['symbol'] == sym] if not buy.empty else buy
+        s = sell[sell['symbol'] == sym] if not sell.empty else sell
+        sb = b.loc[b['OPERATEDEPT_NAME'].map(lambda x: hit(x, S + A)), 'NET'].sum() if not b.empty else 0
+        ss = -s.loc[s['OPERATEDEPT_NAME'].map(lambda x: hit(x, S + A)), 'NET'].sum() if not s.empty else 0
+        db = -s.loc[s['OPERATEDEPT_NAME'].map(lambda x: hit(x, C)), 'NET'].sum() if not s.empty else 0
+        ib = b.loc[b['OPERATEDEPT_NAME'].map(lambda x: hit(x, INST)), 'NET'].sum() if not b.empty else 0
+        isell = -s.loc[s['OPERATEDEPT_NAME'].map(lambda x: hit(x, INST)), 'NET'].sum() if not s.empty else 0
+        rows.append({'symbol': sym, 'star_buy': float(sb), 'star_sell': float(ss),
+                     'dump_sell': float(db), 'inst_buy': float(ib), 'inst_sell': float(isell)})
+    sig = pd.DataFrame(rows)
+    if not sig.empty:
+        sig['veto'] = ((sig.star_sell > sig.star_buy.clip(lower=0) * 0.25) & (sig.star_sell > 5e7)) | \
+                      (sig.dump_sell > 5e7) | ((sig.inst_sell > 1e8) & (sig.inst_sell > sig.inst_buy * 0.6))
+        sig['bonus'] = (sig.star_buy > 5e7) & (sig.star_sell <= sig.star_buy.clip(lower=0) * 0.25) & (~sig.veto)
+    sig.to_csv(os.path.join(LOGS, 'seat_signal_{}.csv'.format(date_str.replace('-', ''))),
+               index=False, encoding='utf-8-sig')
+    payload = {'date': date_str, 'generated': datetime.now().strftime('%Y-%m-%d %H:%M'),
+               'symbols': {r['symbol']: {k: (bool(v) if k in ('veto', 'bonus') else float(v))
+                                          for k, v in r.items() if k != 'symbol'} for _, r in sig.iterrows()}}
+    with open(os.path.join(LOGS, 'seat_signal_latest.json'), 'w', encoding='utf-8') as fh:
+        json.dump(payload, fh, ensure_ascii=False, indent=2)
+    print('seat signal', date_str, len(sig), 'veto', int(sig.veto.sum()) if not sig.empty else 0,
+          'bonus', int(sig.bonus.sum()) if not sig.empty else 0)
+    return payload
+
+
+def load_signal():
+    try:
+        with open(os.path.join(LOGS, 'seat_signal_latest.json'), 'r', encoding='utf-8') as fh:
+            return json.load(fh)
+    except Exception:
+        return {'date': '', 'symbols': {}}
+
+
+def score(symbol):
+    """返回 {'adj': 分值, 'veto': 是否否决, 'label': 说明}；无数据时中性。"""
+    sig = load_signal().get('symbols', {}).get(symbol)
+    if not sig:
+        return {'adj': 0.0, 'veto': False, 'label': '无席位数据'}
+    if sig.get('veto'):
+        return {'adj': -0.08, 'veto': True, 'label': '星级/机构净卖'}
+    if sig.get('bonus'):
+        return {'adj': 0.04, 'veto': False, 'label': '星级净买'}
+    return {'adj': 0.0, 'veto': False, 'label': '席位中性'}
+
+
+if __name__ == '__main__':
+    refresh()

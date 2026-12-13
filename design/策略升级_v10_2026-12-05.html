@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>策略升级 v10 · 2026-12-05</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@500;700;900&family=Noto+Sans+SC:wght@300;400;500;700&display=swap">
+<style>
+:root{
+  --ink:#14161a; --ink2:#4a4f57; --ink3:#858b94;
+  --line:#e6e3dd; --paper:#faf8f4; --card:#ffffff;
+  --red:#b32e2e; --green:#1f7a52; --gold:#9a7b3f;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--paper);color:var(--ink);font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;-webkit-font-smoothing:antialiased}
+.wrap{max-width:960px;margin:0 auto;padding:56px 28px 80px}
+.kicker{font-size:12px;letter-spacing:.22em;color:var(--gold);font-weight:700;text-transform:uppercase}
+h1{font-family:"Noto Serif SC",serif;font-weight:900;font-size:44px;line-height:1.2;margin:14px 0 10px;letter-spacing:-.01em}
+.sub{color:var(--ink2);font-size:15px;max-width:720px}
+.meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px;padding-bottom:28px;border-bottom:2px solid var(--ink)}
+.chip{font-size:12px;padding:4px 12px;border:1px solid var(--line);border-radius:999px;color:var(--ink2);background:#fff}
+.chip.live{border-color:#cfe3d7;color:var(--green);background:#f2f9f5}
+h2{font-family:"Noto Serif SC",serif;font-weight:700;font-size:24px;margin:56px 0 6px;padding-top:18px}
+.lead{color:var(--ink2);font-size:14px;margin-bottom:22px}
+h3{font-family:"Noto Serif SC",serif;font-weight:700;font-size:17px;margin:30px 0 8px}
+p{margin:12px 0;font-size:15px;color:#22262c}
+p.note{color:var(--ink2);font-size:14px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin:8px 0 6px}
+.kpi{background:var(--card);padding:18px 16px}
+.kpi .lab{font-size:12px;color:var(--ink3);letter-spacing:.06em}
+.kpi .val{font-family:"Noto Serif SC",serif;font-weight:700;font-size:30px;line-height:1.3;margin-top:4px}
+.kpi .dlt{font-size:12px;color:var(--ink3);margin-top:2px}
+.kpi .dlt b{color:var(--green);font-weight:500}
+table{width:100%;border-collapse:collapse;font-size:14px;background:#fff;margin:14px 0}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+thead th{font-size:12px;font-weight:700;color:var(--ink2);letter-spacing:.05em;background:#f4f1ea;border-bottom:1px solid #d8d3c8}
+tbody tr:last-child td{border-bottom:none}
+td.up{color:var(--red)}
+td.dn{color:var(--green)}
+td.mut{color:var(--ink3)}
+tr.hl{background:#fbf6ea}
+tr.hl td{font-weight:500}
+tr.bad td:first-child::after{content:" ✕";color:#c9a3a3;font-size:11px}
+tr.keep td:first-child::after{content:" ✓";color:#8fb8a3;font-size:10px}
+.formula{background:#14161a;color:#eae6dd;padding:20px 22px;margin:16px 0;font-family:"SFMono-Regular",Consolas,monospace;font-size:13.5px;line-height:2;border-left:3px solid var(--gold);overflow-x:auto}
+.formula .c{color:#9aa0a8}
+.formula .g{color:#a8d8bf}
+.callout{border-left:3px solid var(--ink);padding:2px 0 2px 18px;margin:22px 0;font-family:"Noto Serif SC",serif;font-size:17px;line-height:1.9}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.item{border-top:1px solid var(--line);padding-top:10px}
+.item .n{font-family:"Noto Serif SC",serif;font-size:13px;color:var(--gold);font-weight:700}
+.item .t{font-size:15px;font-weight:500;margin:2px 0 4px}
+.item .d{font-size:13.5px;color:var(--ink2);line-height:1.7}
+.foot{margin-top:64px;padding-top:18px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink3)}
+ul{margin:8px 0 8px 20px;font-size:14.5px;color:#22262c}
+li{margin:6px 0}
+@media (max-width:720px){.kpis{grid-template-columns:1fr 1fr}.grid2{grid-template-columns:1fr}h1{font-size:31px}.wrap{padding:34px 18px 60px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="kicker">Simulation Upgrade · v10</div>
+<h1>补上买了之后那一段</h1>
+<p class="sub">v9 之前所有轮次都在研究「买什么、什么时候买」。真正漏掉的是另一半：买进去之后，这一周里它跌了，怎么办。原来没有答案——必须等到下个周五。</p>
+<div class="meta">
+  <span class="chip live">已写入 **ST 线上策略</span>
+  <span class="chip">2026-12-05</span>
+  <span class="chip">回测 2018-01 ~ 2026-12</span>
+  <span class="chip">单只 40 日线止损</span>
+</div>
+
+<h2>一、数字</h2>
+<p class="lead">只加了这一条，其他一律不动。</p>
+
+<div class="kpis">
+  <div class="kpi"><div class="lab">年化收益</div><div class="val">14.1%</div><div class="dlt">v9 为 13.9% · <b>+0.2pt</b></div></div>
+  <div class="kpi"><div class="lab">最大回撤</div><div class="val">−19.6%</div><div class="dlt">v9 为 −20.7% · <b>少亏 1.1pt</b></div></div>
+  <div class="kpi"><div class="lab">夏普</div><div class="val">0.87</div><div class="dlt">v9 为 0.83</div></div>
+  <div class="kpi"><div class="lab">调仓次数</div><div class="val">361</div><div class="dlt">v9 为 280，多付摩擦</div></div>
+</div>
+
+<table>
+  <thead><tr><th>口径</th><th>年化</th><th>回撤</th><th>夏普</th><th>Calmar</th><th>调仓</th></tr></thead>
+  <tbody>
+    <tr><td>v9 连续仓位 ±2%</td><td>13.9%</td><td>−20.7%</td><td>0.83</td><td>0.67</td><td>280</td></tr>
+    <tr class="hl"><td>v10 + 40 日线止损</td><td>14.1%</td><td>−19.6%</td><td>0.87</td><td>0.72</td><td>361</td></tr>
+    <tr><td class="mut">样本内（2018–2023）</td><td>14.3%</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+    <tr><td class="mut">样本外（2024–2026.12）</td><td>12.1%</td><td>−19.6%</td><td>—</td><td>—</td><td>—</td></tr>
+  </tbody>
+</table>
+
+<h3>逐年</h3>
+<table>
+  <thead><tr><th>年份</th><th>v10</th><th>v9</th><th>沪深300</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td>2018</td><td class="dn">−5.6%</td><td class="dn">−5.5%</td><td class="dn">−19.0%</td><td class="mut">持平</td></tr>
+    <tr><td>2019</td><td class="up">+14.2%</td><td class="up">+21.6%</td><td class="up">+38.6%</td><td class="mut">让步：单边上涨里被震出去过几次</td></tr>
+    <tr><td>2020</td><td class="up">+73.6%</td><td class="up">+77.5%</td><td class="up">+29.1%</td><td class="mut">让步 3.9pt</td></tr>
+    <tr class="hl"><td>2021</td><td class="up">+15.9%</td><td class="up">+11.5%</td><td class="dn">−4.0%</td><td>赚回来：震荡市里少挨打</td></tr>
+    <tr><td>2022</td><td class="up">+2.7%</td><td class="up">+2.7%</td><td class="dn">−20.1%</td><td class="mut">全年空仓，无差别</td></tr>
+    <tr><td>2023</td><td class="dn">−5.3%</td><td class="dn">−6.8%</td><td class="dn">−9.8%</td><td class="mut">少亏 1.5pt</td></tr>
+    <tr><td>2024</td><td class="up">+3.1%</td><td class="up">+3.3%</td><td class="up">+17.3%</td><td class="mut">持平</td></tr>
+    <tr><td>2025</td><td class="up">+31.7%</td><td class="up">+32.4%</td><td class="up">+20.9%</td><td class="mut">持平</td></tr>
+    <tr class="hl"><td>2026 至 12-04</td><td class="up">+7.4%</td><td class="up">+1.4%</td><td class="dn">−11.9%</td><td>今年多赚 6 个点，主要靠这条</td></tr>
+  </tbody>
+</table>
+
+<p>这不是一条只赚不赔的规则。它在 2019、2020 这种单边上涨里要付保险费——被 40 日线震出去几次，少赚 7.4 和 3.9 个点。<b>它赚的是 2021、2023、2026 这种「涨不动但个股会自己坏掉」的年份</b>。合起来年化多 0.2 个点，回撤少 1.1 个点，夏普从 0.83 到 0.87。</p>
+
+<h2>二、它到底在做什么</h2>
+
+<div class="formula">
+<span class="c"># 14:45 收盘前巡检，两件事</span><br>
+① 单只破位：<span class="g">现价 &lt; 该 ETF 自己的 40 日线</span> → 卖掉，钱并入十年国债<br>
+② 指数风控：52 周线偏离 → 权益仓位系数 e，e=0 则清空全部权益
+</div>
+
+<p>第①条是新的。以前只有第②条，而它看的是沪深300——指数还在线上、某只 ETF 自己先走坏的时候，周度换仓根本管不到：周五出信号、周一执行，中间这一周就是纯挨打。</p>
+
+<p>举今天真实的例子：黄金 ETF 518880 现价 7.428，40 日线 7.992，已经破位；沪深300 现价 4.080，40 日线 4.135，也破位。<b>这类信号以前要等到周五才处理</b>。</p>
+
+<h2>三、参数怎么定的</h2>
+<p class="lead">不是挑最好的那一格，是找一整块都好的平台。</p>
+
+<table>
+  <thead><tr><th>止损线</th><th>年化</th><th>回撤</th><th>夏普</th><th>样本外</th><th>评价</th></tr></thead>
+  <tbody>
+    <tr class="bad"><td>10 日线</td><td>3.7%</td><td>−22.1%</td><td>0.33</td><td>4.9%</td><td class="mut">被反复震出，废掉</td></tr>
+    <tr class="bad"><td>20 日线</td><td>10.2%</td><td>−27.3%</td><td>0.70</td><td>8.7%</td><td class="mut">太紧，回撤反而更大</td></tr>
+    <tr class="bad"><td>30 日线</td><td>13.4%</td><td>−23.6%</td><td>0.85</td><td>9.8%</td><td class="mut">还不如不设</td></tr>
+    <tr><td>35 日线</td><td>14.5%</td><td>−19.9%</td><td>0.89</td><td>12.1%</td><td class="mut">平台</td></tr>
+    <tr class="hl"><td>40 日线</td><td>14.1%</td><td>−19.6%</td><td>0.87</td><td>12.1%</td><td>取这一档</td></tr>
+    <tr><td>45 日线</td><td>14.2%</td><td>−21.0%</td><td>0.87</td><td>12.6%</td><td class="mut">平台</td></tr>
+    <tr><td>50 日线</td><td>14.3%</td><td>−18.6%</td><td>0.87</td><td>12.1%</td><td class="mut">平台</td></tr>
+    <tr class="bad"><td>55 日线</td><td>13.8%</td><td>−19.4%</td><td>0.84</td><td>10.8%</td><td class="mut">开始掉出平台</td></tr>
+    <tr class="bad"><td>60 日线</td><td>13.5%</td><td>−19.6%</td><td>0.82</td><td>11.0%</td><td class="mut">太松，等于没有</td></tr>
+  </tbody>
+</table>
+
+<p>35 到 50 是连续五格都在 14.1%~14.5%、样本外 12.1%~12.6%、夏普 0.87~0.89。<b>一整块平台，不是一根尖刺</b>，所以 40 这个整数是安全的。往紧的方向（10~30）全线崩掉，往松的方向（55~60）退回原样——两端都有明确物理含义，不是拟合出来的边界。</p>
+
+<h2>四、这条规则的真实成本</h2>
+
+<div class="grid2">
+  <div class="item"><div class="n">代价一</div><div class="t">调仓 280 → 361 次</div><div class="d">八年多出 81 次换手，年均 10 次。成本已经算在回测里（含佣金与冲击），不是白捡的。</div></div>
+  <div class="item"><div class="n">代价二</div><div class="t">单边市少赚</div><div class="d">2019 少 7.4pt、2020 少 3.9pt。趋势最顺的时候，40 日线会被短暂击穿，卖出后再买回。</div></div>
+  <div class="item"><div class="n">收益一</div><div class="t">震荡市少亏</div><div class="d">2021 多 4.4pt、2023 少亏 1.5pt。指数没坏、个股先坏的环境，正是它起作用的地方。</div></div>
+  <div class="item"><div class="n">收益二</div><div class="t">今年多 6 个点</div><div class="d">2026 指数 −11.9%，策略 +7.4%（v9 只有 +1.4%）。破位止损把下跌段的仓位提前撤了出来。</div></div>
+</div>
+
+<h2>五、写进线上时改掉的一处口径</h2>
+
+<p>第一版实现里，均线用前复权价算，现价用实时行情——两者基准不同。ETF 分红会让前复权的历史价整体下移，拿它跟今天的不复权现价比，会凭空差出百分之一二，正好和止损线一个量级。</p>
+
+<p>这和上一轮在 <code>predict.py</code> 踩的是同一个坑。已改成<b>均线和现价都取不复权</b>，判断的是「今天的价格 vs 最近 40 个交易日的均价」，两边同基准。</p>
+
+<h2>六、周一</h2>
+
+<p>风控算下来权益仓位系数 <b>e = 0%</b>（沪深300 4.080，52 周线 4.605，偏离 −11.41%，且距 60 日高点 −12.0% 触发急跌熔断）。周一 09:35：**ST 全仓十年国债 511260，拆 7 笔。</p>
+
+<p class="note">演练模式完整跑过一遍，7 笔委托、目标权重、缓冲都对得上，没有真的发单。等指数回到 52 周线上方，e 会从 0 开始连续往上走，那时候才是这条止损线真正开始工作的场景。</p>
+
+<div class="foot">
+数据：掘金量化前复权日线，25 个标的，2018-01 至 2026-12-04；单边成本含佣金与冲击；样本内 2018–2023，样本外 2024 起。止损判断在回测里用「昨收盘破线、次日收盘卖」模拟，线上是 14:45 用现价判、当天卖，两者方向一致、时点略有差别。所有数字可由 <code>desk/backtest_v10.py</code>（stop_ma 参数）+ <code>backtest_v18.py</code> 复现。
+</div>
+
+</div>
+</body>
+</html>
