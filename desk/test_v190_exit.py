@@ -128,14 +128,17 @@ def main():
     check('OPEN_CAP 小于 BUY_BUFFER', mod.OPEN_CAP < mod.BUY_BUFFER)
     check('SEND_AT = 09:24:52', mod.SEND_AT == 9 * 3600 + 24 * 60 + 52, mod.SEND_AT)
     if getattr(mod, 'AUC_MODE', False):
-        check('CANCEL_AT 在 09:30 之前', mod.CANCEL_AT < 9 * 3600 + 30 * 60, mod.CANCEL_AT)
+        # 12-14 实测：柜台 09:25 不撮合、09:30 才成交，撤单必须晚于开盘
+        check('CANCEL_AT 不早于 09:30 开盘', mod.CANCEL_AT >= 9 * 3600 + 30 * 60, mod.CANCEL_AT)
+        check('CANCEL_AT 早于 09:31 出场', mod.CANCEL_AT < 9 * 3600 + 31 * 60, mod.CANCEL_AT)
         check('CANCEL_AT 晚于 SEND_AT', mod.CANCEL_AT > mod.SEND_AT, mod.CANCEL_AT)
     else:
         check('CANCEL_AT 晚于 SEND_LAST', mod.CANCEL_AT > mod.SEND_LAST)
 
     print('\n【4】已关停模块')
     check('SR_ON = False', mod.SR_ON is False, mod.SR_ON)
-    check('MM_ON = False', mod.MM_ON is False, mod.MM_ON)
+    # v19.6：做市按用户明确要求（C 方案）开启，阿段与亏损预算见 test_v184_mm
+    check('MM_ON = True（C 方案）', mod.MM_ON is True, mod.MM_ON)
 
     print('\n【5】版本')
     check('TAG 为 v19 系列', mod.TAG.startswith('***ST-v19'), mod.TAG)

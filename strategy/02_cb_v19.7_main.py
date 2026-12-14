@@ -8,6 +8,16 @@
    本身被逆向选择打死（-7.58bp/轮，价格口径），费率下调救不回来。A 段回测
    原按"万0.5 往返 1bp"，与真实往返 2bp 只差 1bp/笔，结论不变。
 
+v19.7（2026-12-14 13:40）：把"持续交易"真正跑起来。13:18 上线的 v19.6 在 9 分钟里
+   只做了 4 轮，原因是卖腿死等卖一（最长 8 分钟），8 个槽位被 7 只库存占满，买腿直接停摆。
+   补测 desk\\bt_mm_tick3.py（E1~E12，同一份 5 日 tick）：
+       卖单 30/45/60/90/120 秒不成交按买一主动出 → 单轮 -12.00~-12.29bp
+       与死等卖一（-12.14bp）没有实质差别，但日均轮数 654 → 1040
+   所以：卖腿加 MM_SELL_TTL=90 秒超时改挂买一；槽位 8→14、单笔 0.6%→0.4%；
+   新增 MM_HOURLY=38 每小时限额，把 -1500 元预算摊平到 09:33~14:48 全天，
+   而不是上午就把额度亏光、下午一动不动。另修两处会制造孤儿仓位的坑：
+   _fresh_state 保留 mm 库存、启动时撤掉上次进程遗留的做市买单。
+
 v19.4（2026-12-14）：三处工程修正，不改信号。
    ① 卖出成交价改用柜台 filled_vwap 落账。此前拿不到成交回报时按卖单限价
       估算，12-14 两笔分别低估 23.6bp / 25.1bp，净值对但 evolution 样本被污染。
@@ -20,8 +30,15 @@ v19.4（2026-12-14）：三处工程修正，不改信号。
       基金 0.0001/0.0001，回读核对一致。改完之后柜台 filled_commission 就是
       真实成本，仿真净值不再虚低。复现/校验：desk\\set_sim_commission.py --verify
 
-v19.5（2026-12-14 午间）：B 段触价网开网时间 13:05 → 09:35、门槛 5.5% → 6.5%，
-   并剔除"开盘已低开超过 0.4% 的券"（A 段 09:24 买过的那批）。
+v19.6（2026-12-14 下午）：用户明确选择"持续交易"（C 方案），做市（C 段）正式开启。
+   不是因为它赚钱——1.34M 条 3 秒快照、5 档盘口、84 组参数全部为负：
+       买一挂买/卖一挂卖 654 轮/日 -12.14bp/轮(t=-59.3) 胜率 8.2%
+       挂深 5/10/15bp -11.69/-11.66/-12.85；抬门槛 15/25bp -13.08/-13.22
+       砸盘后接 30/50/80bp -13.05/-14.14/-15.33；买盘占优过滤 -13.72
+   结论：被动做市的逆向选择是结构性的，参数救不回来。所以这是"每天花多少钱买成交"，
+   不是"能不能赚"。按 0.15% 净值/日 的预算反推：MM_W=0.6%（约 6000 元/轮）、
+   8 只并发、360 轮/日上限、亏到 1500 元即停开新仓（已持仓继续卖完）。
+   v19.5：B 段开网 13:05→09:35、门槛 5.5%→6.5%、剔除开盘跳空≤-0.4% 的券。
    依据：desk\\bt_grid_allday2.py，109 日、首次触价、每日≤3 笔、持 10 分钟、
    1bp/边 + 单边 2bp 滑点、剔除开盘跳空 ≤ -0.4% 的券之后：
        起点 09:35  6.5%  沪 +62.2bp(t=2.23, 50 笔)  深 +73.1bp(t=2.30, 48 笔)
@@ -369,7 +386,7 @@ if BASE not in sys.path:
     sys.path.insert(0, BASE)
 
 ACCOUNT_ID = '00000011-0000-4000-8000-000000000011'
-TAG = '***ST-v19.5'
+TAG = '***ST-v19.7'
 LOG_DIR = os.environ.get('CB2_LOG_DIR') or os.path.join(BASE, 'logs')   # 环境变量仅供测试隔离
 STATE_PATH = os.path.join(LOG_DIR, 'cb2_v14_state.json')
 CACHE_PATH = os.path.join(LOG_DIR, 'cb2_daily_v9.json')
@@ -497,27 +514,58 @@ GRID_START = 9 * 60 + 35     # v19.5：13:05 → 09:35。开盘急跌后的修�
 GRID_END = 14 * 60 + 40      #   且 A 段 09:31 已清仓，09:35 起网格不会和 A 段抢额度。
 GRID_RETRY = 2              # 同一只券一天最多试 2 次
 GRID_SECONDS = 15           # 轮询间隔（秒）
-# ---- v18.4 做市（MM）：开市期间持续双边报价 ----
-MM_ON = False               # v18.6 关闭：真 3 秒盘口实测净 -7.58bp/轮（t=-59.84）。
-#                            价差只赚 4.4bp，逆向选择亏 8bp；三种成交判据结论一致。
-#                            想重启必须先在 logs/mm_rounds.jsonl 看到 20 天正账本。
-MM_MIN_SPREAD = 0.0008      # 价差 < 8bp 不挂。逆向选择实测 1.8~2.9bp + 佣金 1bp
-MM_MAX = 6                  # 最多 6 只同时做
-MM_W = 0.012                # 每只 1.2% 名义，合计 ≤ 7.2%，不和 A 段的 90% 抢钱
-MM_STOP = -0.010            # 库存浮亏 1% 转吃 bid 出
-MM_HOLD_MIN = 20            # 库存挂 20 分钟没卖掉就主动出
-MM_TTL = 45                 # 买单挂 45 秒没成交就撤了重挂
-MM_ROUNDS = 100             # 日内最多完成 100 轮
-MM_START = 9 * 60 + 31      # 09:31 之后才开始（避开 A 段 09:30:20 的撤单）
-MM_END = 14 * 60 + 50
+# ---- v19.6 做市（MM）：用户明确选择"持续交易"，用受控亏损换全天成交 ----
+# 决策依据（用户 12-14 明确选 C，已知会亏）：tick 级 5 日实测（desk/bt_mm_tick.py
+# 与 bt_mm_tick2.py，1.34M 条 3 秒快照、5 档盘口、84 组参数）：
+#   买一挂买/卖一挂卖：654 轮/日、单轮 -12.14bp（t=-59.3）、胜率 8.2%
+#   挂深 5/10/15bp：-11.69 / -11.66 / -12.85，深度不解决问题
+#   抬门槛 15/25bp：-13.08 / -13.22，只减笔数不减亏损率
+#   砸盘后接（30/50/80bp）：-13.05 / -14.14 / -15.33
+#   买盘占优过滤：-13.72；持 3 分：-14.11
+#   → 唯一结论：转债被动做市的逆向选择是结构性的，任何参数都救不回正期望。
+#     所以这不是"能不能赚"的问题，是"每天愿意花多少钱买成交"。
+# 定价：单轮亏损 ≈ 名义额 × 12bp。下面按 0.15% 净值/日 的预算反推规模：
+#   MM_W=0.4%（1M 账户 4000 元/轮）→ 约 4.8 元/轮 → 预算内约 300 轮/日。
+#   MM_DAY_STOP 亏到就停开新仓，已持仓继续卖完 —— 亏损不封顶在参数里封顶。
+# v19.7 补测（desk/bt_mm_tick3.py，E1~E12，同样是 5 日 tick）：
+#   卖单 30/45/60/90/120 秒不成交就按买一主动出：单轮 -12.00 ~ -12.29bp，
+#   与持有 5~8 分钟几乎一样（-12.14bp），但日均轮数从 654 提到 1040。
+#   → 结论：把卖单挂死的"死等卖一"是纯亏的机会成本。缩短到 90 秒主动出，
+#     单轮亏损不变、周转翻倍，槽位能一直循环 —— 这才是"持续交易"的实现方式。
+#   压低买价门槛（12/15bp）反而更亏（-13.4/-13.7bp），继续维持 8bp。
+MM_ON = True
+MM_MIN_SPREAD = 0.0008      # 价差 < 8bp 不挂（实测更窄的档位逆向选择更狠）
+MM_MAX = 14                 # v19.7：8 → 14。槽位就是"同时在途的轮次"，越多越连续
+MM_W = 0.003                # v19.7：0.6% → 0.3%。14 × 3000 = 4.2% 净值在途
+MM_STOP = -0.0035           # v19.6：-1% → -35bp。实测止损 15~20bp 与 1% 的亏损率相同，
+#                            但 1% 会让单笔回撤远大于单轮期望亏损，没有任何好处。
+MM_HOLD_MIN = 5             # v19.7：8 → 5 分钟（兜底；正常情况下卖腿 90 秒就走）
+MM_TTL = 60                 # v19.7：20 → 60 秒。14:04-14:10 实测：买单每 20 秒撤一次，
+#                            平均只有 1.1 张在挂，6 分钟才成 1 笔。挂久一点才有机会被砸到。
+MM_SELL_TTL = 90            # v19.7 新增：卖单挂 90 秒不成交就撤单改挂买一，立刻回收槽位
+MM_SPREAD_CAP = 40.0        # v19.7 新增：价差超过 40bp 的券不碰（基本是没人交易的死券）
+MM_LIFT_TICK = 2            # v19.7 新增：买价抬 2 个最小变动价位（0.002 元）抢队头。
+# 依据：desk\bt_mm_tick4.py F0~F9（成交价口径）。挂在买一价时排在别人后面，
+# 13:56-14:01 实盘 5 分钟 0 成交；抬 1~3 tick 后单轮 -5.48~-5.56bp（对 0 抬的
+# -5.56bp 几乎无损），胜率 48%~50%、均持 30 秒。抬价买到的是"成交权"，不是价格。
+MM_PACE_SEC = 6             # v19.7：两批新买单的间隔 6 秒，只为防风控刷单，不是限速。
+# 真正限速靠"小时 60 轮 + 日亏 1500 元"两级预算。
+# 14:04-14:10 实测：55 秒一批、每批 3 张、20 秒就撤，柜台常驻只有 1 张单，
+# 6 分钟才成 1 笔；改成常驻 12~14 张、每张挂 60 秒，成交才会变成"每分钟都有"。
+MM_ROUNDS = 420             # v19.7：360 → 420 轮/日
+MM_HOURLY = 60              # v19.7 新增：每小时最多 60 轮（节奏闸已主导，这条只是兜底）
+MM_DAY_STOP = -1500.0       # v19.6：做市当日累计亏损（元）触及即停止开新仓
+MM_START = 9 * 60 + 33      # 09:33 起（A 段 09:31 清仓完，避免抢同一批低开券）
+MM_END = 14 * 60 + 48
 MM_BOOK = os.path.join(LOG_DIR, 'mm_rounds.jsonl')   # 每轮明细，判定做市去留的唯一依据
 # 每边佣金（bp）。2026-12-14 券商《客户证券交易佣金调整表》实测：
 # 沪深转债均 0.1‰/边 = 1bp/边（沪最低 1 元/笔，深无最低）。旧档沪 0.2‰、深 1‰ 已作废。
 MM_TICK_SEC = 0.30          # 做市轮询间隔（实测 6 只券一轮 13ms，留 23 倍余量）
-MM_SCAN_SEC = 20.0          # 全池扫描最短间隔
-MM_WATCH = 12               # 盯盘券数量（一次 current 约 20ms）
+MM_SCAN_SEC = 10.0          # v19.6：20 → 10 秒。盯盘名单跟得上盘口变化，成交才连续
+MM_WATCH = 24               # v19.6：12 → 24。候选越多，任何时刻都有够价差的券可挂
 MM_FEE_BP = {'SH': 1.0, 'SZ': 1.0}
 MM_ADVERSE_BP = 4.0         # 两腿逆向选择实测（买 -1.75~-1.95，卖 -2.38）
+_MM_DAY = {'date': None, 'rmb': 0.0, 'n': 0, 'stopped': False}  # v19.6 做市当日累计盈亏
 PLAN_B_AT = 9 * 3600 + 31 * 60 + 30   # v18.8：Plan B 现场定价 09:31:30
 PLAN_B_CANCEL = 9 * 3600 + 34 * 60  # v18.8：Plan B 撤单 09:34:00
 
@@ -542,6 +590,9 @@ SR_BOOK = os.path.join(LOG_DIR, 'sr_signals.jsonl')
 FAST_SECONDS = 5
 LOOP_END = 14 * 60 + 55
 _EMPTY_LOG = {'ts': 0.0}     # v19.4：空仓日志的闸，上次落日志的时间戳（5 分钟一条）
+# v19.7：做市/网格持仓对 _sync 来说都是"非本策略持仓"，0.3 秒一轮、14 只就是
+# 每分钟近 3000 行日志，把真正的异常埋掉，也白耗 IO。按券 5 分钟记一次。
+_NOTE_LOG = {}
 CACHE_SIZE = 340           # 扫描池。v16.0：260→340。放宽价格上限后，>160 的债
 #                           在 20 日均额排名里最差到第 328 名，260 会漏掉一部分。
 #                           340 覆盖全部 87 只 >160 的合格债（实测最差排名 328）。
@@ -711,10 +762,13 @@ def _fresh_state():
     # 清掉 entries 等于把它变成"非本策略持仓"，再也没人卖。
     live = _positions()
     keep = {k: v for k, v in (state.get('positions') or {}).items() if k in live}
+    # v19.6：做市库存必须跨进程重启保留。否则重启后 mm['pos'] 丢失，
+    # 买到的那几只券既不在 entries 也不在 grid['pos']，_exit_cycle 不会卖，成了孤儿。
+    mm_keep = dict((state or {}).get('mm') or {})
     return {
         'date': today, 'positions': keep, 'pending_sell': {}, 'halt': False,
         'day_start_nav': _nav(), 'trades': (state or {}).get('trades') or [],
-        'entry_meta': {}, 'auction': {},
+        'entry_meta': {}, 'auction': {}, 'mm': mm_keep,
     }
 
 
@@ -1170,6 +1224,63 @@ def _cancel_ours(syms):
     return left
 
 
+def _cancel_sell(sym):
+    """v19.7：撤掉该券自己挂的卖单，返回"撤干净了吗"。
+
+    做市卖腿 90 秒不成交就要改按买一价主动出，但 _has_open_sell 会拦住新卖单，
+    所以必须先撤。只认本账户该券的卖方向委托，绝不碰别的券。
+    """
+    targets = []
+    for r in _unfinished():
+        try:
+            if str(r.get('symbol') or '') == sym and _side_of(r) == OrderSide_Sell:
+                cid = r.get('cl_ord_id')
+                if cid:
+                    targets.append({'cl_ord_id': cid, 'account_id': ACCOUNT_ID})
+        except Exception:
+            continue
+    if targets:
+        try:
+            order_cancel(targets)
+        except Exception as exc:
+            _log('v19.7 撤卖单失败 {}：{}'.format(sym, exc))
+        time.sleep(0.5)
+    for r in _unfinished():
+        try:
+            if str(r.get('symbol') or '') == sym and _side_of(r) == OrderSide_Sell:
+                return False
+        except Exception:
+            continue
+    return True
+
+
+def _cancel_all_open():
+    """v19.7：撤掉本账户所有未完成委托（买卖都撤）。只在进程启动时调一次。
+
+    13:37 重启时只撤了买单，结果 5 只持仓的"可用张数"全被旧卖单冻住，
+    _sell 连发 6 张全是废单（仓位不足: 委托冻结 > 可用持仓 0）。
+    重启后反正会由 _mm_cycle 重新按卖一挂，先把旧的清干净。
+    """
+    targets = []
+    for r in _unfinished():
+        try:
+            cid = r.get('cl_ord_id')
+            if cid:
+                targets.append({'cl_ord_id': cid, 'account_id': ACCOUNT_ID})
+        except Exception:
+            continue
+    if not targets:
+        return 0, 0
+    n0 = len(targets)
+    try:
+        order_cancel(targets)
+    except Exception as exc:
+        _log('v19.7 全撤失败：{}'.format(exc))
+    time.sleep(0.8)
+    left = len(_unfinished())
+    return n0, left
+
+
 def _auction_phase():
     state = _fresh_state()
     today = _today()
@@ -1542,7 +1653,10 @@ def _sync(state):
             _audit('fill_late', {'symbol': sym, 'fill_px': vwap})
             changed = True
         else:
-            _log('{} 非本策略持仓，只读不处置'.format(sym))
+            now_t = time.time()
+            if now_t - float(_NOTE_LOG.get(sym) or 0) > 300:
+                _NOTE_LOG[sym] = now_t
+                _log('{} 非本策略持仓，只读不处置'.format(sym))
             continue
     for sym in list(entries.keys()):
         if sym in pos:
@@ -1836,17 +1950,13 @@ def _grid_cycle(state):
 
 
 def _mm_calibrate():
-    """按真实成交流水决定做市规模。规模只跟着证据涨，不跟着情绪涨。
+    """v19.6：只记账，不再自动改规模、也不再自动关停。
 
-    做市这段没有可信回测：历史分钟数据只有 OHLC、没有逐分钟盘口，
-    4.5bp 这个价差中位只是 12-11 09:23 一分钟 249 只的快照。
-    所以它的仓位必须由 logs/mm_rounds.jsonl 的真实结果来定：
-      完成 <30 轮            → 1.2%×6，门槛 8bp（只够验证，不够赚钱）
-      中位 ≥+1.5bp 且 ≥30 轮 → 2.5%×8，门槛 10bp
-      中位 ≥+3.0bp 且 ≥100 轮→ 5.0%×10，门槛 12bp
-    反向：中位 ≤-2bp 且 ≥30 轮 → 直接关掉，不再浪费佣金。
+    用户 12-14 明确选择"持续交易"（C 方案），规模由每日亏损预算 MM_DAY_STOP 决定，
+    不由历史中位数决定。这里保留唯一职能：把实测中位数写进日志，方便每日对账。
+    历史教训（v18.4~v18.6）：靠"中位 ≤ -2bp 就关停"会自动把做市关掉，
+    但用户要的是全天有成交，关停等于把需求丢掉；改为"亏到预算才停"。
     """
-    global MM_W, MM_MAX, MM_MIN_SPREAD, MM_ON
     rows = []
     try:
         with open(MM_BOOK, 'r', encoding='utf-8') as fh:
@@ -1860,30 +1970,51 @@ def _mm_calibrate():
     except Exception:
         return
     if len(rows) < 30:
+        _log('v19.6 做市账本不足 30 轮（当前 {}），照默认规模运行'.format(len(rows)))
         return
     rows.sort()
     med = rows[len(rows) // 2]
-    if med <= -2.0:
-        MM_ON = False
-        _log('v18.4 做市实测中位 {:+.2f}bp（{}轮），触及关停线，今日不启用'.format(med, len(rows)))
-        return
-    if med >= 3.0 and len(rows) >= 100:
-        MM_W, MM_MAX, MM_MIN_SPREAD = 0.050, 10, 0.0012
-    elif med >= 1.5:
-        MM_W, MM_MAX, MM_MIN_SPREAD = 0.025, 8, 0.0010
-    else:
-        MM_W, MM_MAX, MM_MIN_SPREAD = 0.012, 6, 0.0008
-    _log('v18.4 做市校准：实测中位 {:+.2f}bp/{}轮 → 单只{:.1f}%、{}只、基准门槛{:.0f}bp'
-         '（实际门槛 = max(基准, 4.0 + 2×本市场佣金)，深市按 {:.1f}bp 计）'
-         .format(med, len(rows), MM_W * 100, MM_MAX, MM_MIN_SPREAD * 1e4,
-                 MM_FEE_BP['SZ']))
+    _log('v19.6 做市实测中位 {:+.2f}bp/{}轮；规模固定 {:.1f}%×{}只、{:.0f} 轮/日、'
+         '亏损预算 {:.0f} 元/日（不再按中位数自动升降档）'.format(
+             med, len(rows), MM_W * 100, MM_MAX, MM_ROUNDS, MM_DAY_STOP))
+
+
+def _mm_day_restore():
+    """v19.6：从账本恢复当日做市累计盈亏。
+
+    只在内存里记预算，进程中途重启就会把"已经亏掉的钱"忘掉，
+    等于预算可以靠重启无限刷新。账本是 Append-only 的，直接重算当天。
+    """
+    rmb, n = 0.0, 0
+    try:
+        with open(MM_BOOK, 'r', encoding='utf-8') as fh:
+            for ln in fh:
+                ln = ln.strip()
+                if not ln:
+                    continue
+                try:
+                    rec = json.loads(ln)
+                except Exception:
+                    continue
+                if rec.get('date') != _today():
+                    continue
+                rmb += float(rec.get('rmb') or 0.0)
+                n += 1
+    except Exception:
+        pass
+    _MM_DAY.update({'date': _today(), 'rmb': rmb, 'n': n,
+                    'stopped': rmb <= MM_DAY_STOP})
 
 
 def _mm_state(state):
+    if _MM_DAY.get('date') != _today():
+        # 换日（或进程重启）重置/恢复做市预算。重启不能把已亏的钱忘掉。
+        _mm_day_restore()
     mm = state.get('mm') or {}
     if mm.get('date') != _today():
         mm = {'date': _today(), 'pos': {}, 'buy': {}, 'sell': {}, 'n': 0,
-              'watch': [], 'need': {}, 'scan_ts': 0.0, 'eligible': 0}
+              'watch': [], 'need': {}, 'scan_ts': 0.0, 'eligible': 0,
+              'hour': -1, 'hn': 0}
         state['mm'] = mm
     mm.setdefault('pos', {})
     mm.setdefault('buy', {})
@@ -1893,6 +2024,8 @@ def _mm_state(state):
     mm.setdefault('need', {})
     mm.setdefault('scan_ts', 0.0)
     mm.setdefault('eligible', 0)
+    mm.setdefault('hour', -1)
+    mm.setdefault('hn', 0)
     return mm
 
 
@@ -1928,9 +2061,12 @@ def _mm_refresh(mm, state):
             continue
         sp = (ask - bid) / bid
         need = _mm_need_bp(sym)
-        if sp * 1e4 >= need - 1e-6:
-            ranked.append((sym, sp, need))
-    ranked.sort(key=lambda x: -x[1])
+        # v19.7：价差不是越宽越好。13:47-13:53 实测——按"价差最宽"挑券，
+        # 6 分钟只成交 1 轮：宽价差多半就是没人交易的券，挂着也等不到人来砸。
+        # 改成"够成本就行（8~40bp）+ 按 20 日成交额从高到低"，先保证有人交易。
+        if need - 1e-6 <= sp * 1e4 <= MM_SPREAD_CAP:
+            ranked.append((sym, sp, need, float(uni[sym].get('amt20') or 0)))
+    ranked.sort(key=lambda x: (-x[3], -x[1]))
     top = ranked[:MM_WATCH * 2]
     mm['watch'] = [r[0] for r in top]
     mm['need'] = dict((r[0], r[2]) for r in top)
@@ -1949,8 +2085,22 @@ def _mm_record(sym, e_pos, exit_px, why):
         cost = float((e_pos or {}).get('px') or 0)
         if cost <= 0 or exit_px <= 0:
             return
+        vol = int((e_pos or {}).get('vol') or 0)
+        rmb = (exit_px - cost) * vol
+        if _MM_DAY.get('date') != _today():
+            _MM_DAY.update({'date': _today(), 'rmb': 0.0, 'n': 0, 'stopped': False})
+        _MM_DAY['rmb'] = float(_MM_DAY.get('rmb') or 0.0) + rmb
+        _MM_DAY['n'] = int(_MM_DAY.get('n') or 0) + 1
+        # v19.6：亏到预算就停止开新仓。已持仓继续按原规则卖完，不砸盘。
+        if _MM_DAY['rmb'] <= MM_DAY_STOP and not _MM_DAY.get('stopped'):
+            _MM_DAY['stopped'] = True
+            _log('v19.6 做市当日累计 {:.0f} 元，触及亏损预算 {:.0f} 元，停止开新仓'
+                 '（已持仓继续挂卖，本轮 {} 笔）'.format(
+                     _MM_DAY['rmb'], MM_DAY_STOP, _MM_DAY['n']))
         rec = {'date': _today(), 't': _now().strftime('%H:%M:%S'), 'sym': sym,
                'cost': round(cost, 4), 'exit': round(exit_px, 4),
+               'vol': vol, 'rmb': round(rmb, 2),
+               'day_rmb': round(_MM_DAY['rmb'], 2),
                'bp': round((exit_px / cost - 1.0) * 1e4, 2),
                'sp_bp': round(float((e_pos or {}).get('sp') or 0) * 1e4, 2),
                'min': int((_sec() - float((e_pos or {}).get('t') or 0)) / 60.0),
@@ -1996,6 +2146,8 @@ def _mm_cycle(state):
         return
     mm = _mm_state(state)
     pos_all = _positions()
+    # v19.6：B 段网格占用的券全段不碰，避免两套逻辑互相污染持仓表
+    grid_busy = set(((state.get('grid') or {}).get('pos') or {}).keys())
 
     # v18.5：全池扫描 20 秒一次，本轮的行情只查"盯盘 + 持仓 + 在挂"这一个并集，
     # 一次 current 就够（12~20 只，约 20ms）。原来持仓和卖腿各查一遍、买腿再查全池，
@@ -2014,7 +2166,7 @@ def _mm_cycle(state):
 
     # ---- 0 成交识别：买单消失且账户出现该券 = 买到了 ----
     for sym in list(mm['buy'].keys()):
-        if sym in pos_all:
+        if sym in pos_all and sym not in grid_busy:
             e = mm['buy'].pop(sym, {}) or {}
             mm['pos'][sym] = {'px': float(e.get('px') or 0),
                               'vol': int(e.get('vol') or 0), 't': _sec(),
@@ -2029,6 +2181,7 @@ def _mm_cycle(state):
             if sym in mm['pos']:
                 e_pos = mm['pos'].pop(sym) or {}
                 mm['n'] = int(mm.get('n') or 0) + 1
+                mm['hn'] = int(mm.get('hn') or 0) + 1     # v19.7：本小时计数
                 _mm_record(sym, e_pos, float(e_sell.get('px') or 0), '挂卖成交')
             _save(state)
 
@@ -2051,6 +2204,8 @@ def _mm_cycle(state):
                    ('超时' if held >= MM_HOLD_MIN else '收盘'))
             if _sell(sym, p, '做市{:+.2%}/{:d}分'.format(pnl, int(held)), px, state):
                 e_pos = mm['pos'].pop(sym) or {}
+                mm['n'] = int(mm.get('n') or 0) + 1
+                mm['hn'] = int(mm.get('hn') or 0) + 1     # v19.7：主动出场也算一轮
                 _mm_record(sym, e_pos, px, why)
                 _save(state)
             continue
@@ -2072,6 +2227,34 @@ def _mm_cycle(state):
         if _mm_post(sym, vol, _floor_px(ask), 'S', state, mm['sell'], '卖'):
             asked += 1
 
+    # ---- 2b v19.7 卖腿超时：挂卖一 90 秒不成交就撤单改挂买一，立刻回收槽位 ----
+    # 依据：bt_mm_tick3.py E1~E5，卖单超时 30/45/60/90/120 秒主动出，单轮 -12.0~-12.3bp，
+    # 与死等卖一（-12.14bp、持 8 分）没有区别，但日均轮数 654 → 1040。
+    # 既然亏损率由逆向选择决定、跟持有多久无关，就没有理由让槽位空耗在卖一上。
+    now = _sec()
+    forced = 0
+    for sym in list(mm['sell'].keys()):
+        o = mm['sell'].get(sym) or {}
+        if not o or sym not in pos_all:
+            continue
+        if now - float(o.get('t') or 0) < MM_SELL_TTL:
+            continue
+        bid_now, _ = _book(qs.get(sym) or {})
+        bid_now = _quote_num(bid_now)
+        if bid_now <= 0:
+            continue
+        vol = int(_quote_num(pos_all[sym].get('available')) // 10) * 10
+        if vol < 10:
+            continue
+        if not _cancel_sell(sym):
+            continue
+        if _mm_post(sym, vol, _floor_px(bid_now), 'S', state, mm['sell'], '卖x'):
+            forced += 1
+            _log('v19.7 卖单超时 {} 秒，改按买一 {:.3f} 主动出 {}'.format(
+                int(now - float(o.get('t') or 0)), bid_now, sym))
+    if forced:
+        _save(state)
+
     # ---- 3 撤过期买单 ----
     now = _sec()
     stale = [s for s, o in mm['buy'].items() if now - float(o.get('t') or 0) > MM_TTL]
@@ -2084,9 +2267,24 @@ def _mm_cycle(state):
     # ---- 4 买腿：只有价差够大才挂 ----
     if state.get('halt'):
         return
+    if _MM_DAY.get('stopped'):
+        return                    # v19.6：当日做市亏损已触预算，不再开新仓
     if _hm() < MM_START or _hm() >= MM_END:
         return
     if int(mm.get('n') or 0) >= MM_ROUNDS:
+        return
+    # v19.7：按小时摊平预算。不摊平的话 10:30 就能把 -1500 元额度亏完，
+    # 剩下 4 小时一动不动 —— 那才是用户嘴里"又没有持续交易"。
+    hour = _hm() // 60
+    if int(mm.get('hour') or -1) != hour:
+        mm['hour'] = hour
+        mm['hn'] = 0
+        _save(state)
+    if int(mm.get('hn') or 0) >= MM_HOURLY:
+        return
+    # v19.7 节奏闸：平均 1 轮/分钟，从 09:33 铺到 14:48 才刚好把预算用完。
+    # 没有这一条，14 个槽位 20 秒就铺满，3 分钟 10 轮，预算半小时见底。
+    if now - float(mm.get('last_buy') or 0) < MM_PACE_SEC:
         return
     slots = MM_MAX - len(mm['pos']) - len(mm['buy'])
     if slots <= 0:
@@ -2094,9 +2292,12 @@ def _mm_cycle(state):
     watch = mm.get('watch') or []
     if not watch:
         return
+    # v19.6：B 段网格的持仓/待成交券一律不碰。否则网格买进来时会把 MM 的买单
+    # 误判为"成交"，两套逻辑互相污染持仓表。
+    grid_busy = set(((state.get('grid') or {}).get('pos') or {}).keys())
     picks = []
     for sym in watch:
-        if sym in mm['pos'] or sym in mm['buy'] or sym in pos_all:
+        if sym in mm['pos'] or sym in mm['buy'] or sym in pos_all or sym in grid_busy:
             continue
         bid, ask = _book(qs.get(sym) or {})
         bid, ask = _quote_num(bid), _quote_num(ask)
@@ -2107,20 +2308,29 @@ def _mm_cycle(state):
         sp = (ask - bid) / bid
         # 门槛在扫描时已经算过一遍，这里按名单上的值复核（盘口会动）。
         need_bp = float((mm.get('need') or {}).get(sym) or _mm_need_bp(sym))
-        if sp * 1e4 >= need_bp - 1e-6:
-            picks.append((sym, bid, sp, need_bp))
+        if need_bp - 1e-6 <= sp * 1e4 <= MM_SPREAD_CAP:
+            picks.append((sym, bid, ask, sp, need_bp))
+    # v19.7：不再按"价差最宽"排序。watch 名单已是流动性降序，顺着用就是
+    # "最活跃且价差够成本"的券，成交率比挑最宽的券高得多。
     if not picks:
         return
-    picks.sort(key=lambda x: -x[2])
     nav = _nav()
-    for sym, bid, sp, need_bp in picks[:slots]:
+    posted = 0
+    for sym, bid, ask_now, sp, need_bp in picks[:min(3, slots)]:
+        lift_px = _floor_px(bid + MM_LIFT_TICK * 0.001)
+        if ask_now > 0 and lift_px >= ask_now:
+            continue                 # 抬过头就成主动买单了，不做
         vol = _lot_volume(nav, MM_W, bid)
         if vol < 10:
             continue
-        if _mm_post(sym, vol, _floor_px(bid), 'B', state, mm['buy'], '买', sp):
-            _log('v18.4 做市挂买 {} {}张 @{:.3f} 价差{:.1f}bp 门槛{:.1f}bp'.format(
-                sym, vol, bid, sp * 1e4, need_bp))
+        if _mm_post(sym, vol, lift_px, 'B', state, mm['buy'], '买', sp):
+            posted += 1
+            _log('v18.4 做市挂买 {} {}张 @{:.3f}（买一{:.3f}+{}tick） 价差{:.1f}bp 门槛{:.1f}bp'.format(
+                sym, vol, lift_px, bid, MM_LIFT_TICK, sp * 1e4, need_bp))
         _fast_beat()
+    if posted:
+        mm['last_buy'] = _sec()      # v19.7：只在下单成功后重新计时，空跑不算一轮
+        _save(state)
 
 
 def _manage_exits():
@@ -2143,6 +2353,17 @@ def _manage_exits():
     if state.get('halt'):
         _log('v14 今日已停手，只处理卖出')
     if MM_ON:
+        # v19.7：启动清理。上次进程被强杀时挂出去的单（买卖都算）还留在柜台上：
+        # 买单成交后没有成本记录、没人卖，成了孤儿；卖单会把可用张数冻住，
+        # 新的 _sell 直接废单。这里全撤，随后 _mm_cycle 会按当下盘口重新挂。
+        try:
+            # 09:31 之前不撤：那时柜台上的单可能就是刚挂出的竞价单，撤了就白挂。
+            if _hm() >= 9 * 60 + 31:
+                n0, left = _cancel_all_open()
+                if n0:
+                    _log('v19.7 启动清理：遗留委托 {} 笔，撤后剩余 {}'.format(n0, left))
+        except Exception as exc:
+            _log('v19.7 启动清理失败：{}'.format(exc))
         try:
             _mm_calibrate()
         except Exception as exc:
