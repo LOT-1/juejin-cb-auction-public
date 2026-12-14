@@ -408,7 +408,7 @@ if BASE not in sys.path:
     sys.path.insert(0, BASE)
 
 ACCOUNT_ID = '00000011-0000-4000-8000-000000000011'
-TAG = '***ST-v19.9'
+TAG = '***ST-v20.0'
 LOG_DIR = os.environ.get('CB2_LOG_DIR') or os.path.join(BASE, 'logs')   # 环境变量仅供测试隔离
 STATE_PATH = os.path.join(LOG_DIR, 'cb2_v14_state.json')
 CACHE_PATH = os.path.join(LOG_DIR, 'cb2_daily_v9.json')
@@ -557,8 +557,10 @@ GRID_SECONDS = 15           # 轮询间隔（秒）
 #   压低买价门槛（12/15bp）反而更亏（-13.4/-13.7bp），继续维持 8bp。
 MM_ON = True
 MM_MIN_SPREAD = 0.0008      # 价差 < 8bp 不挂（实测更窄的档位逆向选择更狠）
-MM_MAX = 14                 # v19.7：8 → 14。槽位就是"同时在途的轮次"，越多越连续
-MM_W = 0.003                # v19.7：0.6% → 0.3%。14 × 3000 = 4.2% 净值在途
+MM_MAX = 10                 # v20.0：14 → 10。规模降档后槽位同步收：10 × 1000 = 1% 在途
+MM_W = 0.002                # v20.0：0.3% → 0.2%。M 段实测单轮恒为 -4.5bp，仓位就是亏损放大器；
+#                            0.1% 在 130 元券上只有 1000 元、不足 1 手（1 手=10 张≈1300 元），
+#                            _lot_volume 会返回 0 手、一张单都发不出去，0.2% 是能真正成交的最小档。
 MM_STOP = -0.0035           # v19.6：-1% → -35bp。实测止损 15~20bp 与 1% 的亏损率相同，
 #                            但 1% 会让单笔回撤远大于单轮期望亏损，没有任何好处。
 MM_HOLD_MIN = 5             # v19.7：8 → 5 分钟（兜底；正常情况下卖腿 90 秒就走）
@@ -578,8 +580,8 @@ MM_PACE_SEC = 6             # v19.7：两批新买单的间隔 6 秒，只为防
 # 真正限速靠"小时 90 轮 + 日亏 1500 元"两级预算。
 # 14:04-14:10 实测：55 秒一批、每批 3 张、20 秒就撤，柜台常驻只有 1 张单，
 # 6 分钟才成 1 笔；改成常驻 12~14 张、每张挂 60 秒，成交才会变成"每分钟都有"。
-MM_ROUNDS = 420             # v19.7：360 → 420 轮/日
-MM_HOURLY = 90              # v19.8：60 → 90。14:14-15:00 实测单轮已转正（+0.61bp、胜率63%），
+MM_ROUNDS = 150             # v20.0：420 → 150 轮/日。每轮 -4.5bp，轮数×仓位才是日损
+MM_HOURLY = 30              # v20.0：90 → 30。14:14-15:00 实测单轮已转正（+0.61bp、胜率63%），
 #                             真正的瓶颈是"柜台常驻单数量"，不是预算，放开到约 1.5 轮/分。
 MM_VOL_CAP = 60.0           # v19.9 新增：60 秒中价振幅超过 60bp 不接。
 #                             H 段（bt_mm_tick6.py）12 组里唯一稳定的改善就是这一条：
@@ -589,8 +591,13 @@ MM_BAN_BP = -25.0           # v19.9 新增：且累计亏 25bp 以上 → 当日
 #                             今日 81 轮里 SZSE.127053 做了 6 轮 -22.23 元、123213 3 轮 -19.68 元，
 #                             这类券反复回去就是送钱。
 MM_ADAPT = True             # v19.9 新增：滚动 20 轮期望决定仓位倍率（0.5/0.8/1.0/1.3）
+MM_OBI_MIN = 0.25           # v20.0 新增：五档买卖量失衡 < 0.25 不挂买单。
+#   I 段（bt_mm_tick7.py）5 日 133 万条 tick：全样本 OBI 最低 25% 分位是 -0.5、
+#   中位 0；按 OBI 分档单轮 -6.17 / -5.45 / -5.09bp 单调上行，中位数 -1.19 / +0.08 / +0.74。
+#   做市赚的是"买进来之后卖一被吃掉"，买盘比卖盘厚才有这个前提，其余维度全试过无效。
+#   取 0.25 约保留 30% 的挂单机会；取不到五档量时返回 None 直接放行，不会把盘面全堵死。
 MM_PARAMS = os.path.join(LOG_DIR, 'cb2_params.json')   # v19.9 新增：参数热加载文件
-MM_DAY_STOP = -1500.0       # v19.6：做市当日累计亏损（元）触及即停止开新仓
+MM_DAY_STOP = -250.0        # v20.0：-1500 → -250。1% 在途下 -250 元≈在途 -25%，够用且不误伤
 MM_START = 9 * 60 + 33      # 09:33 起（A 段 09:31 清仓完，避免抢同一批低开券）
 MM_END = 14 * 60 + 48
 MM_BOOK = os.path.join(LOG_DIR, 'mm_rounds.jsonl')   # 每轮明细，判定做市去留的唯一依据
@@ -2242,6 +2249,36 @@ def _mm_post(sym, vol, price, side, state, bucket, tag, sp=0.0):
     return True
 
 
+def _mm_obi(quote):
+    """v20.0：五档买卖量失衡，顶档权重最高。取不到量数据时返回 None（放行，不误杀）。
+
+    优先用 live_feed.order_book_imbalance；那份实现被单测环境隔离时 import 会失败，
+    所以这里留一份等价内联算法做兜底 —— 两处口径必须一致（权重 1.0/0.6/0.4/0.25/0.15）。
+    """
+    try:
+        book = (quote or {}).get('quotes') or []
+        tot = 0.0
+        for lv in book[:5]:
+            tot += abs(float(lv.get('bid_v') or 0)) + abs(float(lv.get('ask_v') or 0))
+        if tot <= 0:
+            return None
+        try:
+            import live_feed
+            return float(live_feed.order_book_imbalance(quote))
+        except Exception:
+            pass
+        w = (1.0, 0.60, 0.40, 0.25, 0.15)
+        b = 0.0
+        a = 0.0
+        for i, lv in enumerate(book[:5]):
+            k = w[i] if i < len(w) else 0.10
+            b += abs(float(lv.get('bid_v') or 0)) * k
+            a += abs(float(lv.get('ask_v') or 0)) * k
+        return (b - a) / (b + a) if (b + a) > 0 else None
+    except Exception:
+        return None
+
+
 def _mm_cycle(state):
     """v18.4 做市：买一挂买、卖一挂卖，赚价差。
 
@@ -2478,14 +2515,17 @@ def _mm_cycle(state):
                 _lo, _hi2 = min(_vs), max(_vs)
                 if _lo > 0 and (_hi2 - _lo) / _lo * 1e4 > MM_VOL_CAP:
                     continue
-        picks.append((sym, bid, ask, sp, need_bp))
+        _obi = _mm_obi(qs.get(sym) or {})
+        if _obi is not None and _obi < MM_OBI_MIN:
+            continue            # v20.0 盘口失衡闸：卖压比买压厚的券不接
+        picks.append((sym, bid, ask, sp, need_bp, _obi))
     # v19.7：不再按"价差最宽"排序。watch 名单已是流动性降序，顺着用就是
     # "最活跃且价差够成本"的券，成交率比挑最宽的券高得多。
     if not picks:
         return
     nav = _nav()
     posted = 0
-    for sym, bid, ask_now, sp, need_bp in picks[:min(3, slots)]:
+    for sym, bid, ask_now, sp, need_bp, obi_v in picks[:min(3, slots)]:
         lift_px = _floor_px(bid + MM_LIFT_TICK * 0.001)
         if ask_now > 0 and lift_px >= ask_now:
             continue                 # 抬过头就成主动买单了，不做
@@ -2494,8 +2534,9 @@ def _mm_cycle(state):
             continue
         if _mm_post(sym, vol, lift_px, 'B', state, mm['buy'], '买', sp):
             posted += 1
-            _log('v18.4 做市挂买 {} {}张 @{:.3f}（买一{:.3f}+{}tick） 价差{:.1f}bp 门槛{:.1f}bp'.format(
-                sym, vol, lift_px, bid, MM_LIFT_TICK, sp * 1e4, need_bp))
+            _log('v20.0 做市挂买 {} {}张 @{:.3f}（买一{:.3f}+{}tick） 价差{:.1f}bp 门槛{:.1f}bp 盘口{:+.2f}'.format(
+                sym, vol, lift_px, bid, MM_LIFT_TICK, sp * 1e4, need_bp,
+                -9.0 if obi_v is None else obi_v))
         _fast_beat()
     if posted:
         mm['last_buy'] = _sec()      # v19.7：只在下单成功后重新计时，空跑不算一轮

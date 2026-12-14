@@ -41,7 +41,7 @@ def consts(path):
 # ---------- 02 转债盘 ----------
 try:
     c2, t2, s2 = consts(MAIN02)
-    ck(c2.get("TAG") == "***ST-v19.9", "02 TAG", str(c2.get("TAG")))
+    ck(c2.get("TAG") == "***ST-v20.0", "02 TAG", str(c2.get("TAG")))
     exp = {
         "SEND_AT": 9 * 3600 + 24 * 60 + 52,
         "SEND_LAST": 9 * 3600 + 31 * 60 + 30,
@@ -60,17 +60,17 @@ try:
         "GRID_GAP_FLOOR": -0.004,
         # v19.7：做市（C 段）加大周转并摊平预算，见 main.py 头注（bt_mm_tick3.py E1~E12）
         "MM_ON": True,
-        "MM_W": 0.003,
-        "MM_MAX": 14,
-        "MM_ROUNDS": 420,
+        "MM_W": 0.002,
+        "MM_MAX": 10,
+        "MM_ROUNDS": 150,
         "MM_SELL_TTL": 60,
-        "MM_HOURLY": 90,
+        "MM_HOURLY": 30,
         "MM_PACE_SEC": 6,
         "MM_TTL": 60,
         "MM_SPREAD_CAP": 15.0,
         "MM_LIFT_TICK": 3,
         "MM_HOLD_MIN": 5,
-        "MM_DAY_STOP": -1500.0,
+        "MM_DAY_STOP": -250.0,
         "MM_START": 9 * 60 + 33,
         "MM_END": 14 * 60 + 48,
         # v19.9：结构层（热加载 / 单券熔断 / 波动闸 / 自适应仓位）
@@ -78,13 +78,15 @@ try:
         "MM_BAN_ROUNDS": 3,
         "MM_BAN_BP": -25.0,
         "MM_ADAPT": True,
+        # v20.0：盘口失衡硬闸（I/M 段唯一单调有效的信号）
+        "MM_OBI_MIN": 0.25,
     }
     bad = [k for k, v in exp.items() if c2.get(k) != v]
     ck(not bad, "02 时刻常量", "全部匹配" if not bad else "不符: " + ",".join(bad))
     ck(c2.get("SR_ON") is False and c2.get("SR_LIVE") is False,
        "02 SR 开关", "SR_ON=%s SR_LIVE=%s" % (c2.get("SR_ON"), c2.get("SR_LIVE")))
     ck(c2.get("GAP_HI") == -0.004, "02 跳空上沿", str(c2.get("GAP_HI")))
-    ck(c2.get("MM_ON") is True and c2.get("MM_DAY_STOP") == -1500.0
+    ck(c2.get("MM_ON") is True and c2.get("MM_DAY_STOP") == -250.0
        and c2.get("MM_SELL_TTL") == 60 and c2.get("MM_PACE_SEC") == 6,
        "02 做市开启+亏损预算+持续交易", "MM_ON=%s DAY_STOP=%s SELL_TTL=%s PACE=%s" % (
            c2.get("MM_ON"), c2.get("MM_DAY_STOP"), c2.get("MM_SELL_TTL"), c2.get("MM_PACE_SEC")))
@@ -92,8 +94,10 @@ try:
     has_ban = "MM_BAN_ROUNDS" in s2 and "_MM_SYM" in s2
     has_vol = "MM_VOL_CAP" in s2 and "mm.setdefault('mid'" in s2
     has_adapt = "MM_ADAPT" in s2 and "_MM_HIST" in s2
-    ck(has_reload and has_ban and has_vol and has_adapt, "02 v19.9 结构层",
-       "热加载=%s 熔断=%s 波动闸=%s 自适应=%s" % (has_reload, has_ban, has_vol, has_adapt))
+    has_obi = "MM_OBI_MIN" in s2 and "def _mm_obi" in s2 and "order_book_imbalance" in s2
+    ck(has_reload and has_ban and has_vol and has_adapt and has_obi, "02 v20.0 结构层",
+       "热加载=%s 熔断=%s 波动闸=%s 自适应=%s 盘口闸=%s" % (has_reload, has_ban,
+                                            has_vol, has_adapt, has_obi))
     ck(c2.get("MAX_EXPOSURE") == 0.90, "02 敞口上限", str(c2.get("MAX_EXPOSURE")))
     ck(c2.get("ORDERS") == 6, "02 单数上限", str(c2.get("ORDERS")))
     # 空跑守卫：_manage_exits 里 state['algo']=True 必须在 DONE_HM 判断之内
@@ -131,7 +135,7 @@ try:
         accs = list(accs.values())
     ck(len(accs) == 2, "账户数量", "%d 个" % len(accs))
     tags = {str(a.get("tag")) for a in accs}
-    ck(tags == {"**ST-v79.3", "***ST-v19.9"}, "账户版本闸", " / ".join(sorted(tags)))
+    ck(tags == {"**ST-v79.3", "***ST-v20.0"}, "账户版本闸", " / ".join(sorted(tags)))
     req = ["name", "key", "id", "sid", "tag", "project", "state", "heartbeat", "log"]
     miss = [k for k in req if any(k not in a for a in accs)]
     ck(not miss, "账户字段完整", "齐全" if not miss else "缺 " + ",".join(miss))
