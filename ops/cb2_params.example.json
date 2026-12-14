@@ -1,0 +1,20 @@
+{
+  "_说明": "02 转债盘做市参数热加载文件。改这里 → 30 秒内生效，不需要重启进程。仅支持 MM_ 开头的常量；MM_BOOK / MM_PARAMS / MM_FEE_BP 不可热改。",
+  "MM_MIN_SPREAD": 0.0008,
+  "MM_MAX": 14,
+  "MM_W": 0.003,
+  "MM_STOP": -0.0035,
+  "MM_HOLD_MIN": 5,
+  "MM_TTL": 60,
+  "MM_SELL_TTL": 60,
+  "MM_SPREAD_CAP": 15.0,
+  "MM_LIFT_TICK": 3,
+  "MM_PACE_SEC": 6,
+  "MM_ROUNDS": 420,
+  "MM_HOURLY": 90,
+  "MM_DAY_STOP": -1500.0,
+  "MM_VOL_CAP": 60.0,
+  "MM_BAN_ROUNDS": 3,
+  "MM_BAN_BP": -25.0,
+  "MM_ADAPT": true
+}

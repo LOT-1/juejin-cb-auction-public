@@ -41,7 +41,7 @@ def consts(path):
 # ---------- 02 转债盘 ----------
 try:
     c2, t2, s2 = consts(MAIN02)
-    ck(c2.get("TAG") == "***ST-v19.8", "02 TAG", str(c2.get("TAG")))
+    ck(c2.get("TAG") == "***ST-v19.9", "02 TAG", str(c2.get("TAG")))
     exp = {
         "SEND_AT": 9 * 3600 + 24 * 60 + 52,
         "SEND_LAST": 9 * 3600 + 31 * 60 + 30,
@@ -73,6 +73,11 @@ try:
         "MM_DAY_STOP": -1500.0,
         "MM_START": 9 * 60 + 33,
         "MM_END": 14 * 60 + 48,
+        # v19.9：结构层（热加载 / 单券熔断 / 波动闸 / 自适应仓位）
+        "MM_VOL_CAP": 60.0,
+        "MM_BAN_ROUNDS": 3,
+        "MM_BAN_BP": -25.0,
+        "MM_ADAPT": True,
     }
     bad = [k for k, v in exp.items() if c2.get(k) != v]
     ck(not bad, "02 时刻常量", "全部匹配" if not bad else "不符: " + ",".join(bad))
@@ -83,6 +88,12 @@ try:
        and c2.get("MM_SELL_TTL") == 60 and c2.get("MM_PACE_SEC") == 6,
        "02 做市开启+亏损预算+持续交易", "MM_ON=%s DAY_STOP=%s SELL_TTL=%s PACE=%s" % (
            c2.get("MM_ON"), c2.get("MM_DAY_STOP"), c2.get("MM_SELL_TTL"), c2.get("MM_PACE_SEC")))
+    has_reload = "def _mm_reload" in s2 and "_mm_reload()" in s2
+    has_ban = "MM_BAN_ROUNDS" in s2 and "_MM_SYM" in s2
+    has_vol = "MM_VOL_CAP" in s2 and "mm.setdefault('mid'" in s2
+    has_adapt = "MM_ADAPT" in s2 and "_MM_HIST" in s2
+    ck(has_reload and has_ban and has_vol and has_adapt, "02 v19.9 结构层",
+       "热加载=%s 熔断=%s 波动闸=%s 自适应=%s" % (has_reload, has_ban, has_vol, has_adapt))
     ck(c2.get("MAX_EXPOSURE") == 0.90, "02 敞口上限", str(c2.get("MAX_EXPOSURE")))
     ck(c2.get("ORDERS") == 6, "02 单数上限", str(c2.get("ORDERS")))
     # 空跑守卫：_manage_exits 里 state['algo']=True 必须在 DONE_HM 判断之内
@@ -104,7 +115,7 @@ except Exception as exc:  # noqa: BLE001
 # ---------- 01 股票盘：只核版本闸，不动内容 ----------
 try:
     c1, _, _ = consts(MAIN01)
-    ck(c1.get("TAG") == "**ST-v79.2", "01 TAG", str(c1.get("TAG")))
+    ck(c1.get("TAG") == "**ST-v79.3", "01 TAG", str(c1.get("TAG")))
 except Exception as exc:  # noqa: BLE001
     ck(False, "01 代码解析", repr(exc))
 
@@ -120,7 +131,7 @@ try:
         accs = list(accs.values())
     ck(len(accs) == 2, "账户数量", "%d 个" % len(accs))
     tags = {str(a.get("tag")) for a in accs}
-    ck(tags == {"**ST-v79.2", "***ST-v19.8"}, "账户版本闸", " / ".join(sorted(tags)))
+    ck(tags == {"**ST-v79.3", "***ST-v19.9"}, "账户版本闸", " / ".join(sorted(tags)))
     req = ["name", "key", "id", "sid", "tag", "project", "state", "heartbeat", "log"]
     miss = [k for k in req if any(k not in a for a in accs)]
     ck(not miss, "账户字段完整", "齐全" if not miss else "缺 " + ",".join(miss))

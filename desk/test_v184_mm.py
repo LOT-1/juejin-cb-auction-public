@@ -164,7 +164,7 @@ def main():
              mod.MM_START // 60, mod.MM_START % 60))
 
     print('\n【0】常量口径')
-    check('版本号 v19.7', mod.TAG in ('***ST-v19.8', '***ST-v19.7', '***ST-v19.6', '***ST-v19.5', '***ST-v19.4', '***ST-v19.2'), mod.TAG)
+    check('版本号 v19.7', mod.TAG in ('***ST-v19.9', '***ST-v19.8', '***ST-v19.7', '***ST-v19.6', '***ST-v19.5', '***ST-v19.4', '***ST-v19.2'), mod.TAG)
     # v19.6：用户明确选择"持续交易"，做市默认开启，规模按每日亏损预算定
     # v19.7：卖腿超时 90 秒主动出、槽位 14、单笔 0.4%、每小时 38 轮
     check('生产默认开启做市', mod.MM_ON is True, mod.MM_ON)

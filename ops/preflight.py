@@ -430,14 +430,14 @@ def check_live_config():
         if not _auc and abs(float(_c2.get("OPEN_CAP", -1)) - 0.003) > 1e-9:
             _bad.append("OPEN_CAP 不是 0.003（限价失去开盘锚）")
         if _bad:
-            say("WARN", "v19.8 数值闸", "；".join(_bad))
+            say("WARN", "v19.9 数值闸", "；".join(_bad))
         else:
-            say("OK", "v19.8 数值闸",
+            say("OK", "v19.9 数值闸",
                 "竞价进场 09:24:52 / 限价=昨收x1.000 / 撤单 09:30:30 / 出场 09:31 / 6 只 全部在位"
                 if _auc else
                 "发送 09:30:05 / 出场 10:30 / 6 只 / 开盘锚 0.3% 全部在位")
     except Exception as exc:
-        say("WARN", "v19.8 数值闸", "读不到 02 main.py：" + str(exc))
+        say("WARN", "v19.9 数值闸", "读不到 02 main.py：" + str(exc))
 
     try:
         with open(os.path.join(BASE, "runner.py"), "r", encoding="utf-8") as fh:
@@ -480,6 +480,67 @@ def check_cb_cache():
         % (data.get("data_date") or data.get("date"), len(rows)))
 
 
+def check_params_file():
+    """v19.9：做市参数热加载文件的守卫。
+
+    这个文件能在 30 秒内改掉生产参数，所以必须在开盘前确认它没写坏：
+    必须是合法 JSON、键必须是认识的 MM_ 常量、值必须落在能跑的区间里。
+    写错一个数（比如 MM_W=0.3 当成 30%）一天就能亏掉预算。
+    """
+    path = os.path.join(LOG_DIR, "cb2_params.json")
+    if not os.path.isfile(path):
+        say("WARN", "做市参数文件", "不存在，用代码里的默认值（不影响运行）")
+        return
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            cfg = json.load(fh)
+    except Exception as exc:
+        say("FAIL", "做市参数文件", "JSON 坏了：%s（生产会忽略整份文件）" % exc)
+        return
+    # 与 main.py 的默认值/合理区间对齐
+    RANGE = {
+        "MM_MIN_SPREAD": (0.0004, 0.005),
+        "MM_MAX": (4, 20),
+        "MM_W": (0.001, 0.01),
+        "MM_STOP": (-0.02, -0.001),
+        "MM_HOLD_MIN": (2, 15),
+        "MM_TTL": (20, 180),
+        "MM_SELL_TTL": (20, 180),
+        "MM_SPREAD_CAP": (8.0, 60.0),
+        "MM_LIFT_TICK": (0, 5),
+        "MM_PACE_SEC": (2, 60),
+        "MM_ROUNDS": (100, 1000),
+        "MM_HOURLY": (10, 300),
+        "MM_DAY_STOP": (-5000.0, -200.0),
+        "MM_VOL_CAP": (20.0, 300.0),
+        "MM_BAN_ROUNDS": (2, 10),
+        "MM_BAN_BP": (-100.0, -5.0),
+    }
+    bad = []
+    for k, v in cfg.items():
+        if k.startswith("_"):
+            continue
+        if k in ("MM_BOOK", "MM_PARAMS", "MM_FEE_BP", "MM_ON", "MM_ADAPT",
+                 "MM_ADVERTISE_BP", "MM_ADVERSE_BP"):
+            continue
+        if k not in RANGE:
+            bad.append("%s 不是认识的参数" % k)
+            continue
+        lo, hi = RANGE[k]
+        try:
+            fv = float(v)
+        except Exception:
+            bad.append("%s 不是数字" % k)
+            continue
+        if not (lo <= fv <= hi):
+            bad.append("%s=%s 超出 [%s, %s]" % (k, v, lo, hi))
+    if bad:
+        say("FAIL", "做市参数文件", "；".join(bad[:4]))
+    else:
+        say("OK", "做市参数文件", "合法，%d 项，改完 30 秒内生效" % len(
+            [k for k in cfg if not k.startswith("_")]))
+
+
 def main():
     print("=== 掘金仿真开盘前体检  %s ===" % datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
     from gm.api import set_token
@@ -489,6 +550,7 @@ def main():
     navs = check_accounts()
     check_live_config()
     check_cb_cache()
+    check_params_file()
     check_data()
     check_capacity(navs)
     check_syntax()
