@@ -501,7 +501,7 @@ def check_params_file():
     RANGE = {
         "MM_MIN_SPREAD": (0.0004, 0.005),
         "MM_MAX": (4, 20),
-        "MM_W": (0.001, 0.01),
+        "MM_W": (0.0005, 0.01),
         "MM_STOP": (-0.02, -0.001),
         "MM_HOLD_MIN": (2, 15),
         "MM_TTL": (20, 180),
@@ -509,12 +509,13 @@ def check_params_file():
         "MM_SPREAD_CAP": (8.0, 60.0),
         "MM_LIFT_TICK": (0, 5),
         "MM_PACE_SEC": (2, 60),
-        "MM_ROUNDS": (100, 1000),
+        "MM_ROUNDS": (60, 1000),
         "MM_HOURLY": (10, 300),
-        "MM_DAY_STOP": (-5000.0, -200.0),
+        "MM_DAY_STOP": (-5000.0, -100.0),
         "MM_VOL_CAP": (20.0, 300.0),
         "MM_BAN_ROUNDS": (2, 10),
         "MM_BAN_BP": (-100.0, -5.0),
+        "MM_OBI_MIN": (-0.9, 0.9),
     }
     bad = []
     for k, v in cfg.items():
