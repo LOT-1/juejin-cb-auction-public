@@ -131,7 +131,7 @@ def main():
              mod.GAP_LO, mod.GAP_HI, mod.BUY_BUFFER))
 
     print('\n【0】常量口径')
-    check('版本号 v19.3', mod.TAG in ('***ST-v19.3', '***ST-v18.0', '***ST-v18.1', '***ST-v18.2', '***ST-v18.5', '***ST-v18.7', '***ST-v18.8', '***ST-v19.3', '***ST-v19.2'), mod.TAG)
+    check('版本号 v19.5', mod.TAG in ('***ST-v19.5', '***ST-v19.4', '***ST-v18.0', '***ST-v18.1', '***ST-v18.2', '***ST-v18.5', '***ST-v18.7', '***ST-v18.8', '***ST-v19.4', '***ST-v19.2'), mod.TAG)
     check('单层 6 只', mod.ORDERS == 6, mod.ORDERS)
     check('每只 15%', abs(mod.ORDER_W - 0.15) < 1e-12, mod.ORDER_W)
     check('总敞口 90%', abs(mod.MAX_EXPOSURE - 0.90) < 1e-12, mod.MAX_EXPOSURE)
@@ -143,7 +143,8 @@ def main():
     else:
         check('09:30:05 连续竞价进场', mod.SEND_AT == 9 * 3600 + 30 * 60 + 5, mod.SEND_AT)
     if getattr(mod, 'AUC_MODE', False):
-        check('09:29:55 撤未成交', mod.CANCEL_AT == 9 * 3600 + 29 * 60 + 55, mod.CANCEL_AT)
+        # 12-14 实测：柜台不撮合 09:25 竞价，09:30 连续竞价才成交，撤单线必须在开盘后
+        check('09:30:30 撤未成交', mod.CANCEL_AT == 9 * 3600 + 30 * 60 + 30, mod.CANCEL_AT)
     else:
         check('09:33:00 撤残余', mod.CANCEL_AT == 9 * 3600 + 33 * 60, mod.CANCEL_AT)
     check('开盘就绪门槛 20 只', mod.OPEN_READY_MIN == 20, mod.OPEN_READY_MIN)
@@ -251,7 +252,7 @@ def main():
     else:
         check('10:30 开始卖', mod.EXIT_HM == 10 * 60 + 30, mod.EXIT_HM)
     check('11:29 收工', mod.DONE_HM == 11 * 60 + 29, mod.DONE_HM)
-    check('触价网 13:05 起', mod.GRID_START == 13 * 60 + 5, mod.GRID_START)
+    check('触价网 09:35 起', mod.GRID_START == 9 * 60 + 35, mod.GRID_START)
 
     print('')
     if FAIL:

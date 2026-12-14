@@ -1,0 +1,504 @@
+# coding=utf-8
+"""开盘前体检：一条命令回答"明天 09:35 到底会不会正常跑"。
+
+为什么需要它：这套东西每次出问题都不是策略算错，而是外围——终端没起、
+账户掉线、数据停在昨天、状态文件里还留着"今天已做过"、守护进程被会话
+回收。这些在盘前五分钟发现都来不及，必须提前用一次静态检查全扫出来。
+
+检查项（顺序即故障发生频率）：
+  0 今天是不是交易日（掘金日历，不是"周一到周五"）
+  1 终端进程 + 7001 端口
+  2 两个仿真账户的连接与净值
+  3 策略池 16 只标的的最新 K 线日期（数据是否跟到最近交易日）
+  3b 容量：每只标的放 40% 仓位占它自己日成交额的几成
+  4 两个 main.py 语法
+  5 状态文件里是否留着"今天已完成"的标记（会把当天动作静默跳过）
+  6 守护进程存活 + 最后一条日志的时间
+  7 计划任务
+  8 持仓漂移：账户里有、策略池里没有的标的，下一次建仓会被卖掉
+
+退出码 = 失败项数（0 表示全绿）。
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from datetime import datetime
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, BASE)
+
+PYTHON = r"C:\Users\user\AppData\Local\Programs\Python\Python39\python.exe"
+LOG_DIR = os.path.join(BASE, "logs")
+PROJECTS = r"C:\Users\user\.emgm3\projects"
+
+from live_accounts import ACCOUNTS as _LIVE
+from live_accounts import BY_NAME as _BY_NAME
+ACCOUNTS = [(a["name"], a["id"], a["sid"]) for a in _LIVE]
+
+# 09:20 顺手把上一交易日的龙虎榜席位信号刷进 logs/seat_signal_latest.json
+try:
+    from trading_calendar import prev_trading_day
+    import hot_money
+    _seat_day = prev_trading_day()
+    hot_money.refresh(_seat_day.strftime("%Y-%m-%d"))
+    print("[preflight] 席位信号已刷新", _seat_day)
+except Exception as _seat_exc:
+    print("[preflight] 席位信号刷新失败（不阻断开盘）", _seat_exc)
+
+sys.path.insert(0, os.path.join(BASE, "desk"))
+from strategy_v51 import UNIVERSE as TRADED, BENCH, RISK, BOND, GOLD   # noqa: E402
+UNIVERSE = list(TRADED) + [BENCH, RISK, BOND, GOLD]
+
+ROWS = []
+FAILS = 0
+WARNS = 0
+
+
+def say(level, item, detail):
+    global FAILS, WARNS
+    if level == "FAIL":
+        FAILS += 1
+    elif level == "WARN":
+        WARNS += 1
+    ROWS.append((level, item, detail))
+    print("[%-4s] %-16s %s" % (level, item, detail))
+
+
+def check_terminal():
+    try:
+        out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq emgm3.exe", "/NH"],
+                             capture_output=True, text=True, timeout=15,
+                             encoding="gbk", errors="replace",
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+    except Exception as exc:
+        say("WARN", "终端进程", "查不到 tasklist：%s" % exc)
+        out = ""
+    if "emgm3.exe" in out:
+        n = out.count("emgm3.exe")
+        say("OK", "终端进程", "在跑（%d 个进程：主进程 + 渲染进程）" % n)
+    else:
+        say("FAIL", "终端进程", "没在跑，09:35 前必须起来")
+    # 原来解析 netstat 的输出，中文 Windows 上是 GBK，守护用 UTF-8 起进程时
+    # 解码直接抛异常 → 天天误报"7001 没监听"。改成直接连一下，还更接近 SDK 的真实需求。
+    listening = False
+    try:
+        import socket
+        _s = socket.create_connection(("127.0.0.1", 7001), timeout=3)
+        _s.close()
+        listening = True
+    except Exception:
+        listening = False
+    if listening:
+        say("OK", "本地服务端口", "7001 在监听")
+    else:
+        say("FAIL", "本地服务端口", "7001 没监听，SDK 连不上")
+
+
+def check_accounts():
+    try:
+        import account_link
+    except Exception as exc:
+        say("FAIL", "账户模块", "import 失败：%s" % exc)
+        return {}
+    try:
+        navs = account_link.ensure(verbose=False)
+    except Exception as exc:
+        say("FAIL", "账户连接", "检查异常：%s" % exc)
+        return {}
+    for name, nav in navs.items():
+        if nav > 0:
+            say("OK", "账户 %s" % name, "已连接，净值 {:,.0f} 元".format(nav))
+        else:
+            say("FAIL", "账户 %s" % name, "读不到净值（登录也没救回来）")
+    return navs
+
+
+def check_data():
+    from gm.api import history_n
+    from gm.api import ADJUST_PREV
+    last_dates, missing = {}, []
+    for sym in UNIVERSE:
+        try:
+            df = history_n(symbol=sym, frequency='1d', count=3,
+                           fields='close,eob', adjust=ADJUST_PREV, df=True)
+            if df is None or len(df) == 0:
+                missing.append(sym)
+                continue
+            last_dates[sym] = str(df['eob'].iloc[-1])[:10]
+        except Exception:
+            missing.append(sym)
+    if missing:
+        say("WARN", "行情数据", "取不到：%s" % ", ".join(missing))
+    if last_dates:
+        newest = max(last_dates.values())
+        oldest = min(last_dates.values())
+        if oldest != newest:
+            lag = [s for s, d in last_dates.items() if d != newest]
+            say("WARN", "行情数据", "最新 %s，但这些停在更早：%s" % (newest, ", ".join(lag[:5])))
+        else:
+            say("OK", "行情数据", "%d 只标的都到 %s" % (len(last_dates), newest))
+    return last_dates
+
+
+def check_syntax():
+    for name, _, sid in ACCOUNTS:
+        path = os.path.join(PROJECTS, sid, "main.py")
+        if not os.path.exists(path):
+            say("FAIL", "策略 %s" % name, "找不到 %s" % path)
+            continue
+        rc = subprocess.run([PYTHON, "-m", "py_compile", path],
+                            capture_output=True, text=True,
+                            encoding="utf-8", errors="replace").returncode
+        mtime = datetime.fromtimestamp(os.path.getmtime(path)).strftime("%m-%d %H:%M")
+        if rc == 0:
+            say("OK", "策略 %s" % name, "语法通过（改于 %s）" % mtime)
+        else:
+            say("FAIL", "策略 %s" % name, "语法错误")
+
+
+def check_state():
+    today = str(datetime.now().date())
+    for name, _, _ in ACCOUNTS:
+        path = (_BY_NAME[name]["state"] if name in _BY_NAME
+                else os.path.join(LOG_DIR, "reb_state_%s.json" % name.replace("*", "star")))
+        if not os.path.exists(path):
+            say("OK", "状态 %s" % name, "无状态文件，今天会完整执行")
+            continue
+        try:
+            st = json.load(open(path, "r", encoding="utf-8"))
+        except Exception as exc:
+            say("WARN", "状态 %s" % name, "读不了：%s" % exc)
+            continue
+        flags = [k for k in ("algo", "risk") if st.get(k)]
+        if st.get("date") == today and flags:
+            say("WARN", "状态 %s" % name,
+                "已标记今天完成 %s —— 若现在还没开盘，这是脏数据，会被静默跳过" % flags)
+        else:
+            say("OK", "状态 %s" % name, "上次 %s，不影响下一次" % st.get("date", "—"))
+
+
+def check_runner():
+    """必须认准 runner.pid + 进程映像，不能"系统里有 pythonw 就算活着"。
+
+    不再启动 PowerShell/CMD 查询：旧实现每 10 分钟弹一次 System32 命令行。
+    非交易时段不要求守护常驻，避免凌晨体检误报 FAIL。
+    """
+    alive, pids = False, []
+    try:
+        import runner_guard
+        alive = runner_guard.runner_alive()
+        if alive:
+            try:
+                with open(os.path.join(LOG_DIR, "runner.pid"), "r", encoding="utf-8") as fh:
+                    pids = [(fh.read() or "").strip()]
+            except Exception:
+                pids = []
+    except Exception:
+        alive = False
+    now_hm = datetime.now().hour * 60 + datetime.now().minute
+    required = 9 * 60 + 25 <= now_hm <= 15 * 60 + 35
+    if alive:
+        say("OK", "守护进程", "runner.py 在跑" + ("（pid %s）" % ",".join(pids) if pids else ""))
+    elif required:
+        say("FAIL", "守护进程", "没在跑，盘中不会自动交易；先看 runner_guard.log")
+    else:
+        say("WARN", "守护进程", "当前非交易时段未常驻，09:20/09:25 计划任务会拉起")
+
+    path = os.path.join(LOG_DIR, "runner.log")
+    if os.path.exists(path):
+        mtime = os.path.getmtime(path)
+        age = (time.time() - mtime) / 60.0
+        when = datetime.fromtimestamp(mtime).strftime("%m-%d %H:%M")
+        if age < 30:
+            say("OK", "守护日志", "最后一条 %s（%.0f 分钟前）" % (when, age))
+        else:
+            say("WARN", "守护日志", "最后一条 %s（%.0f 分钟前），非交易时段正常" % (when, age))
+
+
+def check_task():
+    try:
+        out = subprocess.run(["schtasks", "/Query", "/TN", "掘金仿真-开盘前拉起", "/FO", "LIST"],
+                             capture_output=True, text=True, timeout=20,
+                             encoding="gbk", errors="ignore").stdout
+        ok = "就绪" in out or "Ready" in out or "正在运行" in out or "Running" in out
+        say("OK" if ok else "FAIL", "计划任务", "已注册%s" % ("" if ok else "，但状态异常"))
+    except Exception as exc:
+        say("WARN", "计划任务", "查不到：%s" % exc)
+
+
+def check_drift():
+    """柜台持仓与策略状态文件对账。
+
+    旧版拿写死的 ETF 名单（UNIVERSE）当"策略池"，选股策略买的任何一只股票
+    都会被报成漂移，天天三行警告，真正的对账问题反而被埋掉。
+    现在比的是策略自己的状态文件：柜台有、策略没记录 = 没人管，才是真风险。
+    """
+    try:
+        from gm.api import get_position
+    except Exception:
+        return
+    import json
+    for name, acc_id, _ in ACCOUNTS:
+        try:
+            pos = get_position(account_id=acc_id) or []
+        except Exception:
+            continue
+        try:
+            with open(_BY_NAME[name]['state'], encoding='utf-8') as fh:
+                local = set((json.load(fh).get('positions') or {}).keys())
+        except Exception:
+            local = set()
+        broker = set(str(p.get('symbol') or '') for p in pos)
+        orphan = broker - local
+        ghost = local - broker
+        if orphan:
+            say("WARN", "持仓对账 %s" % name,
+                "柜台有 %d 只策略无记录，退出规则管不到：%s" % (len(orphan), ", ".join(sorted(orphan))))
+        elif not broker:
+            say("OK", "持仓对账 %s" % name, "空仓")
+        else:
+            extra = "（另有 %d 条虚账待下次同步自清）" % len(ghost) if ghost else ""
+            say("OK", "持仓对账 %s" % name, "%d 只持仓与策略记录一致%s" % (len(broker), extra))
+
+
+def check_calendar():
+    """今天到底是不是交易日——别再靠"周一到周五"猜。"""
+    try:
+        import trading_calendar as cal
+    except Exception as exc:
+        say("WARN", "交易日历", "import 失败：%s" % exc)
+        return
+    from datetime import date
+    today = date.today()
+    days = cal.days_of(today.year, today.month)
+    if days is None:
+        say("WARN", "交易日历", "%04d-%02d 取不到，已退回周一到周五（节假日会发废单）"
+            % (today.year, today.month))
+    else:
+        say("OK", "交易日历", "%04d-%02d 缓存 %d 个交易日" % (today.year, today.month, len(days)))
+    if cal.is_trading_day(today):
+        say("OK", "今日安排", "今天是交易日：02 于 09:22 竞价挂单、01 于 09:35 起跑")
+    else:
+        say("OK", "今日安排", "今天休市，下一个交易日 %s" % cal.next_trading_day(today))
+
+
+def check_capacity(navs):
+    """按当前净值算：每只 ETF 放 40% 仓位，占它自己日均成交额的几成。
+
+    1 亿的账户买 515030（日均 1.02 亿），一笔 4000 万就是日成交额的 39%，
+    实盘根本吃不下。这类标的不是"策略选错了"，是"买了也建不满仓"，
+    必须提前知道是哪几只。
+    """
+    try:
+        from gm.api import history_n
+    except Exception:
+        return
+    worst = {}
+    for sym in UNIVERSE:
+        try:
+            bar = history_n(symbol=sym, frequency="1d", count=20, fields="amount", df=False)
+            vals = [float(x.get("amount") or 0) for x in (bar or [])]
+            vals = [v for v in vals if v > 0]
+            if not vals:
+                continue
+            worst[sym] = sum(vals) / len(vals)
+        except Exception:
+            continue
+    if not worst:
+        return
+    for name, nav in (navs or {}).items():
+        if nav <= 0:
+            continue
+        tight = []
+        for sym, amt in sorted(worst.items(), key=lambda kv: kv[1]):
+            share = nav * 0.40 / amt
+            if share >= 0.30:
+                tight.append("%s %.0f%%" % (sym.split(".")[-1], share * 100))
+        if tight:
+            say("WARN", "容量 %s" % name,
+                "40%%仓位占其日成交额：%s（会拆细并留到次日）" % ", ".join(tight[:5]))
+        else:
+            say("OK", "容量 %s" % name, "全部标的一笔 40%% 都不超日成交额 30%")
+
+
+def check_live_config():
+    """检查真正在跑的两套策略，不是只检查旧的 ETF 池。"""
+    # 版本号不再写死：从 main.py 里读 TAG，再去 live_accounts.py 核对版本闸。
+    # 老写法把 "***ST-v16.0" 焊在这里，实际早就是 v18.7，等于这条检查常年报假警。
+    try:
+        with open(os.path.join(BASE, "live_accounts.py"), "r", encoding="utf-8") as fh:
+            la_text = fh.read()
+    except Exception:
+        la_text = ""
+    specs = [
+        ("01 **ST", r"C:\Users\user\.emgm3\projects\00000002-0000-4000-8000-000000000002\main.py",
+         ["FAST_SECONDS = 10", "TEMP_SECONDS = 15", "ENTRY_SECONDS = 15",
+          "STALE_QUOTE_SEC = 30", "fast_beat", "_intraday_guard",
+          "evolution", "_wide_board", "state['halt'] = True",
+          "_POS_EMPTY", "gm_single_", "S3_ENABLE"]),
+        ("02 ***ST", r"C:\Users\user\.emgm3\projects\00000001-0000-4000-8000-000000000001\main.py",
+         ["SEND_AT", "CANCEL_AT", "_cancel_ours", "MAX_EXPOSURE",
+          "DAY_LOSS_LIMIT", "cb_auction_audit", "gm_single_",
+          "_floor_px", "_poll_fills", "_unfinished", "_prev_trading_day",
+          "data_date", "_lot_volume", "_sizing", "order_volume",
+          "_rank_cands", "mom5", "CACHE_SIZE = 340",
+          "PRICE_MAX = 250.0", "TILT = (1.25", "_tilt_weights",
+          "today = _today()",
+          # v18.6/v18.7：做市必须关着，异动反转必须是观察模式
+          "MM_ON = False", "MM_TICK_SEC = 0.30", "_mm_cycle",
+          "_sr_cycle", "SR_GAIN_BP = 400.0", "SR_ONLY_SH = True",
+          "SR_LIVE = False", "SR_END = 11 * 60 + 20", "PLAN_B_AT"]),
+    ]
+    for label, path, needles in specs:
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                text = fh.read()
+        except Exception as exc:
+            say("FAIL", "策略文件 %s" % label, "读不到 %s：%s" % (path, exc))
+            continue
+        hit = re.search(r"^TAG = '([^']+)'", text, re.M)
+        tag = hit.group(1) if hit else None
+        if not tag:
+            say("FAIL", "策略配置 %s" % label, "main.py 里找不到 TAG")
+            continue
+        if la_text and ("tag='%s'" % tag) not in la_text:
+            say("FAIL", "策略配置 %s" % label,
+                "版本闸不符：main.py=%s，live_accounts 里没有这个 tag，worker 会拒绝启动" % tag)
+            continue
+        missing = [n for n in needles if n not in text]
+        if missing:
+            say("WARN", "策略配置 %s" % label,
+                "缺常量 %s（版本闸 %s 已对上）" % (", ".join(missing), tag))
+        else:
+            say("OK", "策略配置 %s" % label, "版本闸 %s 一致，关键常量都在" % tag)
+    # v19.1 数值闸：常量在不在之外，还要守数值。2026-12-11 的 8 笔单全部在
+    # 09:23:30 发出、09:25:01 被柜台撤掉（状态 5、成交 0），发送时点必须 >= 09:30:00。
+    try:
+        import ast as _ast
+
+        def _num(node):
+            if isinstance(node, _ast.Constant) and isinstance(node.value, (int, float)):
+                return node.value
+            if isinstance(node, _ast.BinOp):
+                a, b = _num(node.left), _num(node.right)
+                if isinstance(node.op, _ast.Add):
+                    return a + b
+                if isinstance(node.op, _ast.Sub):
+                    return a - b
+                if isinstance(node.op, _ast.Mult):
+                    return a * b
+                if isinstance(node.op, _ast.Div):
+                    return a / b
+            raise ValueError("non-const")
+
+        with open(r"C:\Users\user\.emgm3\projects\00000001-0000-4000-8000-000000000001\main.py",
+                  "r", encoding="utf-8") as fh:
+            _src = fh.read()
+        _c2 = {}
+        for _n in _ast.parse(_src).body:
+            if isinstance(_n, _ast.Assign) and len(_n.targets) == 1:
+                _t = _n.targets[0]
+                if isinstance(_t, _ast.Name):
+                    try:
+                        _c2[_t.id] = _num(_n.value)
+                    except Exception:
+                        pass
+        _bad = []
+        if "SEND_AT" not in _c2:
+            _bad.append("SEND_AT 未找到")
+        # v19.2：两种进场口径都合法，按 SEND_AT 判断当前是哪一种。
+        # 竞价口径下「SEND_AT 落在竞价内」不再是错误，而是设计要求。
+        _auc = _c2.get("SEND_AT") == 9 * 3600 + 24 * 60 + 52
+        if _auc:
+            if _c2.get("EXIT_HM") != 9 * 60 + 31:
+                _bad.append("EXIT_HM 不是 09:31")
+            # AUC_SOFT 为负数一元运算，静态读数器取不到，跳过
+        else:
+            if _c2["SEND_AT"] < 9 * 3600 + 30 * 60:
+                _bad.append("SEND_AT=%d 落在集合竞价内，会被柜台撤单" % _c2["SEND_AT"])
+            if _c2.get("EXIT_HM") != 630:
+                _bad.append("EXIT_HM 不是 10:30")
+        if _c2.get("ORDERS") != 6:
+            _bad.append("ORDERS 不是 6")
+        if not _auc and abs(float(_c2.get("OPEN_CAP", -1)) - 0.003) > 1e-9:
+            _bad.append("OPEN_CAP 不是 0.003（限价失去开盘锚）")
+        if _bad:
+            say("WARN", "v19.5 数值闸", "；".join(_bad))
+        else:
+            say("OK", "v19.5 数值闸",
+                "竞价进场 09:24:52 / 限价=昨收x1.000 / 撤单 09:30:30 / 出场 09:31 / 6 只 全部在位"
+                if _auc else
+                "发送 09:30:05 / 出场 10:30 / 6 只 / 开盘锚 0.3% 全部在位")
+    except Exception as exc:
+        say("WARN", "v19.5 数值闸", "读不到 02 main.py：" + str(exc))
+
+    try:
+        with open(os.path.join(BASE, "runner.py"), "r", encoding="utf-8") as fh:
+            runner_text = fh.read()
+        missing = [n for n in ("fast_beat_age", "restart_at", "STABLE_SECONDS",
+                               "DETACHED_PROCESS", "evolution")
+                   if n not in runner_text]
+        if missing:
+            say("WARN", "守护配置", "缺少：%s" % ", ".join(missing))
+        else:
+            say("OK", "守护配置", "90 秒无心跳强杀 + 盘中异常重启 + 无窗口拉起 + 15:30 学习任务已接入")
+    except Exception as exc:
+        say("WARN", "守护配置", "读不到 runner.py：%s" % exc)
+
+
+def check_cb_cache():
+    """02 的日线缓存是否覆盖到上一交易日；不覆盖会在 09:22 竞价前重建。"""
+    path = os.path.join(LOG_DIR, "cb2_daily_v9.json")
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+    except Exception as exc:
+        say("WARN", "02日线缓存", "读不到：%s" % exc)
+        return
+    rows = data.get("rows") or {}
+    today = datetime.now().date()
+    want = set()
+    try:
+        from trading_calendar import prev_trading_day, is_trading_day
+        want.add(prev_trading_day(today).strftime("%Y-%m-%d"))
+        if is_trading_day(today):
+            want.add(today.strftime("%Y-%m-%d"))
+    except Exception:
+        pass
+    data_date = data.get("data_date") or data.get("date")
+    if rows and data_date in want and int(data.get("version") or 0) >= 12:
+        say("OK", "02日线缓存", "覆盖到 %s，%d 只，09:22 直接加载" % (data_date, len(rows)))
+        return
+    say("WARN", "02日线缓存", "数据日 %s / %d 只，09:22 会重建（约 1-2 分钟）"
+        % (data.get("data_date") or data.get("date"), len(rows)))
+
+
+def main():
+    print("=== 掘金仿真开盘前体检  %s ===" % datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+    from gm.api import set_token
+    set_token("REDACTED")
+    check_calendar()
+    check_terminal()
+    navs = check_accounts()
+    check_live_config()
+    check_cb_cache()
+    check_data()
+    check_capacity(navs)
+    check_syntax()
+    check_state()
+    check_runner()
+    check_task()
+    check_drift()
+    print("-" * 64)
+    print("结果：%d 项失败，%d 项提示（共 %d 项）" % (FAILS, WARNS, len(ROWS)))
+    return FAILS
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+
+

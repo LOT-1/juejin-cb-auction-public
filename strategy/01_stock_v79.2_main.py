@@ -7,6 +7,13 @@
   3) 没 A+ 机会、情绪差、指数破位：空仓，不为了交易而交易。
 A 引擎最多 2 只、约 36% 仓位；今天买、明天 09:35 兑现，不做死扛。
 
+v79.2（2026-12-14）：可用资金硬闸。12-14 上午 01 每 10 分钟挂一笔买单，10:02
+起 6 笔全是废单，拒因 "委托冻结 172556 > 可用资金 82052"。根因：买单的
+pending_meta 600 秒过期后被清掉，敞口模型看不见仍冻结在柜台的 17 万，按 18%
+净值继续下单。现在 _buy 先读柜台 available/order_frozen：冻结额按 nav 折算进
+敞口（与 pending 取 max，避免重复计），再用 "need <= available*0.98" 兜底，
+不够就缩量、低于 2% 直接跳过。行为不变，只是不再把废单当成交机会。
+
 v79（2026-12-11 凌晨）：单票 14%→18%。S5 关掉后 01 的真实敞口上限不是
 MAX_TOTAL_EXPOSURE=0.80，而是 A 2 只×14% + S4 2 只×10% = 48%——总敞口那条线
 从来没被碰到。既然 A 引擎审计是 +3.17%/笔、t=77、八年全正，压 14% 是当年
@@ -122,8 +129,8 @@ except Exception:
 ADAPT_CACHE = None
 _INTRADAY = {'peak_zt': 0, 'peak_seal': 0.0, 'peak_streak': 0, 'phase': '早盘'}
 
-ACCOUNT_ID = '00000008-0000-4000-8000-000000000008'
-TAG = '**ST-v79.1'
+ACCOUNT_ID = '00000012-0000-4000-8000-000000000012'
+TAG = '**ST-v79.2'
 _LOG_DIR = os.environ.get('BF01_LOG_DIR') or os.path.join(BASE, 'logs')   # 环境变量仅供测试隔离
 STATE_PATH = os.path.join(_LOG_DIR, 'dp_state_01.json')
 LOG_PATH = os.path.join(_LOG_DIR, 'dp_01.log')
@@ -773,6 +780,18 @@ def _buy(symbol, weight, limit_price, state=None, module='A', entry_px=None, sto
         if nav <= 0:
             _log('净值查询失败，拒绝新开仓 {}'.format(symbol))
             return False
+        # v79.2：柜台"可用资金/冻结"硬闸。12-14 上午 01 每 10 分钟挂一笔买单，
+        # 10:02 起 6 笔全是废单，拒因 "委托冻结 172556 > 可用资金 82052"。
+        # 根因是 pending_meta 600 秒过期后被清掉，敞口模型看不见仍冻结在柜台的买单，
+        # 按 18% 净值继续下单。这里直接用柜台的 available / order_frozen 兜底。
+        avail = None
+        frozen = 0.0
+        try:
+            cash = get_cash(account_id=ACCOUNT_ID) or {}
+            avail = float(cash.get('available') or 0)
+            frozen = float(cash.get('order_frozen') or 0)
+        except Exception:
+            avail = None
         if nav > 0:
             mv = 0.0
             try:
@@ -785,11 +804,28 @@ def _buy(symbol, weight, limit_price, state=None, module='A', entry_px=None, sto
                                 for m in (state.get('pending_meta') or {}).values())
             except Exception:
                 pending_w = 0.0
-            if mv / nav + pending_w + float(weight) > MAX_TOTAL_EXPOSURE + 1e-6:
-                _log('总仓位 {:.0%}+挂单{:.0%}+本笔{:.0%} 超过 {:.0%}，跳过 {}'.format(
-                    mv / nav, pending_w, float(weight), MAX_TOTAL_EXPOSURE, symbol))
+            frozen_w = frozen / nav
+            used_w = max(pending_w, frozen_w)
+            if mv / nav + used_w + float(weight) > MAX_TOTAL_EXPOSURE + 1e-6:
+                _log('总仓位 {:.0%}+挂单/冻结{:.0%}+本笔{:.0%} 超过 {:.0%}，跳过 {}'.format(
+                    mv / nav, used_w, float(weight), MAX_TOTAL_EXPOSURE, symbol))
                 return False
         pct = _cap_weight(weight)
+        if avail is not None:
+            cur_mv = 0.0
+            try:
+                cur_mv = float((pos_now.get(symbol) or {}).get('market_value') or 0)
+            except Exception:
+                cur_mv = 0.0
+            need = max(0.0, pct * nav - cur_mv)
+            if need > avail * 0.98:
+                afford = (cur_mv + avail * 0.98) / nav if nav > 0 else 0.0
+                if afford < 0.02:
+                    _log('可用资金 {:.0f} 不足（本笔需 {:.0f}），跳过 {}'.format(avail, need, symbol))
+                    return False
+                _log('可用资金 {:.0f} 只够 {:.1%}（原目标 {:.1%}），缩量买入 {}'.format(
+                    avail, afford, pct, symbol))
+                pct = _cap_weight(afford)
         order_target_percent(symbol=symbol, percent=pct,
                              order_type=OrderType_Limit,
                              position_side=PositionSide_Long, price=round(limit_price, 2),

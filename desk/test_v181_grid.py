@@ -109,15 +109,26 @@ def load():
     return mod
 
 
-def setup(mod, prices, held=None, n_done=0, tries=None, halt=False, hm=10 * 60):
-    """prices: {sym: 现价}，昨收统一 100。"""
+def setup(mod, prices, held=None, n_done=0, tries=None, halt=False, hm=10 * 60, opens=None):
+    """prices: {sym: 现价}，昨收统一 100；opens: {sym: 今开}，缺省不给 open 字段。"""
     mod._PRICES = dict(prices)
+    mod._OPENS = dict(opens or {})
     mod._HELD = dict(held or {})
     mod._SENT = []
     mod._SOLD = []
     mod._HM = hm
-    mod._snapshot = lambda syms: {s: {'price': mod._PRICES[s]} for s in syms
-                                  if s in mod._PRICES}
+
+    def _snap(syms):
+        out = {}
+        for s in syms:
+            if s in mod._PRICES:
+                q = {'price': mod._PRICES[s]}
+                if s in mod._OPENS:
+                    q['open'] = mod._OPENS[s]
+                out[s] = q
+        return out
+
+    mod._snapshot = _snap
     mod._positions = lambda: dict(mod._HELD)
     mod._nav = lambda: 1000000.0
     mod._quote_num = lambda v: float(v) if v else 0.0
@@ -153,20 +164,20 @@ def main():
              mod.GRID_START, mod.GRID_END))
 
     print('\n【0】常量口径')
-    check('版本号 v19.3', mod.TAG in ('***ST-v19.3', '***ST-v19.2'), mod.TAG)
-    check('触价门槛 5.5%', abs(mod.GRID_X - 0.055) < 1e-12, mod.GRID_X)
+    check('版本号 v19.5', mod.TAG in ('***ST-v19.5', '***ST-v19.4', '***ST-v19.2'), mod.TAG)
+    check('触价门槛 6.5%', abs(mod.GRID_X - 0.065) < 1e-12, mod.GRID_X)
     check('单笔 20%', abs(mod.GRID_W - 0.20) < 1e-12, mod.GRID_W)
     check('日内 3 笔', mod.GRID_MAX == 3, mod.GRID_MAX)
     check('持 10 分钟', mod.GRID_HOLD_MIN == 10, mod.GRID_HOLD_MIN)
-    check('13:05 开网', mod.GRID_START == 785, mod.GRID_START)
+    check('09:35 开网', mod.GRID_START == 575, mod.GRID_START)
     check('14:40 收网', mod.GRID_END == 880, mod.GRID_END)
     check('11:29 竞价段收工', mod.DONE_HM == 689, mod.DONE_HM)
 
     print('\n【1】触价判断')
-    st = setup(mod, {'SHSE.110001': 94.0})
+    st = setup(mod, {'SHSE.110001': 93.0})
     mod._grid_cycle(st)
-    check('-6% 触发下单', len(mod._SENT) == 1, len(mod._SENT))
-    check('限价 = 现价×1.002 取整', abs(mod._SENT[0]['price'] - mod._floor_px(94.0 * 1.002)) < 1e-9,
+    check('-7% 触发下单', len(mod._SENT) == 1, len(mod._SENT))
+    check('限价 = 现价×1.002 取整', abs(mod._SENT[0]['price'] - mod._floor_px(93.0 * 1.002)) < 1e-9,
           mod._SENT[0]['price'] if mod._SENT else None)
     check('方向为买入', mod._SENT[0]['side'] == mod.OrderSide_Buy)
     check('记入持仓', 'SHSE.110001' in (st['grid']['pos'] or {}), st['grid']['pos'])
@@ -177,9 +188,18 @@ def main():
     mod._grid_cycle(st)
     check('-4% 不触发', len(mod._SENT) == 0, len(mod._SENT))
 
-    st = setup(mod, {'SHSE.110001': 94.5})
+    st = setup(mod, {'SHSE.110001': 93.5})
     mod._grid_cycle(st)
-    check('-5.5% 边界含（94.5 恰好触发）', len(mod._SENT) == 1, 94.5)
+    check('-6.5% 边界含（93.5 恰好触发）', len(mod._SENT) == 1, 93.5)
+
+    # v19.5：开盘就深低开（≤-0.4%）的券是 A 段的菜，网格不再二次接
+    st = setup(mod, {'SHSE.110001': 93.0}, opens={'SHSE.110001': 99.5})
+    mod._grid_cycle(st)
+    check('开盘 -0.5% 的券不接', len(mod._SENT) == 0, len(mod._SENT))
+
+    st = setup(mod, {'SHSE.110001': 93.0}, opens={'SHSE.110001': 99.8})
+    mod._grid_cycle(st)
+    check('开盘 -0.2% 的券照接', len(mod._SENT) == 1, len(mod._SENT))
 
     print('\n【2】市场与额度')
     st = setup(mod, {'SZSE.123001': 93.0})
@@ -188,7 +208,7 @@ def main():
 
     st = setup(mod, {'SZSE.123001': 100.0, 'SZSE.128001': 96.0})
     mod._grid_cycle(st)
-    check('深市未跌破 -5.5% 不接', len(mod._SENT) == 0, len(mod._SENT))
+    check('深市未跌破 -6.5% 不接', len(mod._SENT) == 0, len(mod._SENT))
 
     st = setup(mod, {'SHSE.11000%d' % i: 93.0 for i in range(1, 6)})
     mod._grid_cycle(st)

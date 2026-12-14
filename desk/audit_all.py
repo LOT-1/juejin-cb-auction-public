@@ -41,19 +41,23 @@ def consts(path):
 # ---------- 02 转债盘 ----------
 try:
     c2, t2, s2 = consts(MAIN02)
-    ck(c2.get("TAG") == "***ST-v19.3", "02 TAG", str(c2.get("TAG")))
+    ck(c2.get("TAG") == "***ST-v19.5", "02 TAG", str(c2.get("TAG")))
     exp = {
         "SEND_AT": 9 * 3600 + 24 * 60 + 52,
         "SEND_LAST": 9 * 3600 + 31 * 60 + 30,
-        "CANCEL_AT": 9 * 3600 + 29 * 60 + 55,
+        # 12-14 实测：柜台不撮合 09:25 竞价，09:30 连续竞价才成交，撤单线必须挪到开盘后
+        "CANCEL_AT": 9 * 3600 + 30 * 60 + 30,
         "PLAN_B_AT": 9 * 3600 + 31 * 60 + 30,
         "PLAN_B_CANCEL": 9 * 3600 + 34 * 60,
         "DONE_HM": 11 * 60 + 29,
         "EXIT_HM": 9 * 60 + 31,
         "LOOP_END": 14 * 60 + 55,
         "SR_END": 11 * 60 + 20,
-        "GRID_START": 13 * 60 + 5,
+        # v19.5：B 段开网 13:05 -> 09:35、门槛 5.5% -> 6.5%（bt_grid_allday2.py）
+        "GRID_START": 9 * 60 + 35,
         "GRID_END": 14 * 60 + 40,
+        "GRID_X": 0.065,
+        "GRID_GAP_FLOOR": -0.004,
     }
     bad = [k for k, v in exp.items() if c2.get(k) != v]
     ck(not bad, "02 时刻常量", "全部匹配" if not bad else "不符: " + ",".join(bad))
@@ -82,7 +86,7 @@ except Exception as exc:  # noqa: BLE001
 # ---------- 01 股票盘：只核版本闸，不动内容 ----------
 try:
     c1, _, _ = consts(MAIN01)
-    ck(c1.get("TAG") == "**ST-v79.1", "01 TAG", str(c1.get("TAG")))
+    ck(c1.get("TAG") == "**ST-v79.2", "01 TAG", str(c1.get("TAG")))
 except Exception as exc:  # noqa: BLE001
     ck(False, "01 代码解析", repr(exc))
 
@@ -98,7 +102,7 @@ try:
         accs = list(accs.values())
     ck(len(accs) == 2, "账户数量", "%d 个" % len(accs))
     tags = {str(a.get("tag")) for a in accs}
-    ck(tags == {"**ST-v79.1", "***ST-v19.3"}, "账户版本闸", " / ".join(sorted(tags)))
+    ck(tags == {"**ST-v79.2", "***ST-v19.5"}, "账户版本闸", " / ".join(sorted(tags)))
     req = ["name", "key", "id", "sid", "tag", "project", "state", "heartbeat", "log"]
     miss = [k for k in req if any(k not in a for a in accs)]
     ck(not miss, "账户字段完整", "齐全" if not miss else "缺 " + ",".join(miss))
