@@ -41,7 +41,7 @@ def consts(path):
 # ---------- 02 转债盘 ----------
 try:
     c2, t2, s2 = consts(MAIN02)
-    ck(c2.get("TAG") == "***ST-v19.5", "02 TAG", str(c2.get("TAG")))
+    ck(c2.get("TAG") == "***ST-v19.7", "02 TAG", str(c2.get("TAG")))
     exp = {
         "SEND_AT": 9 * 3600 + 24 * 60 + 52,
         "SEND_LAST": 9 * 3600 + 31 * 60 + 30,
@@ -58,13 +58,31 @@ try:
         "GRID_END": 14 * 60 + 40,
         "GRID_X": 0.065,
         "GRID_GAP_FLOOR": -0.004,
+        # v19.7：做市（C 段）加大周转并摊平预算，见 main.py 头注（bt_mm_tick3.py E1~E12）
+        "MM_ON": True,
+        "MM_W": 0.003,
+        "MM_MAX": 14,
+        "MM_ROUNDS": 420,
+        "MM_SELL_TTL": 90,
+        "MM_HOURLY": 60,
+        "MM_PACE_SEC": 6,
+        "MM_TTL": 60,
+        "MM_SPREAD_CAP": 40.0,
+        "MM_LIFT_TICK": 2,
+        "MM_HOLD_MIN": 5,
+        "MM_DAY_STOP": -1500.0,
+        "MM_START": 9 * 60 + 33,
+        "MM_END": 14 * 60 + 48,
     }
     bad = [k for k, v in exp.items() if c2.get(k) != v]
     ck(not bad, "02 时刻常量", "全部匹配" if not bad else "不符: " + ",".join(bad))
     ck(c2.get("SR_ON") is False and c2.get("SR_LIVE") is False,
        "02 SR 开关", "SR_ON=%s SR_LIVE=%s" % (c2.get("SR_ON"), c2.get("SR_LIVE")))
     ck(c2.get("GAP_HI") == -0.004, "02 跳空上沿", str(c2.get("GAP_HI")))
-    ck(c2.get("MM_ON") is False, "02 MM 关停", "MM_ON=%s" % (c2.get("MM_ON"),))
+    ck(c2.get("MM_ON") is True and c2.get("MM_DAY_STOP") == -1500.0
+       and c2.get("MM_SELL_TTL") == 90 and c2.get("MM_PACE_SEC") == 6,
+       "02 做市开启+亏损预算+持续交易", "MM_ON=%s DAY_STOP=%s SELL_TTL=%s PACE=%s" % (
+           c2.get("MM_ON"), c2.get("MM_DAY_STOP"), c2.get("MM_SELL_TTL"), c2.get("MM_PACE_SEC")))
     ck(c2.get("MAX_EXPOSURE") == 0.90, "02 敞口上限", str(c2.get("MAX_EXPOSURE")))
     ck(c2.get("ORDERS") == 6, "02 单数上限", str(c2.get("ORDERS")))
     # 空跑守卫：_manage_exits 里 state['algo']=True 必须在 DONE_HM 判断之内
@@ -102,7 +120,7 @@ try:
         accs = list(accs.values())
     ck(len(accs) == 2, "账户数量", "%d 个" % len(accs))
     tags = {str(a.get("tag")) for a in accs}
-    ck(tags == {"**ST-v79.2", "***ST-v19.5"}, "账户版本闸", " / ".join(sorted(tags)))
+    ck(tags == {"**ST-v79.2", "***ST-v19.7"}, "账户版本闸", " / ".join(sorted(tags)))
     req = ["name", "key", "id", "sid", "tag", "project", "state", "heartbeat", "log"]
     miss = [k for k in req if any(k not in a for a in accs)]
     ck(not miss, "账户字段完整", "齐全" if not miss else "缺 " + ",".join(miss))

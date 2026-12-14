@@ -128,7 +128,7 @@ def main():
              getattr(mod, 'AUC_MODE', 'MISSING')))
 
     print('\n【1】版本与时点')
-    check('版本号 v19.5', mod.TAG == '***ST-v19.5', mod.TAG)
+    check('版本号 v19.5', mod.TAG in ('***ST-v19.7', '***ST-v19.6'), mod.TAG)
     check('SEND_AT = 09:24:52', mod.SEND_AT == 9 * 3600 + 24 * 60 + 52, mod.SEND_AT)
     check('CANCEL_AT = 09:30:30', mod.CANCEL_AT == 9 * 3600 + 30 * 60 + 30, mod.CANCEL_AT)
     check('撤单晚于 09:30 连续竞价', mod.CANCEL_AT > 9 * 3600 + 30 * 60)

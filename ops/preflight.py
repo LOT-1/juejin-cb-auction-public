@@ -248,7 +248,11 @@ def check_drift():
             continue
         try:
             with open(_BY_NAME[name]['state'], encoding='utf-8') as fh:
-                local = set((json.load(fh).get('positions') or {}).keys())
+                _st = json.load(fh) or {}
+                local = set((_st.get('positions') or {}).keys())
+                # v19.7：做市库存、网格库存由各自模块管，不算"无人处置"
+                local |= set(((_st.get('mm') or {}).get('pos') or {}).keys())
+                local |= set(((_st.get('grid') or {}).get('pos') or {}).keys())
         except Exception:
             local = set()
         broker = set(str(p.get('symbol') or '') for p in pos)
@@ -348,7 +352,7 @@ def check_live_config():
           "PRICE_MAX = 250.0", "TILT = (1.25", "_tilt_weights",
           "today = _today()",
           # v18.6/v18.7：做市必须关着，异动反转必须是观察模式
-          "MM_ON = False", "MM_TICK_SEC = 0.30", "_mm_cycle",
+          "MM_ON = True", "MM_TICK_SEC = 0.30", "_mm_cycle",
           "_sr_cycle", "SR_GAIN_BP = 400.0", "SR_ONLY_SH = True",
           "SR_LIVE = False", "SR_END = 11 * 60 + 20", "PLAN_B_AT"]),
     ]
@@ -426,14 +430,14 @@ def check_live_config():
         if not _auc and abs(float(_c2.get("OPEN_CAP", -1)) - 0.003) > 1e-9:
             _bad.append("OPEN_CAP 不是 0.003（限价失去开盘锚）")
         if _bad:
-            say("WARN", "v19.3 数值闸", "；".join(_bad))
+            say("WARN", "v19.7 数值闸", "；".join(_bad))
         else:
-            say("OK", "v19.3 数值闸",
-                "竞价进场 09:24:52 / 限价=昨收x1.000 / 撤单 09:29:55 / 出场 09:31 / 6 只 全部在位"
+            say("OK", "v19.7 数值闸",
+                "竞价进场 09:24:52 / 限价=昨收x1.000 / 撤单 09:30:30 / 出场 09:31 / 6 只 全部在位"
                 if _auc else
                 "发送 09:30:05 / 出场 10:30 / 6 只 / 开盘锚 0.3% 全部在位")
     except Exception as exc:
-        say("WARN", "v19.3 数值闸", "读不到 02 main.py：" + str(exc))
+        say("WARN", "v19.7 数值闸", "读不到 02 main.py：" + str(exc))
 
     try:
         with open(os.path.join(BASE, "runner.py"), "r", encoding="utf-8") as fh:

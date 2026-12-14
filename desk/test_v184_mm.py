@@ -107,6 +107,8 @@ def load():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     assert mod.LOG_DIR == logs, '日志目录未隔离'
+    global ORIG_RECORD
+    ORIG_RECORD = mod._mm_record
     return mod
 
 
@@ -162,14 +164,23 @@ def main():
              mod.MM_START // 60, mod.MM_START % 60))
 
     print('\n【0】常量口径')
-    check('版本号 v19.5', mod.TAG in ('***ST-v19.5', '***ST-v19.4', '***ST-v19.2'), mod.TAG)
-    # v18.6：真 3 秒盘口实测做市净 -7.58bp/轮，生产默认必须是关的
-    check('生产默认关闭做市', mod.MM_ON is False, mod.MM_ON)
+    check('版本号 v19.7', mod.TAG in ('***ST-v19.7', '***ST-v19.6', '***ST-v19.5', '***ST-v19.4', '***ST-v19.2'), mod.TAG)
+    # v19.6：用户明确选择"持续交易"，做市默认开启，规模按每日亏损预算定
+    # v19.7：卖腿超时 90 秒主动出、槽位 14、单笔 0.4%、每小时 38 轮
+    check('生产默认开启做市', mod.MM_ON is True, mod.MM_ON)
     check('价差门槛 8bp', abs(mod.MM_MIN_SPREAD - 0.0008) < 1e-12, mod.MM_MIN_SPREAD)
-    check('最多 6 只', mod.MM_MAX == 6, mod.MM_MAX)
-    check('单只 1.2%', abs(mod.MM_W - 0.012) < 1e-12, mod.MM_W)
-    check('止损 -1%', abs(mod.MM_STOP + 0.010) < 1e-12, mod.MM_STOP)
-    check('09:31 起', mod.MM_START == 571, mod.MM_START)
+    check('最多 14 只', mod.MM_MAX == 14, mod.MM_MAX)
+    check('单只 0.3%', abs(mod.MM_W - 0.003) < 1e-12, mod.MM_W)
+    check('止损 -35bp', abs(mod.MM_STOP + 0.0035) < 1e-12, mod.MM_STOP)
+    check('09:33 起', mod.MM_START == 573, mod.MM_START)
+    check('420 轮/日上限', mod.MM_ROUNDS == 420, mod.MM_ROUNDS)
+    check('卖单 90 秒超时', mod.MM_SELL_TTL == 90, mod.MM_SELL_TTL)
+    check('节奏闸 6 秒', mod.MM_PACE_SEC == 6, mod.MM_PACE_SEC)
+    check('买单 TTL 60 秒', mod.MM_TTL == 60, mod.MM_TTL)
+    check('价差上限 40bp', abs(mod.MM_SPREAD_CAP - 40.0) < 1e-9, mod.MM_SPREAD_CAP)
+    check('每小时 60 轮兜底', mod.MM_HOURLY == 60, mod.MM_HOURLY)
+    check('持有兜底 5 分', mod.MM_HOLD_MIN == 5, mod.MM_HOLD_MIN)
+    check('亏损预算 -1500 元', abs(mod.MM_DAY_STOP + 1500.0) < 1e-9, mod.MM_DAY_STOP)
 
     # v18.6：生产默认关闭（上面已断言）。下面各节专门测做市逻辑，这里手工打开。
     mod.MM_ON = True
@@ -183,7 +194,7 @@ def main():
     check('10bp 挂买', 'SHSE.110002' in got, got)
     if got:
         o = [x for x in mod._SENT if x['symbol'] == 'SHSE.110002'][0]
-        check('挂买一价', abs(o['price'] - 100.00) < 1e-6, o['price'])
+        check('买一价 + 2tick 抢队头', abs(o['price'] - (100.00 + mod.MM_LIFT_TICK * 0.001)) < 1e-6, o['price'])
         check('方向是买', o['side'] == 1, o['side'])
     check('只挂 1 张单', len(mod._SENT) == 1, len(mod._SENT))
 
@@ -213,7 +224,7 @@ def main():
     check('浮亏 -1.2% 触发强平', len(mod._SOLD) == 1, mod._SOLD)
     check('强平原因含做市', mod._SOLD and '做市' in mod._SOLD[0][1], mod._SOLD)
 
-    print('\n【5】库存超时（20 分钟）')
+    print('\n【5】库存超时（8 分钟）')
     st = setup(mod, {'SHSE.110006': (100.30, 100.45)},
                held={'SHSE.110006': {'available': 10, 'volume': 10}},
                mm={'date': mod._today(), 'pos': {'SHSE.110006': {'px': 100.0, 'vol': 10, 't': 36000, 'sp': 0.001}},
@@ -232,11 +243,27 @@ def main():
     mod._mm_cycle(st)
     check('14:55 不挂单', len(mod._SENT) == 0, mod._SENT)
 
-    print('\n【7】槽位上限')
-    books = {'SHSE.1200%02d' % i: (100.00, 100.30) for i in range(1, 13)}
+    print('\n【7】槽位与节奏闸')
+    books = {'SHSE.1200%02d' % i: (100.00, 100.30) for i in range(1, 17)}
     st = setup(mod, books)
     mod._mm_cycle(st)
-    check('12 只候选只挂 6 张', len(mod._SENT) == 6, len(mod._SENT))
+    check('16 只候选一轮只铺 3 张（节奏闸）', len(mod._SENT) == 3, len(mod._SENT))
+    # 55 秒内再扫一次，不许再开新仓
+    st = setup(mod, books,
+               mm={'date': mod._today(), 'pos': {}, 'buy': {}, 'sell': {},
+                   'n': 0, 'last_buy': 10 * 60 * 60 - 3})
+    mod._mm_cycle(st)
+    check('节奏闸内不再挂单', len(mod._SENT) == 0, len(mod._SENT))
+    # 槽位数：已有 13 只在途时，只允许再挂 1 张（MM_MAX=14）
+    held = {'SHSE.1300%02d' % i: {'available': 10, 'volume': 10} for i in range(1, 14)}
+    pos = {'SHSE.1300%02d' % i: {'px': 100.0, 'vol': 10, 't': 10 * 60 * 60 - 60,
+                                 'sp': 0.001} for i in range(1, 14)}
+    st = setup(mod, books, held=held,
+               mm={'date': mod._today(), 'pos': pos, 'buy': {},
+                   'sell': {}, 'n': 0, 'last_buy': 0}, hm=10 * 60)
+    mod._mm_cycle(st)
+    buys = [o for o in mod._SENT if o['side'] == 1]
+    check('14 槽位只再挂 1 张', len(buys) == 1, len(buys))
 
     print('\n【8】成交与轮次记账')
     st = setup(mod, {'SHSE.110010': (100.00, 100.20)})
@@ -261,27 +288,22 @@ def main():
     check('卖单成交 → 轮次 +1', int(st['mm'].get('n') or 0) == n0 + 1, st['mm'].get('n'))
     check('库存已清', 'SHSE.110010' not in (st['mm'].get('pos') or {}), st['mm'].get('pos'))
 
-    print('\n【9】按实测账本自适应定规模')
+    print('\n【9】做市不再按账本自动关停/升降档（v19.6 只记账）')
     def feed(vals):
         mod.MM_ON = True
-        mod.MM_W, mod.MM_MAX, mod.MM_MIN_SPREAD = 0.012, 6, 0.0008
+        mod.MM_W, mod.MM_MAX, mod.MM_MIN_SPREAD = 0.006, 8, 0.0008
         with open(mod.MM_BOOK, 'w', encoding='utf-8') as fh:
             for v in vals:
                 fh.write('{"bp": %r}\n' % v)
         mod._mm_calibrate()
 
-    feed([2.0] * 20)
-    check('不足 30 轮不升档', abs(mod.MM_W - 0.012) < 1e-9 and mod.MM_MAX == 6, (mod.MM_W, mod.MM_MAX))
-    feed([2.0] * 40)
-    check('30 轮中位 +2bp → 2.5%/8 只/10bp',
-          abs(mod.MM_W - 0.025) < 1e-9 and mod.MM_MAX == 8 and abs(mod.MM_MIN_SPREAD - 0.0010) < 1e-12,
-          (mod.MM_W, mod.MM_MAX, mod.MM_MIN_SPREAD))
-    feed([4.0] * 120)
-    check('100 轮中位 +4bp → 5%/10 只/12bp',
-          abs(mod.MM_W - 0.050) < 1e-9 and mod.MM_MAX == 10 and abs(mod.MM_MIN_SPREAD - 0.0012) < 1e-12,
-          (mod.MM_W, mod.MM_MAX, mod.MM_MIN_SPREAD))
     feed([-3.0] * 40)
-    check('30 轮中位 -3bp → 关停', mod.MM_ON is False, mod.MM_ON)
+    check('40 轮中位 -3bp 仍然开着', mod.MM_ON is True, mod.MM_ON)
+    check('规模不被账本改动', abs(mod.MM_W - 0.006) < 1e-12 and mod.MM_MAX == 8,
+          (mod.MM_W, mod.MM_MAX))
+    feed([5.0] * 120)
+    check('中位 +5bp 也不加仓', abs(mod.MM_W - 0.006) < 1e-12 and mod.MM_MAX == 8,
+          (mod.MM_W, mod.MM_MAX))
 
     print('\n【10】按市场费率抬门槛（2026-12-14 官方表：沪深均 0.1‰ = 1bp/边）')
     mod.MM_ON = True   # 【9】最后一组把关停断言留在了 False
@@ -301,6 +323,37 @@ def main():
     mod._mm_cycle(st)
     check('沪市 10bp 挂', len(mod._SENT) == 1, mod._SENT)
 
+    print('\n【11】做市当日亏损预算')
+    real_record = ORIG_RECORD
+    mod._mm_record = real_record
+    mod._MM_DAY.update({'date': mod._today(), 'rmb': 0.0, 'n': 0, 'stopped': False})
+    # 一轮亏 2000 元（400 张，成本 100 → 出 95），直接击穿 1500 元预算
+    real_record('SHSE.110099', {'px': 100.0, 'vol': 400}, 95.0, '超时')
+    check('亏到预算即停开新仓', mod._MM_DAY.get('stopped') is True, mod._MM_DAY)
+    st = setup(mod, {'SHSE.110030': (100.00, 100.20)})
+    mod._mm_cycle(st)
+    check('停止后不再挂买', len(mod._SENT) == 0, len(mod._SENT))
+    # 换日必须自动清零（账本里只留昨天的记录，重启恢复也不能把昨天的亏损带过来）
+    with open(mod.MM_BOOK, 'w', encoding='utf-8') as fh:
+        fh.write('{"date": "2000-01-01", "rmb": -9999.0}\n')
+    mod._MM_DAY.update({'date': None, 'rmb': -9999.0, 'stopped': True})
+    st = setup(mod, {'SHSE.110031': (100.00, 100.20)})
+    mod._mm_cycle(st)
+    check('换日自动重置预算', mod._MM_DAY.get('stopped') is False and mod._MM_DAY.get('rmb') == 0.0,
+          mod._MM_DAY)
+    check('重置后照常挂买', len(mod._SENT) == 1, mod._SENT)
+
+    # 同日重启必须从账本恢复，不能把已亏的预算忘掉
+    with open(mod.MM_BOOK, 'w', encoding='utf-8') as fh:
+        fh.write('{"date": "%s", "rmb": -1600.0}\n' % mod._today())
+    mod._MM_DAY.update({'date': None, 'rmb': 0.0, 'stopped': False})
+    st = setup(mod, {'SHSE.110032': (100.00, 100.20)})
+    mod._mm_cycle(st)
+    check('重启后恢复当日亏损', abs(float(mod._MM_DAY.get('rmb') or 0) + 1600.0) < 1e-6,
+          mod._MM_DAY)
+    check('恢复后仍在停手状态', mod._MM_DAY.get('stopped') is True, mod._MM_DAY)
+    check('停手时不挂买', len(mod._SENT) == 0, mod._SENT)
+
     print('')
     if FAIL:
         print('有失败项（%d 项失败）' % len(FAIL))
@@ -309,6 +362,8 @@ def main():
         sys.exit(1)
     print('全部通过')
 
+
+ORIG_RECORD = None
 
 if __name__ == '__main__':
     main()
