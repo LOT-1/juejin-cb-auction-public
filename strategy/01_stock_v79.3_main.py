@@ -130,7 +130,7 @@ ADAPT_CACHE = None
 _INTRADAY = {'peak_zt': 0, 'peak_seal': 0.0, 'peak_streak': 0, 'phase': '早盘'}
 
 ACCOUNT_ID = '00000012-0000-4000-8000-000000000012'
-TAG = '**ST-v79.2'
+TAG = '**ST-v79.3'
 _LOG_DIR = os.environ.get('BF01_LOG_DIR') or os.path.join(BASE, 'logs')   # 环境变量仅供测试隔离
 STATE_PATH = os.path.join(_LOG_DIR, 'dp_state_01.json')
 LOG_PATH = os.path.join(_LOG_DIR, 'dp_01.log')
@@ -1383,6 +1383,27 @@ def _risk(state):
     return bool(state.get('halt'))
 
 
+_NOTE_AT = {}
+
+
+def _log_once(key, msg, every=300.0):
+    """同一句话每 every 秒最多打一次。
+
+    12-14 实测：情绪冰点从 09:35 一直挂到 14:30，每 20 秒打一行完全相同的
+    "情绪冰点/45.7分：涨停45 封板率49%，今日不新开"，一天 7000 行日志里
+    九成是它，真正有用的成交/风控行被淹掉。
+    """
+    now = _sec()
+    if now - float(_NOTE_AT.get(key) or 0.0) < every:
+        return
+    _NOTE_AT[key] = now
+    _log(msg)
+
+
+# v79.3（2026-12-14 收盘后）：只改可观测性，不改交易逻辑。
+#   情绪冰点从 09:35 挂到 14:30 时，每 20 秒打一行完全相同的
+#   "今日不新开"，一天 7000 行日志里九成是它，成交/风控行被淹。
+#   现在这三类闸门口令按内容节流（每 5 分钟最多一次），其余不动。
 def _entry_cycle(temp, state):
     if _hm() >= BUY_CUTOFF_HM:
         return
@@ -1397,16 +1418,16 @@ def _entry_cycle(temp, state):
     budget = _budget(temp)
     if not budget['active']:
         if budget.get('label') == '指数闸关':
-            _log('指数闸关：{}，今日不新开；已有仓位只做卖出/止损'.format(
+            _log_once('idx_gate', '指数闸关：{}，今日不新开；已有仓位只做卖出/止损'.format(
                 budget.get('index_detail', '')))
             _save(index_ok=False, index_detail=budget.get('index_detail', ''))
         else:
-            _log('情绪{}/{}分：涨停{} 封板率{:.0%}，今日不新开'.format(
+            _log_once('sent_gate', '情绪{}/{}分：涨停{} 封板率{:.0%}，今日不新开'.format(
                 budget['label'], budget['score'], temp.get('zt', 0), temp.get('seal_rate', 0.0)))
         return
     guard = _intraday_guard(temp)
     if not guard['ok']:
-        _log('盘中情绪拐点：{}，只卖不买'.format(guard['label']))
+        _log_once('guard', '盘中情绪拐点：{}，只卖不买'.format(guard['label']))
         return
     _save(index_ok=True, index_detail=_index_gate()[1])
     max_pos = min(int(budget['max_pos']), MAX_POS)

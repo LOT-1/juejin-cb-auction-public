@@ -8,6 +8,16 @@
    本身被逆向选择打死（-7.58bp/轮，价格口径），费率下调救不回来。A 段回测
    原按"万0.5 往返 1bp"，与真实往返 2bp 只差 1bp/笔，结论不变。
 
+v19.9（2026-12-14 收盘后）：从"调参数"转到"改结构"。
+   ① 参数热加载：改 logs\cb2_params.json，30 秒内生效，不再盘中重启。
+      今天重启 6 次，换来 2 只孤儿持仓、4 张废单、3 笔 -40bp 级止损（13:37/13:44 那四笔
+      占全天亏损的 63%）——这些损失全是"重启瞬间本地状态与柜台对不上"，与策略无关。
+   ② 单券熔断：同一只券当日满 3 轮且累计 ≤ -25bp，收盘前不再碰。
+   ③ 波动闸：最近 60 秒中价振幅 > 60bp 不接。H 段 12 组（bt_mm_tick6.py）里唯一稳定
+      的改善就是这一条（-5.45 → -5.12bp）；动量过滤、抬价、冷静过滤全部无效或更差。
+   ④ 自适应仓位：近 20 轮均值 <-10bp 仓位 ×0.5、<-4bp ×0.8、>+4bp ×1.3。
+      只变小、不停手 —— 停手就等于回到用户说的"没有持续交易"。
+
 v19.8（2026-12-14 收盘后）：拿当日 81 轮实测账本反推参数，不再凭回测。
    14:14 后的 v19.7 已经转正：49 轮 +0.61bp/轮、胜率 63.3%、合计 -2.16 元
    （13:18-14:14 旧逻辑是 32 轮 -8.52bp、胜率 28.1%、-126.87 元）。
@@ -398,7 +408,7 @@ if BASE not in sys.path:
     sys.path.insert(0, BASE)
 
 ACCOUNT_ID = '00000011-0000-4000-8000-000000000011'
-TAG = '***ST-v19.8'
+TAG = '***ST-v19.9'
 LOG_DIR = os.environ.get('CB2_LOG_DIR') or os.path.join(BASE, 'logs')   # 环境变量仅供测试隔离
 STATE_PATH = os.path.join(LOG_DIR, 'cb2_v14_state.json')
 CACHE_PATH = os.path.join(LOG_DIR, 'cb2_daily_v9.json')
@@ -571,6 +581,15 @@ MM_PACE_SEC = 6             # v19.7：两批新买单的间隔 6 秒，只为防
 MM_ROUNDS = 420             # v19.7：360 → 420 轮/日
 MM_HOURLY = 90              # v19.8：60 → 90。14:14-15:00 实测单轮已转正（+0.61bp、胜率63%），
 #                             真正的瓶颈是"柜台常驻单数量"，不是预算，放开到约 1.5 轮/分。
+MM_VOL_CAP = 60.0           # v19.9 新增：60 秒中价振幅超过 60bp 不接。
+#                             H 段（bt_mm_tick6.py）12 组里唯一稳定的改善就是这一条：
+#                             加波动闸 -5.45 → -5.12bp，其余（动量、冷静、抬价）全部无效或更差。
+MM_BAN_ROUNDS = 3           # v19.9 新增：同一只券当日满 3 轮
+MM_BAN_BP = -25.0           # v19.9 新增：且累计亏 25bp 以上 → 当日拉黑。
+#                             今日 81 轮里 SZSE.127053 做了 6 轮 -22.23 元、123213 3 轮 -19.68 元，
+#                             这类券反复回去就是送钱。
+MM_ADAPT = True             # v19.9 新增：滚动 20 轮期望决定仓位倍率（0.5/0.8/1.0/1.3）
+MM_PARAMS = os.path.join(LOG_DIR, 'cb2_params.json')   # v19.9 新增：参数热加载文件
 MM_DAY_STOP = -1500.0       # v19.6：做市当日累计亏损（元）触及即停止开新仓
 MM_START = 9 * 60 + 33      # 09:33 起（A 段 09:31 清仓完，避免抢同一批低开券）
 MM_END = 14 * 60 + 48
@@ -1996,6 +2015,56 @@ def _mm_calibrate():
              med, len(rows), MM_W * 100, MM_MAX, MM_ROUNDS, MM_DAY_STOP))
 
 
+_MM_HOT = {'ts': 0.0, 'mtime': 0.0}
+_MM_SYM = {}      # sym -> [轮数, 累计bp]，当日累计，用于单券熔断
+_MM_HIST = []     # 当日最近 20 轮的 bp，用于自适应仓位
+
+
+def _mm_reload():
+    """v19.9 参数热加载：改 logs\\cb2_params.json 即生效，不再盘中重启。
+
+    2026-12-14 一天重启了 6 次，代价是 2 只孤儿持仓、4 张废单、3 笔 -40bp
+    级止损（13:37 与 13:44 那四笔占全天亏损的 63%）。根因都是"重启瞬间
+    柜台委托与本地状态对不上"，而重启只是为了加载新参数。热加载把这条路径去掉。
+    """
+    import os as _os
+    import time as _t
+    now = _t.time()
+    if now - float(_MM_HOT.get('ts') or 0) < 30.0:
+        return
+    _MM_HOT['ts'] = now
+    try:
+        mt = _os.path.getmtime(MM_PARAMS)
+    except Exception:
+        return
+    if mt <= float(_MM_HOT.get('mtime') or 0):
+        return
+    _MM_HOT['mtime'] = mt
+    try:
+        with open(MM_PARAMS, encoding='utf-8') as fh:
+            cfg = json.load(fh)
+    except Exception as exc:
+        _log('v19.9 参数文件读不了，沿用当前值：{}'.format(exc))
+        return
+    g = globals()
+    done = []
+    for k, v in (cfg or {}).items():
+        if not k.startswith('MM_') or k in ('MM_BOOK', 'MM_PARAMS', 'MM_FEE_BP'):
+            continue
+        if k not in g:
+            continue
+        old = g[k]
+        try:
+            new = bool(v) if isinstance(old, bool) else type(old)(v)
+        except Exception:
+            continue
+        if new != old:
+            g[k] = new
+            done.append('{} {}->{}'.format(k, old, new))
+    if done:
+        _log('v19.9 参数热加载：' + '；'.join(done))
+
+
 def _mm_day_restore():
     """v19.6：从账本恢复当日做市累计盈亏。
 
@@ -2017,8 +2086,16 @@ def _mm_day_restore():
                     continue
                 rmb += float(rec.get('rmb') or 0.0)
                 n += 1
+                _bp = float(rec.get('bp') or 0.0)
+                _sy = rec.get('sym') or ''
+                if _sy:
+                    a = _MM_SYM.setdefault(_sy, [0, 0.0])
+                    a[0] += 1
+                    a[1] += _bp
+                _MM_HIST.append(_bp)
     except Exception:
         pass
+    del _MM_HIST[:-20]
     _MM_DAY.update({'date': _today(), 'rmb': rmb, 'n': n,
                     'stopped': rmb <= MM_DAY_STOP})
 
@@ -2043,6 +2120,8 @@ def _mm_state(state):
     mm.setdefault('eligible', 0)
     mm.setdefault('hour', -1)
     mm.setdefault('hn', 0)
+    mm.setdefault('mid', {})
+    mm.setdefault('scale', 1.0)
     return mm
 
 
@@ -2124,6 +2203,15 @@ def _mm_record(sym, e_pos, exit_px, why):
                'why': why}
         with open(MM_BOOK, 'a', encoding='utf-8') as fh:
             fh.write(json.dumps(rec, ensure_ascii=False) + '\n')
+        # v19.9：单券累计 + 滚动窗口。熔断与自适应都读这两个内存量。
+        a = _MM_SYM.setdefault(sym, [0, 0.0])
+        a[0] += 1
+        a[1] += float(rec['bp'])
+        _MM_HIST.append(float(rec['bp']))
+        del _MM_HIST[:-20]
+        if a[0] >= MM_BAN_ROUNDS and a[1] <= MM_BAN_BP:
+            _log('v19.9 单券熔断 {}：今日 {} 轮累计 {:+.1f}bp，收盘前不再碰'.format(
+                sym, a[0], a[1]))
     except Exception as exc:
         _log('v18.4 做市明细写入失败：{}'.format(exc))
 
@@ -2161,10 +2249,15 @@ def _mm_cycle(state):
     """
     if not MM_ON:
         return
+    _mm_reload()
     mm = _mm_state(state)
     pos_all = _positions()
     # v19.6：B 段网格占用的券全段不碰，避免两套逻辑互相污染持仓表
     grid_busy = set(((state.get('grid') or {}).get('pos') or {}).keys())
+    # v19.9：记 60 秒中价振幅。3 秒采样一次、留 25 个点（75 秒窗口），
+    # 24 只券约 600 个数，开销可以忽略。
+    _now_s = _sec()
+    _mids = mm.setdefault('mid', {})
 
     # v18.5：全池扫描 20 秒一次，本轮的行情只查"盯盘 + 持仓 + 在挂"这一个并集，
     # 一次 current 就够（12~20 只，约 20ms）。原来持仓和卖腿各查一遍、买腿再查全池，
@@ -2180,6 +2273,23 @@ def _mm_cycle(state):
     except Exception as exc:
         _log('v18.4 做市快照失败（本轮跳过）：{}'.format(exc))
         return
+
+    # v19.9：把中价写进 60 秒窗口（每只券 3 秒最多一个点，留 25 个）。
+    # 快照里 bp0/ap0 都可能为 0（停牌、集合竞价），只用两边都有值的时候。
+    for _sym, _q in (qs or {}).items():
+        try:
+            _b, _a = _book(_q)
+            _b, _a = _quote_num(_b), _quote_num(_a)
+            if _b <= 0 or _a <= 0:
+                continue
+            _m = (_a + _b) / 2.0
+            _h = _mids.setdefault(_sym, [])
+            if _h and _now_s - float(_h[-1][0]) < 3.0:
+                continue
+            _h.append([_now_s, _m])
+            del _h[:-25]
+        except Exception:
+            continue
 
     # ---- 0 成交识别：买单消失且账户出现该券 = 买到了 ----
     for sym in list(mm['buy'].keys()):
@@ -2322,10 +2432,30 @@ def _mm_cycle(state):
     # v19.6：B 段网格的持仓/待成交券一律不碰。否则网格买进来时会把 MM 的买单
     # 误判为"成交"，两套逻辑互相污染持仓表。
     grid_busy = set(((state.get('grid') or {}).get('pos') or {}).keys())
+    # v19.9：滚动 20 轮期望决定仓位倍率。不做"停手"，只做"变小"——
+    # 用户的硬要求是开市就必须一直有单，停手等于回到"没有持续交易"。
+    scale = 1.0
+    if MM_ADAPT and len(_MM_HIST) >= 8:
+        avg_bp = sum(_MM_HIST) / float(len(_MM_HIST))
+        if avg_bp < -10.0:
+            scale = 0.5
+        elif avg_bp < -4.0:
+            scale = 0.8
+        elif avg_bp > 4.0:
+            scale = 1.3
+    if abs(scale - float(mm.get('scale') or 1.0)) > 1e-9:
+        mm['scale'] = scale
+        _log('v19.9 自适应仓位倍率 {}（近 {} 轮均值 {:+.1f}bp）'.format(
+            scale, len(_MM_HIST), sum(_MM_HIST) / max(1.0, len(_MM_HIST))))
     picks = []
+    banned = 0
     for sym in watch:
         if sym in mm['pos'] or sym in mm['buy'] or sym in pos_all or sym in grid_busy:
             continue
+        _a = _MM_SYM.get(sym)
+        if _a and _a[0] >= MM_BAN_ROUNDS and _a[1] <= MM_BAN_BP:
+            banned += 1
+            continue            # v19.9 单券熔断：这只今天已经证明吃不动
         bid, ask = _book(qs.get(sym) or {})
         bid, ask = _quote_num(bid), _quote_num(ask)
         if bid <= 0 or ask <= bid:
@@ -2335,8 +2465,17 @@ def _mm_cycle(state):
         sp = (ask - bid) / bid
         # 门槛在扫描时已经算过一遍，这里按名单上的值复核（盘口会动）。
         need_bp = float((mm.get('need') or {}).get(sym) or _mm_need_bp(sym))
-        if need_bp - 1e-6 <= sp * 1e4 <= MM_SPREAD_CAP:
-            picks.append((sym, bid, ask, sp, need_bp))
+        if not (need_bp - 1e-6 <= sp * 1e4 <= MM_SPREAD_CAP):
+            continue
+        # v19.9 波动闸：最近 60 秒中价被砸出 60bp 振幅的券不接。
+        _h = _mids.get(sym) or []
+        if len(_h) >= 5:
+            _vs = [x[1] for x in _h if _now_s - x[0] <= 62.0]
+            if len(_vs) >= 5:
+                _lo, _hi2 = min(_vs), max(_vs)
+                if _lo > 0 and (_hi2 - _lo) / _lo * 1e4 > MM_VOL_CAP:
+                    continue
+        picks.append((sym, bid, ask, sp, need_bp))
     # v19.7：不再按"价差最宽"排序。watch 名单已是流动性降序，顺着用就是
     # "最活跃且价差够成本"的券，成交率比挑最宽的券高得多。
     if not picks:
@@ -2347,7 +2486,7 @@ def _mm_cycle(state):
         lift_px = _floor_px(bid + MM_LIFT_TICK * 0.001)
         if ask_now > 0 and lift_px >= ask_now:
             continue                 # 抬过头就成主动买单了，不做
-        vol = _lot_volume(nav, MM_W, bid)
+        vol = _lot_volume(nav, MM_W * scale, bid)
         if vol < 10:
             continue
         if _mm_post(sym, vol, lift_px, 'B', state, mm['buy'], '买', sp):
