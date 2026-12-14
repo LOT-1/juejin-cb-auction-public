@@ -128,12 +128,12 @@ def main():
              getattr(mod, 'AUC_MODE', 'MISSING')))
 
     print('\n【1】版本与时点')
-    check('版本号 v19.5', mod.TAG in ('***ST-v19.8', '***ST-v19.7', '***ST-v19.6'), mod.TAG)
+    check('版本号 v19.5', mod.TAG in ('***ST-v20.3', '***ST-v20.2', '***ST-v20.1', '***ST-v20.0', '***ST-v19.9', '***ST-v19.8', '***ST-v19.7', '***ST-v19.6'), mod.TAG)
     check('SEND_AT = 09:24:52', mod.SEND_AT == 9 * 3600 + 24 * 60 + 52, mod.SEND_AT)
     check('CANCEL_AT = 09:30:30', mod.CANCEL_AT == 9 * 3600 + 30 * 60 + 30, mod.CANCEL_AT)
     check('撤单晚于 09:30 连续竞价', mod.CANCEL_AT > 9 * 3600 + 30 * 60)
     check('撤单早于 09:31 出场', mod.CANCEL_AT < 9 * 3600 + 31 * 60)
-    check('EXIT_HM = 09:31', mod.EXIT_HM == 9 * 60 + 31, mod.EXIT_HM)
+    check('EXIT_HM = 10:00（v20.3）', mod.EXIT_HM == 10 * 60, mod.EXIT_HM)
     check('AUC_MODE 开启', getattr(mod, 'AUC_MODE', False) is True)
 
     print('\n【2】竞价快照：price 恒等于昨收，靠盘口中价选券')

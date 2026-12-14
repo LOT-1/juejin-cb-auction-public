@@ -13,7 +13,7 @@ from gm.api import set_token
 
 set_token('REDACTED_EMGM_TOKEN')
 
-PATH = r'C:\Users\user\.emgm3\projects\00000004-0000-4000-8000-000000000004\main.py'
+PATH = r'C:\Users\user\.emgm3\projects\d146b370-eebe-11f1-88b4-522e91f599ba\main.py'
 spec = importlib.util.spec_from_file_location('strat6', PATH)
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)

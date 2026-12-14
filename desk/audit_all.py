@@ -41,7 +41,7 @@ def consts(path):
 # ---------- 02 转债盘 ----------
 try:
     c2, t2, s2 = consts(MAIN02)
-    ck(c2.get("TAG") == "***ST-v20.1", "02 TAG", str(c2.get("TAG")))
+    ck(c2.get("TAG") == "***ST-v20.3", "02 TAG", str(c2.get("TAG")))
     exp = {
         "SEND_AT": 9 * 3600 + 24 * 60 + 52,
         "SEND_LAST": 9 * 3600 + 31 * 60 + 30,
@@ -50,7 +50,7 @@ try:
         "PLAN_B_AT": 9 * 3600 + 31 * 60 + 30,
         "PLAN_B_CANCEL": 9 * 3600 + 34 * 60,
         "DONE_HM": 11 * 60 + 29,
-        "EXIT_HM": 9 * 60 + 31,
+        "EXIT_HM": 10 * 60,
         "LOOP_END": 14 * 60 + 55,
         "SR_END": 11 * 60 + 20,
         # v19.5：B 段开网 13:05 -> 09:35、门槛 5.5% -> 6.5%（bt_grid_allday2.py）
@@ -80,11 +80,10 @@ try:
         "MM_ADAPT": True,
         # v20.0：盘口失衡硬闸（I/M 段唯一单调有效的信号）
         "MM_OBI_MIN": 0.25,
-        # v20.1：仓位模型修正（核心 5 只、单票上限 45%）+ 竞价闸对齐回测口径
-        "MAX_ORDERS": 5,
+        # v20.2：只数开关是 ORDERS（_sizing 的 n=min(...,ORDERS)），6→5
+        "ORDERS": 5,
         "MAX_W_SINGLE": 0.45,
         "AUC_SOFT": -0.004,
-        "ORDERS": 6,
     }
     bad = [k for k, v in exp.items() if c2.get(k) != v]
     ck(not bad, "02 时刻常量", "全部匹配" if not bad else "不符: " + ",".join(bad))
@@ -108,8 +107,18 @@ try:
     has_score = "def _rank_cands" in s2 and "_rank_cands(rows, uni)" in s2
     ck(has_score, "02 v20.1 复合分接线", "函数=%s 调用=%s" % (
         "def _rank_cands" in s2, "_rank_cands(rows, uni)" in s2))
+    # v20.2：分仓口径必须唯一。历史上 _sized_weights（核心N+卫星）从未接线，
+    # 却让基于它做的整轮推演得出反向结论，v20.2 已删除。这里锁死不许回潮。
+    import re as _re
+    dead = [n for n in ('_sized_weights', '_unit_weight', '_tilt_weights') if ('def ' + n) in s2]
+    # 常量要看"定义行"是否存在，不能按子串——注释里提到过也会误判
+    dead += [c for c in ('MAX_ORDERS', 'MAX_SAT', 'W_SAT', 'MAX_NAMES')
+             if _re.search(r'^' + c + r'\s*=', s2, _re.M)]
+    one_path = ("w = min(MAX_EXPOSURE / len(picks), MAX_W_SINGLE)" in s2)
+    ck(not dead and one_path, "02 v20.2 分仓口径唯一",
+       "死代码=%s 唯一路径=%s" % (dead or '无', one_path))
     ck(c2.get("MAX_EXPOSURE") == 0.90, "02 敞口上限", str(c2.get("MAX_EXPOSURE")))
-    ck(c2.get("ORDERS") == 6, "02 单数上限", str(c2.get("ORDERS")))
+    ck(c2.get("ORDERS") == 5, "02 单数上限", str(c2.get("ORDERS")))
     # 空跑守卫：_manage_exits 里 state['algo']=True 必须在 DONE_HM 判断之内
     fn = None
     for n in ast.walk(t2):
@@ -145,7 +154,7 @@ try:
         accs = list(accs.values())
     ck(len(accs) == 2, "账户数量", "%d 个" % len(accs))
     tags = {str(a.get("tag")) for a in accs}
-    ck(tags == {"**ST-v79.3", "***ST-v20.1"}, "账户版本闸", " / ".join(sorted(tags)))
+    ck(tags == {"**ST-v79.3", "***ST-v20.3"}, "账户版本闸", " / ".join(sorted(tags)))
     req = ["name", "key", "id", "sid", "tag", "project", "state", "heartbeat", "log"]
     miss = [k for k in req if any(k not in a for a in accs)]
     ck(not miss, "账户字段完整", "齐全" if not miss else "缺 " + ",".join(miss))
@@ -217,3 +226,4 @@ for good, name, detail in rows:
 print("=" * 62)
 print("共 %d 项，通过 %d，失败 %d" % (len(rows), ok, len(rows) - ok))
 sys.exit(0 if ok == len(rows) else 1)
+

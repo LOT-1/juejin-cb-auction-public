@@ -1,0 +1,50 @@
+顶层函数 63 个，模块级常量 114 个
+
+=== 从未被读取的函数（真·死代码）===
+  L1039   _unit_weight
+  L1061   _sized_weights
+  L1794   _basket_ret
+  L2764   init
+  L2802   on_order_status
+
+=== 从未被读取的常量 ===
+  L426    MAX_NAMES
+  L441    FALLBACK_NAMES
+  L442    FALLBACK_WEIGHT
+  L470    FALLBACK_HI
+  L471    HOLD_THR
+  L478    HOLD_HM
+  L493    AUC_AT
+  L505    AUC_DRIFT_CAP
+  L1121   _PLAN_HOLD
+
+=== 只被调用一次的函数（通常是入口，异常单薄则需复核）===
+  L768    _trading_day
+  L826    _write_json
+  L852    _is_td
+  L860    _prev_trading_day
+  L976    _sizing
+  L1003   _rank_cands
+  L1095   _tilt_weights
+  L1124   _plan
+  L1314   _cancel_all_open
+  L1584   _counter_sell_fill
+  L1815   _exit_deadline
+  L1832   _exit_cycle
+  L1868   _grid_cycle
+  L2009   _mm_calibrate
+  L2044   _mm_reload
+  L2089   _mm_day_restore
+  L2127   _mm_state
+  L2157   _mm_refresh
+  L2266   _mm_obi
+  L2296   _mm_cycle
+  L2686   _sr_cycle
+
+=== 主链路口径核对 ===
+  _rank_cands 被调用          OK
+  _sized_weights 被调用       未接线 ←
+  _unit_weight 被调用         未接线 ←
+  _tilt_weights 被调用        OK
+  _plan 被调用                OK
+  _mm_obi 被调用              OK
