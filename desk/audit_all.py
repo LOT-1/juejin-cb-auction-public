@@ -41,7 +41,7 @@ def consts(path):
 # ---------- 02 转债盘 ----------
 try:
     c2, t2, s2 = consts(MAIN02)
-    ck(c2.get("TAG") == "***ST-v20.3", "02 TAG", str(c2.get("TAG")))
+    ck(c2.get("TAG") == "***ST-v20.4", "02 TAG", str(c2.get("TAG")))
     exp = {
         "SEND_AT": 9 * 3600 + 24 * 60 + 52,
         "SEND_LAST": 9 * 3600 + 31 * 60 + 30,
@@ -50,7 +50,7 @@ try:
         "PLAN_B_AT": 9 * 3600 + 31 * 60 + 30,
         "PLAN_B_CANCEL": 9 * 3600 + 34 * 60,
         "DONE_HM": 11 * 60 + 29,
-        "EXIT_HM": 10 * 60,
+        "EXIT_HM": 10 * 60 + 30,
         "LOOP_END": 14 * 60 + 55,
         "SR_END": 11 * 60 + 20,
         # v19.5：B 段开网 13:05 -> 09:35、门槛 5.5% -> 6.5%（bt_grid_allday2.py）
@@ -154,7 +154,7 @@ try:
         accs = list(accs.values())
     ck(len(accs) == 2, "账户数量", "%d 个" % len(accs))
     tags = {str(a.get("tag")) for a in accs}
-    ck(tags == {"**ST-v79.3", "***ST-v20.3"}, "账户版本闸", " / ".join(sorted(tags)))
+    ck(tags == {"**ST-v79.3", "***ST-v20.4"}, "账户版本闸", " / ".join(sorted(tags)))
     req = ["name", "key", "id", "sid", "tag", "project", "state", "heartbeat", "log"]
     miss = [k for k in req if any(k not in a for a in accs)]
     ck(not miss, "账户字段完整", "齐全" if not miss else "缺 " + ",".join(miss))
