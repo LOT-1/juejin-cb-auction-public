@@ -180,6 +180,9 @@ def main():
     print('\n【3】单券熔断')
     mod._MM_SYM.clear()
     mod._MM_SYM['SHSE.110099'] = [3, -30.0]
+    # 先把当日预算标记成"已恢复"，否则第一次 _mm_cycle 会走 _mm_day_restore
+    # 把刚设好的单券统计清空（换日重建是 v19.9 的正确行为，这里只是绕开它）
+    mod._MM_DAY.update({'date': mod._today(), 'rmb': 0.0, 'n': 0, 'stopped': False})
     books = {'SHSE.110099': (100.00, 100.11), 'SHSE.110098': (100.00, 100.11)}
     st = setup(mod, books)
     st['mm'] = {'date': mod._today(), 'pos': {}, 'buy': {}, 'sell': {},
