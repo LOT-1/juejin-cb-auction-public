@@ -2365,6 +2365,32 @@ def _manage_exits():
         except Exception as exc:
             _log('v19.7 启动清理失败：{}'.format(exc))
         try:
+            # v19.7：孤儿持仓归位。柜台上有、而 positions / mm.pos / grid.pos 都不认识的券，
+            # 相当于没人负责卖（14:31 preflight 就抓到 2 只）。按当前价补登记进 positions，
+            # 交给 _exit_cycle：已经过了 09:31 出场线，会按买一价直接卖掉。
+            live = _positions()
+            known = (set((state.get('positions') or {}).keys())
+                     | set(((state.get('mm') or {}).get('pos') or {}).keys())
+                     | set(((state.get('grid') or {}).get('pos') or {}).keys()))
+            adopted = []
+            if live:
+                ents = state.setdefault('positions', {})
+                for sym, p in live.items():
+                    if sym in known or sym in ents:
+                        continue
+                    px = (_quote_num(p.get('vwap')) or _quote_num(p.get('price'))
+                          or _quote_num(p.get('last_price')))
+                    if px <= 0:
+                        continue
+                    ents[sym] = {'kind': 'orphan', 'entry': px, 'stop': STOP_LOSS,
+                                 'peak': px, 'note': '启动补登记', 'w': 0.0}
+                    adopted.append(sym)
+                if adopted:
+                    _save(state)
+                    _log('v19.7 孤儿持仓补登记 {} 只：{}'.format(len(adopted), ','.join(adopted)))
+        except Exception as exc:
+            _log('v19.7 孤儿持仓补登记失败：{}'.format(exc))
+        try:
             _mm_calibrate()
         except Exception as exc:
             _log('v18.4 做市校准失败（用默认参数）：{}'.format(exc))
