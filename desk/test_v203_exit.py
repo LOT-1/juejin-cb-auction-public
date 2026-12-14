@@ -1,5 +1,5 @@
 # coding=utf-8
-"""v20.3：出场时点与止损宽度的回归测试
+"""v20.3/v20.4：出场时点与止损宽度的回归测试
 
 这两条是 A 段收益的两根支柱，且都极容易被"优化"回去：
   1) 出场 09:31 → 10:00：单笔 +59.7bp → +110.7bp（98 日 441 笔）
@@ -28,12 +28,12 @@ def main():
             print('  FAIL %s  %s' % (name, detail))
 
     print('【1】时点')
-    check('EXIT_HM = 10:00', mod.EXIT_HM == 10 * 60, mod.EXIT_HM)
+    check('EXIT_HM = 10:30（v20.4 饱和点）', mod.EXIT_HM == 10 * 60 + 30, mod.EXIT_HM)
     check('早于 DONE_HM(11:29)', mod.EXIT_HM < mod.DONE_HM, (mod.EXIT_HM, mod.DONE_HM))
     check('晚于撤单线 09:30:30', mod.CANCEL_AT < mod.EXIT_HM * 60, (mod.CANCEL_AT, mod.EXIT_HM))
-    # v20.3 起 A 段持仓覆盖 09:33-10:00，与做市/网格并行。这是刻意设计：
-    # 做市只用自己 2% 的额度、只卖自己的持仓；网格在 10:00 前可能因现金不足不触发，
-    # 代价可接受（网格是少数深跌日才用的网），换来 A 段单笔从 +59.7bp 到 +110.7bp。
+    # v20.4 起 A 段持仓覆盖 09:33-10:30，与做市/网格并行。这是刻意设计：
+    # 做市只用自己 2% 的额度、只卖自己的持仓；网格在 10:30 前会因现金不足不触发，
+    # 代价可接受（网格是少数深跌日才用的网），换来 A 段单笔从 +59.7bp 到 +134.7bp。
     check('跨过做市起点 09:33（并行）', mod.EXIT_HM > mod.MM_START, (mod.EXIT_HM, mod.MM_START))
     check('跨过网格起点 09:35（并行）', mod.EXIT_HM > mod.GRID_START, (mod.EXIT_HM, mod.GRID_START))
 

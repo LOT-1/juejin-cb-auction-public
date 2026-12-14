@@ -109,7 +109,7 @@ def main():
     mod = load()
     print('TAG=%s' % mod.TAG)
     print('\n【1】出场与完成线')
-    check('EXIT_HM = 10:00（v20.3）', mod.EXIT_HM == 10 * 60, mod.EXIT_HM)
+    check('EXIT_HM = 10:30（v20.4）', mod.EXIT_HM == 10 * 60 + 30, mod.EXIT_HM)
     check('DONE_HM = 11:29', mod.DONE_HM == 11 * 60 + 29, mod.DONE_HM)
     check('EXIT_HM 早于 DONE_HM', mod.EXIT_HM < mod.DONE_HM)
 
