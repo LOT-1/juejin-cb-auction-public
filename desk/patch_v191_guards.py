@@ -13,7 +13,7 @@ assert s.count(anchor) == 1
 block = anchor + '''    # v19.1 数值闸：常量在不在之外，还要守数值。2026-12-11 的 8 笔单全部在
     # 09:23:30 发出、09:25:01 被柜台撤掉（状态 5、成交 0），所以发送时点必须 >= 09:30:00。
     try:
-        with open(r"C:\\Users\\27939\\.emgm3\\projects\\00000001-0000-4000-8000-000000000001\\main.py",
+        with open(r"C:\\Users\\user\\.emgm3\\projects\\00000001-0000-4000-8000-000000000001\\main.py",
                   "r", encoding="utf-8") as fh:
             _c2 = fh.read()
         _bad = []

@@ -1,7 +1,40 @@
 # coding=utf-8
 """02 可转债 v17.3 · 集合竞价挂限价单买入，09:31 卖出
 
-!! 费率校正（2026-12-12，**覆盖本文件所有历史收益数字**）!!
+!! 费率校正 2（2026-12-14，券商官方表，覆盖本文件此前所有费率假设）!!
+   券商《客户证券交易佣金调整表》：沪市转债 0.1‰/边 = 1bp（最低 1 元/笔）；
+   深市转债 0.1‰/边 = 1bp（无最低）。旧模型"沪 2bp / 深 10bp"作废。
+   影响：做市门槛统一为 max(8bp, 4+2×1)=8bp，深市不再被 24bp 挡住；但做市
+   本身被逆向选择打死（-7.58bp/轮，价格口径），费率下调救不回来。A 段回测
+   原按"万0.5 往返 1bp"，与真实往返 2bp 只差 1bp/笔，结论不变。
+
+v19.4（2026-12-14）：三处工程修正，不改信号。
+   ① 卖出成交价改用柜台 filled_vwap 落账。此前拿不到成交回报时按卖单限价
+      估算，12-14 两笔分别低估 23.6bp / 25.1bp，净值对但 evolution 样本被污染。
+   ② 空仓时"柜台连续 N 次返回空持仓"从每 5 秒一条降到第 3 次 + 每 5 分钟一条
+      （日均约 1.7 万行 → 约 150 行），异常不再被噪声埋掉。
+   ③ 每笔交易落账时记录柜台实收佣金，日报可直接核对真实成本。
+   ④ 12-14 实测发现模拟柜台默认按 万3/边（3.00bp）计费，比券商表贵 3 倍；
+      当日已用 broker-rpcgw 的 /v3/accounts/{id}/commissions 把 01/02 两个仿真
+      账户改成 可转债 0.0001/0.0001、A股 0.0001/0.0011（含卖出印花税 1‰）、
+      基金 0.0001/0.0001，回读核对一致。改完之后柜台 filled_commission 就是
+      真实成本，仿真净值不再虚低。复现/校验：desk\\set_sim_commission.py --verify
+
+v19.5（2026-12-14 午间）：B 段触价网开网时间 13:05 → 09:35、门槛 5.5% → 6.5%，
+   并剔除"开盘已低开超过 0.4% 的券"（A 段 09:24 买过的那批）。
+   依据：desk\\bt_grid_allday2.py，109 日、首次触价、每日≤3 笔、持 10 分钟、
+   1bp/边 + 单边 2bp 滑点、剔除开盘跳空 ≤ -0.4% 的券之后：
+       起点 09:35  6.5%  沪 +62.2bp(t=2.23, 50 笔)  深 +73.1bp(t=2.30, 48 笔)
+       起点 10:00  6.5%  沪 +49.8bp(t=1.92)         深 +35.1bp(t=1.18)
+       起点 13:05  6.5%  沪 +38.8bp(t=1.58)         深 +42.9bp(t=1.39)
+       起点 13:05  5.5%（v19.4 现行）沪 -9.8bp      深 +14.2bp
+   第一版回测（bt_grid_allday.py）没有剔除 A 段重叠，09:35 的优势里有"同一只
+   低开券 09:31 卖出后 09:35 再买一次"的重复下注；剔除后优势仍在且更强，
+   说明它是"开盘急跌后的日内修复"，不是重复下注的假象。
+   6.5% 在三个起点、两个市场全部为正，不是单点拟合；5.5% 只在 09:35 勉强为正。
+   副作用：B 段日均笔数从 1.4 升到约 1.8，且 09:35 起就有事可做。
+
+!! 历史费率校正（2026-12-12，已被上面的官方表覆盖，保留作对照）!!
    此前全部回测用"往返 8bp"。账户实际费率：沪市转债 0.2‰/边=2bp（最低 1 元/笔），
    深市转债 1‰/边=10bp（无最低），深市占候选池 72.8%。按真实费率重算：
        旧 8bp 口径 v17.3 = 年化 +204.8%  ← 虚高 43pp，作废
@@ -335,8 +368,8 @@ BASE = r'C:\Users\user\Doubao\chats\2026-12-03\new-chat-16\quant_sim'
 if BASE not in sys.path:
     sys.path.insert(0, BASE)
 
-ACCOUNT_ID = '00000005-0000-4000-8000-000000000005'
-TAG = '***ST-v19.3'
+ACCOUNT_ID = '00000011-0000-4000-8000-000000000011'
+TAG = '***ST-v19.5'
 LOG_DIR = os.environ.get('CB2_LOG_DIR') or os.path.join(BASE, 'logs')   # 环境变量仅供测试隔离
 STATE_PATH = os.path.join(LOG_DIR, 'cb2_v14_state.json')
 CACHE_PATH = os.path.join(LOG_DIR, 'cb2_daily_v9.json')
@@ -425,7 +458,12 @@ AUC_LIM_PREM = 0.000                 # 实测（v19.3 修正版）：限价 = �
 AUC_DRIFT_CAP = 0.007                # 已弃用：相对估值锚，仅保留常量以免下游引用报错
 SEND_AT = 9 * 3600 + 24 * 60 + 52   # 竞价口径报单时点；回滚见 .bak_20261213_v191pre_v192
 SEND_LAST = 9 * 3600 + 31 * 60 + 30   # 发单截止 09:31:30
-CANCEL_AT = 9 * 3600 + 29 * 60 + 55  # 09:29:55 撤未成交，必须赶在 09:30 连续竞价之前
+CANCEL_AT = 9 * 3600 + 30 * 60 + 30  # 09:30:30 撤未成交。【12-14 首跑实测】柜台不撮合 09:25 集合竞价：
+                                     # 3 笔 09:24:52 报出的单在 09:25:10 全部 status=1（已报、order_id 非空、冻结资金 89.8 万），
+                                     # 09:25 无任何成交；09:30 连续竞价开始后 113703 于 09:30:15 全成 @143.696、
+                                     # 118065 于 09:30:45 部分成交 @135.288。此前的 09:29:55 撤单会把这批单在开盘前全部杀掉，
+                                     # 这正是 12-11 起 02 "只报单不成交"的机械原因，与选券和限价无关。
+                                     # 留 30 秒窗口只吃开盘那一下；更晚的成交已经是"买在高位、6 秒后卖出"，不含回测里的开盘反转。
 CANCEL_LAST = 9 * 3600 + 30 * 60 + 50
 OPEN_READY_MIN = 20          # 至少 20 只出现非零跳空，才认开盘价已落地
 BUY_BUFFER = 0.005           # 限价 = 开盘参考价 × 1.005（保证成交，成交价仍由市场定）
@@ -443,12 +481,20 @@ EXIT_HM = 9 * 60 + 31          # v19.2：10:30 -> 09:31。同一批券 09:31 出
 DONE_HM = 11 * 60 + 29       # v19.0：卖出强制截止线，也是当日完成判定线（出场时点已提前到 10:30）
 # ---- v18.1 全天触价网（B 段）----
 GRID_ON = True
-GRID_X = 0.055              # 相对昨收跌 5.5% 才接（回测最优：沪市 -5.5% 净 +27.2bp/笔）
+GRID_X = 0.065              # v19.5：5.5% → 6.5%。109 日、剔除 A 段重叠后：
+                            #   09:35 起 沪 +62.2bp(t=2.23) 深 +73.1bp(t=2.30)
+                            #   10:00 起 沪 +49.8bp(t=1.92) 深 +35.1bp(t=1.18)
+                            #   13:05 起 沪 +38.8bp(t=1.58) 深 +42.9bp(t=1.39)
+                            # 三个起点、两个市场全为正，说明是"深跌修复"而非单点拟合；
+                            # 5.5% 只在 09:35 勉强正（沪 +39.6 深 +22.3），故抬到 6.5%。
+GRID_GAP_FLOOR = -0.004     # v19.5：开盘就低开 ≤ -0.4% 的券不接（A 段 09:24 已买过的那批）。
+                            # 不加这条，网格会在 09:31 卖出后 09:35 原价再买一次同一只券，
+                            # 等于把 A 段的亏损单加倍；bt_grid_allday2.py 已验证剔除后优势仍在。
 GRID_W = 0.20               # 单笔 20% 仓位
 GRID_MAX = 3                # 日内最多 3 笔、最多 3 只并存
 GRID_HOLD_MIN = 10          # 成交后持 10 分钟
-GRID_START = 13 * 60 + 5     # v18.3：09:35 → 13:05，避开 A 段占用
-GRID_END = 14 * 60 + 40
+GRID_START = 9 * 60 + 35     # v19.5：13:05 → 09:35。开盘急跌后的修复在上午最强，
+GRID_END = 14 * 60 + 40      #   且 A 段 09:31 已清仓，09:35 起网格不会和 A 段抢额度。
 GRID_RETRY = 2              # 同一只券一天最多试 2 次
 GRID_SECONDS = 15           # 轮询间隔（秒）
 # ---- v18.4 做市（MM）：开市期间持续双边报价 ----
@@ -465,11 +511,12 @@ MM_ROUNDS = 100             # 日内最多完成 100 轮
 MM_START = 9 * 60 + 31      # 09:31 之后才开始（避开 A 段 09:30:20 的撤单）
 MM_END = 14 * 60 + 50
 MM_BOOK = os.path.join(LOG_DIR, 'mm_rounds.jsonl')   # 每轮明细，判定做市去留的唯一依据
-# 每边佣金（bp）。沪 0.2‰=2bp 有 1 元最低；深 1‰=10bp 是默认档，谈到万0.5 就改成 0.5。
+# 每边佣金（bp）。2026-12-14 券商《客户证券交易佣金调整表》实测：
+# 沪深转债均 0.1‰/边 = 1bp/边（沪最低 1 元/笔，深无最低）。旧档沪 0.2‰、深 1‰ 已作废。
 MM_TICK_SEC = 0.30          # 做市轮询间隔（实测 6 只券一轮 13ms，留 23 倍余量）
 MM_SCAN_SEC = 20.0          # 全池扫描最短间隔
 MM_WATCH = 12               # 盯盘券数量（一次 current 约 20ms）
-MM_FEE_BP = {'SH': 2.0, 'SZ': 10.0}
+MM_FEE_BP = {'SH': 1.0, 'SZ': 1.0}
 MM_ADVERSE_BP = 4.0         # 两腿逆向选择实测（买 -1.75~-1.95，卖 -2.38）
 PLAN_B_AT = 9 * 3600 + 31 * 60 + 30   # v18.8：Plan B 现场定价 09:31:30
 PLAN_B_CANCEL = 9 * 3600 + 34 * 60  # v18.8：Plan B 撤单 09:34:00
@@ -494,6 +541,7 @@ SR_BOOK = os.path.join(LOG_DIR, 'sr_signals.jsonl')
 
 FAST_SECONDS = 5
 LOOP_END = 14 * 60 + 55
+_EMPTY_LOG = {'ts': 0.0}     # v19.4：空仓日志的闸，上次落日志的时间戳（5 分钟一条）
 CACHE_SIZE = 340           # 扫描池。v16.0：260→340。放宽价格上限后，>160 的债
 #                           在 20 日均额排名里最差到第 328 名，260 会漏掉一部分。
 #                           340 覆盖全部 87 只 >160 的合格债（实测最差排名 328）。
@@ -1345,7 +1393,7 @@ def _auction_phase():
         len(orders), filled, left))
 
 
-def _record_trade(state, symbol, entry, exit_px, reason):
+def _record_trade(state, symbol, entry, exit_px, reason, commission=0.0):
     try:
         cost = float(entry.get('entry') or 0)
         if cost <= 0 or not exit_px:
@@ -1354,12 +1402,50 @@ def _record_trade(state, symbol, entry, exit_px, reason):
         trades.append({
             'date': _today(), 'symbol': symbol, 'module': entry.get('kind', 'auction'),
             'entry': cost, 'exit': float(exit_px), 'ret': float(exit_px) / cost - 1.0,
-            'reason': reason,
+            'reason': reason, 'commission': round(float(commission or 0.0), 2),
         })
         del trades[:-500]
         _save(state)
     except Exception as exc:
         _log('记录交易失败 {}'.format(exc))
+
+
+_ORD_CACHE = {'t': 0.0, 'rows': None}
+
+
+def _counter_sell_fill(sym):
+    """柜台当日该券卖单的真实成交均价与实收佣金；没有成交返回 (0, 0)。
+
+    v19.4：12-14 两笔卖出拿不到成交回报，旧逻辑按卖单限价记账，分别低估
+    23.6bp / 25.1bp（113703 记 141.389、柜台实际 141.716）。get_orders 的
+    filled_vwap 是真值，不能再拿限价猜。
+    """
+    now = time.time()
+    if _ORD_CACHE['rows'] is None or now - float(_ORD_CACHE['t'] or 0) > 5.0:
+        try:
+            _ORD_CACHE['rows'] = get_orders() or []
+        except Exception:
+            _ORD_CACHE['rows'] = []
+        _ORD_CACHE['t'] = now
+    vol = amt = fee = 0.0
+    for o in _ORD_CACHE['rows'] or []:
+        try:
+            if str(o.get('symbol') or '') != sym:
+                continue
+            if int(o.get('side') or 0) != OrderSide_Sell:
+                continue
+            v = float(o.get('filled_volume') or 0)
+            p = float(o.get('filled_vwap') or 0)
+            if v <= 0 or p <= 0:
+                continue
+            vol += v
+            amt += v * p
+            fee += float(o.get('filled_commission') or 0)
+        except Exception:
+            continue
+    if vol <= 0:
+        return 0.0, 0.0
+    return amt / vol, fee
 
 
 def _poll_fills(state):
@@ -1426,14 +1512,17 @@ def _sync(state):
         return
     if not pos and _POS_EMPTY['n'] >= 3:
         # 净值远大于可用资金，说明钱在持仓里、柜台却报了空仓——接口抖动。
-        # 这条日志是留给下一次排查的证据，别再靠猜。
-        try:
-            cash = get_cash(account_id=ACCOUNT_ID) or {}
-            avail = cash.get('available')
-        except Exception:
-            avail = None
-        _log('柜台连续 {} 次返回空持仓，保留本地记录（净值 {:.0f} 可用 {}）'.format(
-            _POS_EMPTY['n'], _nav(), avail))
+        # v19.4：首条 + 之后每 5 分钟一条。原来每 5 秒一条，一天 1.7 万行，
+        # 真正的异常会被埋掉。按时间闸，不按计数（n 一轮会加 2~3）。
+        if time.time() - float(_EMPTY_LOG['ts'] or 0) > 300:
+            _EMPTY_LOG['ts'] = time.time()
+            try:
+                cash = get_cash(account_id=ACCOUNT_ID) or {}
+                avail = cash.get('available')
+            except Exception:
+                avail = None
+            _log('柜台连续 {} 次返回空持仓，保留本地记录（净值 {:.0f} 可用 {}）'.format(
+                _POS_EMPTY['n'], _nav(), avail))
         return
     entries = state.setdefault('positions', {})
     pending_sell = state.setdefault('pending_sell', {})
@@ -1467,10 +1556,17 @@ def _sync(state):
         if time.time() - float(mark.get('ts') or 0) < 20:
             continue
         px = float(mark.get('px') or 0)
-        if px > 0:
+        fill_px, fill_fee = _counter_sell_fill(sym)
+        if fill_px > 0:
+            _record_trade(state, sym, entries[sym], fill_px,
+                          '{}（柜台成交价）'.format(mark.get('reason') or '卖出'),
+                          commission=fill_fee)
+            _log('{} 无成交回报，按柜台 filled_vwap {:.3f} 记入交易（{}，佣金 {:.2f}）'.format(
+                sym, fill_px, mark.get('reason'), fill_fee))
+        elif px > 0:
             _record_trade(state, sym, entries[sym], px,
                           '{}（无回报·按限价估算）'.format(mark.get('reason') or '卖出'))
-            _log('{} 持仓已消失，没有成交回报，按卖单限价 {:.3f} 记入交易（{}）'.format(
+            _log('{} 持仓已消失，柜台也没有成交价，按卖单限价 {:.3f} 记入交易（{}）'.format(
                 sym, px, mark.get('reason')))
         entries.pop(sym, None)
         pending_sell.pop(sym, None)
@@ -1601,12 +1697,13 @@ def _exit_cycle(state):
 def _grid_cycle(state):
     """v18.1 全天触价网：盘中任意时刻跌破 昨收 x (1-GRID_X) 就接一手，持 10 分钟。
 
-    依据（109 日、310 只、含 10bp 滑点）：
-      沪市 -5.5% 只取当日最深 3 笔：1.0 笔/日、单笔净 +27.19bp、年化 +10.7%、回撤 -1.23%
-      -6% 以上更深但机会更少（0.5~0.8 笔/日），-5% 及更浅转负（-13.6bp）
-      深市同条件每笔只剩 +1.06bp —— 1‰ 费率把这段吃干，所以只做沪市
-    这一段不指望它贡献收益，它的作用是让账户在 09:31 之后不再空转：
-    全天有报单、有撤单、有成交。
+    依据（109 日、首次触价、每日≤3 笔、持 10 分钟、1bp/边、单边 2bp 滑点，
+    并剔除"开盘跳空 ≤ -0.4%"的券之后）：
+      起点 09:35、6.5%：沪 +62.2bp(t=2.23)、深 +73.1bp(t=2.30)，日均约 1.8 笔
+      起点 10:00、6.5%：沪 +49.8bp(t=1.92)、深 +35.1bp(t=1.18)
+      起点 13:05、6.5%：沪 +38.8bp(t=1.58)、深 +42.9bp(t=1.39)
+    三个起点、两个市场方向一致，说明是"开盘深跌后的日内修复"，不是单点拟合。
+    早期 v18.1 的"沪 +27.19bp"是"事后挑当日最深 3 只"的含未来信息口径，作废。
     """
     g = state.get('grid') or {}
     if g.get('date') != _today():
@@ -1687,6 +1784,10 @@ def _grid_cycle(state):
         px = _quote_num((q.get(sym) or {}).get('price'))
         if pc <= 0 or px <= 0:
             continue
+        # v19.5：开盘就深低开的券是 A 段的菜，09:31 刚卖完，这里不再接第二次
+        op = _quote_num((q.get(sym) or {}).get('open'))
+        if op > 0 and op <= pc * (1.0 + GRID_GAP_FLOOR):
+            continue
         if px <= pc * (1.0 - GRID_X):
             hits.append((sym, px, pc))
     if not hits:
@@ -1696,6 +1797,18 @@ def _grid_cycle(state):
     for sym, px, pc in hits[:max(0, room)]:
         limit = _floor_px(px * 1.002)
         vol = _lot_volume(nav, GRID_W, limit)
+        # v19.5：A 段若还有未成交的买单占着现金，网格会撞"资金不足"废单，先按可用资金缩量
+        try:
+            avail = float((get_cash(account_id=ACCOUNT_ID) or {}).get('available') or 0.0)
+        except Exception:
+            avail = 0.0
+        if avail > 0 and vol * limit > avail * 0.98:
+            vol = int(avail * 0.98 / (limit * 10.0)) * 10
+            if vol < 10:
+                _log('v19.5 网格跳过 {}：可用资金 {:.0f} 元不足一手'.format(sym, avail))
+                g['tries'][sym] = GRID_RETRY
+                _save(state)
+                continue
         if vol < 10:
             _log('v18.1 网格跳过 {}：{:.3f} 元 20% 仓位不足一手'.format(sym, limit))
             g['tries'][sym] = GRID_RETRY

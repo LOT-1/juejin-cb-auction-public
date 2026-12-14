@@ -162,7 +162,7 @@ def main():
              mod.MM_START // 60, mod.MM_START % 60))
 
     print('\n【0】常量口径')
-    check('版本号 v19.3', mod.TAG in ('***ST-v19.3', '***ST-v19.2'), mod.TAG)
+    check('版本号 v19.5', mod.TAG in ('***ST-v19.5', '***ST-v19.4', '***ST-v19.2'), mod.TAG)
     # v18.6：真 3 秒盘口实测做市净 -7.58bp/轮，生产默认必须是关的
     check('生产默认关闭做市', mod.MM_ON is False, mod.MM_ON)
     check('价差门槛 8bp', abs(mod.MM_MIN_SPREAD - 0.0008) < 1e-12, mod.MM_MIN_SPREAD)
@@ -283,20 +283,20 @@ def main():
     feed([-3.0] * 40)
     check('30 轮中位 -3bp → 关停', mod.MM_ON is False, mod.MM_ON)
 
-    print('\n【10】按市场费率抬门槛（深市默认 1‰ = 10bp/边）')
+    print('\n【10】按市场费率抬门槛（2026-12-14 官方表：沪深均 0.1‰ = 1bp/边）')
     mod.MM_ON = True   # 【9】最后一组把关停断言留在了 False
     mod.MM_W, mod.MM_MAX, mod.MM_MIN_SPREAD = 0.012, 6, 0.0008
-    check('深市门槛常量 10bp', abs(mod.MM_FEE_BP['SZ'] - 10.0) < 1e-9, mod.MM_FEE_BP)
-    check('沪市门槛常量 2bp', abs(mod.MM_FEE_BP['SH'] - 2.0) < 1e-9, mod.MM_FEE_BP)
-    # 深市 10bp 价差：够 8bp 基准，但不够 4+2*10=24bp → 不该挂
+    check('深市门槛常量 1bp', abs(mod.MM_FEE_BP['SZ'] - 1.0) < 1e-9, mod.MM_FEE_BP)
+    check('沪市门槛常量 1bp', abs(mod.MM_FEE_BP['SH'] - 1.0) < 1e-9, mod.MM_FEE_BP)
+    # 深市 10bp 价差：门槛 max(8, 4+2*1)=8 → 该挂
     st = setup(mod, {'SZSE.123001': (100.00, 100.10)})
     mod._mm_cycle(st)
-    check('深市 10bp 不挂', len(mod._SENT) == 0, [(o['symbol'], o['price']) for o in mod._SENT])
-    # 深市 30bp：超过 24bp → 该挂
-    st = setup(mod, {'SZSE.123002': (100.00, 100.30)})
+    check('深市 10bp 挂', len(mod._SENT) == 1, [(o['symbol'], o['price']) for o in mod._SENT])
+    # 深市 7bp：低于 8bp 基准 → 不该挂
+    st = setup(mod, {'SZSE.123002': (100.00, 100.07)})
     mod._mm_cycle(st)
-    check('深市 30bp 挂', len(mod._SENT) == 1, mod._SENT)
-    # 沪市 10bp：门槛 max(8, 4+4)=8 → 该挂
+    check('深市 7bp 不挂', len(mod._SENT) == 0, mod._SENT)
+    # 沪市 10bp：门槛 max(8, 4+2)=8 → 该挂
     st = setup(mod, {'SHSE.110011': (100.00, 100.10)})
     mod._mm_cycle(st)
     check('沪市 10bp 挂', len(mod._SENT) == 1, mod._SENT)

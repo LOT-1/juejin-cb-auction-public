@@ -17,8 +17,8 @@ REPL = [
      "CORE_W = 0.20            # 核心仓位占比（进攻盘只留 20% 打底）\n"),
     ("ACCOUNT_ID = '00000007-0000-4000-8000-000000000007'\nTAG = '***ST'\n",
      "ACCOUNT_ID = '00000006-0000-4000-8000-000000000006'\nTAG = '**ST'\n"),
-    ("STATE_PATH = r'C:\\Users\\27939\\掘金\\logs\\reb_state_starstarstarST.json'\n",
-     "STATE_PATH = r'C:\\Users\\27939\\掘金\\logs\\reb_state_starstarST.json'\n"),
+    ("STATE_PATH = r'C:\\Users\\user\\掘金\\logs\\reb_state_starstarstarST.json'\n",
+     "STATE_PATH = r'C:\\Users\\user\\掘金\\logs\\reb_state_starstarST.json'\n"),
 ]
 
 

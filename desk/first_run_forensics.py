@@ -23,8 +23,8 @@ LOG = os.path.join(BASE, "logs", "starstarstarST.log")
 AUDIT = os.path.join(BASE, "logs", "cb_auction_audit.jsonl")
 STATE = os.path.join(BASE, "logs", "cb2_v14_state.json")
 GW = "http://127.0.0.1:7002/v3/account-trade/orders/"
-AID = "00000005-0000-4000-8000-000000000005"
-TOKEN = "REDACTED_EMGM_TOKEN"
+AID = "00000011-0000-4000-8000-000000000011"
+TOKEN = "REDACTED"
 
 MARK = ("挂单", "成交", "撤单", "零成交", "不发单", "选券", "跳空",
         "跳过", "清仓", "卖出", "拒单", "废单", "halt", "风控")
@@ -92,6 +92,47 @@ def main():
         say("  → 有成交的委托：%d 笔" % len(filled))
     else:
         say("  读不到委托（终端未开或当日无委托）")
+
+    # ---------- 1.5 佣金核验 ----------
+    say("")
+    say("【1.5】佣金核验（券商表：转债 1bp/边；A股 开 1bp、平 11bp 含印花税）")
+    CUT = "2026-12-14T03:05:00"   # 11:05 CST 起账户佣金改为券商表，之前的成交是旧费率
+    if orders:
+        n_chk = 0
+        bad = []
+        for o in orders:
+            vol = float(pick(o, "filled_volume", "filled") or 0)
+            amt = pick(o, "filled_amount")
+            px = pick(o, "filled_vwap", "filled_price", "avg_price")
+            fee = pick(o, "filled_commission", "commission")
+            if vol <= 0 or fee in (None, ""):
+                continue
+            if amt in (None, "") and px not in (None, ""):
+                amt = vol * float(px)
+            if not amt:
+                continue
+            amt = float(amt)
+            bp = float(fee) / amt * 1e4
+            sym = str(pick(o, "symbol", "secu_code") or "")
+            code = sym.split(".")[-1]
+            side = str(pick(o, "side", "order_side") or "")
+            is_cb = code[:2] in ("11", "12")
+            exp = 1.0 if is_cb else (11.0 if side == "2" else 1.0)
+            ts = str(pick(o, "created_at", "created_time") or "")
+            tag = "旧费率" if ts and ts[:19] < CUT else ("符合" if abs(bp - exp) <= 0.2 else "偏差")
+            if tag == "偏差":
+                bad.append((sym, side, bp, exp))
+            n_chk += 1
+            say("  %-14s %s 量%-7.0f 额%11.0f 佣金%8.2f = %5.2fbp 期望%5.2fbp  %s"
+                % (sym, "买" if side == "1" else "卖", vol, amt, float(fee), bp, exp, tag))
+        if n_chk == 0:
+            say("  今日无带佣金的成交，无法核验（等下一笔成交）")
+        elif bad:
+            say("  → !! 有 %d 笔与券商表不符，检查 desk\\set_sim_commission.py --verify" % len(bad))
+        else:
+            say("  → 设置后成交均符合券商表；若全部为旧费率，说明改费率发生在成交之后，属正常")
+    else:
+        say("  无委托可核")
 
     # ---------- 2. 状态文件 ----------
     say("")

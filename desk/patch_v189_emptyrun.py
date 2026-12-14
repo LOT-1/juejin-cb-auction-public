@@ -106,7 +106,7 @@ def patch_tests():
 
 # ---- v18.9 空跑守卫：早退不得写 algo=True ----
 import io as _io
-_src = _io.open(r'C:\\Users\\27939\\.emgm3\\projects\\00000001-0000-4000-8000-000000000001\\main.py',
+_src = _io.open(r'C:\\Users\\user\\.emgm3\\projects\\00000001-0000-4000-8000-000000000001\\main.py',
                 encoding='utf-8').read()
 check('v18.9 空跑守卫（algo 只在 DONE_HM 之后才记）',
       "if _hm() >= DONE_HM:" in _src and "v18.9 早退" in _src, '缺失')

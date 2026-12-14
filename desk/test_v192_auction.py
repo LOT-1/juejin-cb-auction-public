@@ -2,7 +2,7 @@
 """v19.2 集合竞价进场测试。
 
 钉死三件事：
-  1) 时点：09:24:52 报单、09:29:55 撤未成交、09:31 出场；
+  1) 时点：09:24:52 报单、09:30:30 撤未成交、09:31 出场；
   2) 竞价快照下（price 恒等于昨收）必须能用盘口中价算出跳空并选券；
   3) 限价必须是昨收 x 0.996 —— 竞价按单一价撮合，这条限价本身完成「只买跳空券」的筛选。
 
@@ -128,10 +128,11 @@ def main():
              getattr(mod, 'AUC_MODE', 'MISSING')))
 
     print('\n【1】版本与时点')
-    check('版本号 v19.3', mod.TAG == '***ST-v19.3', mod.TAG)
+    check('版本号 v19.5', mod.TAG == '***ST-v19.5', mod.TAG)
     check('SEND_AT = 09:24:52', mod.SEND_AT == 9 * 3600 + 24 * 60 + 52, mod.SEND_AT)
-    check('CANCEL_AT = 09:29:55', mod.CANCEL_AT == 9 * 3600 + 29 * 60 + 55, mod.CANCEL_AT)
-    check('撤单早于 09:30 连续竞价', mod.CANCEL_AT < 9 * 3600 + 30 * 60)
+    check('CANCEL_AT = 09:30:30', mod.CANCEL_AT == 9 * 3600 + 30 * 60 + 30, mod.CANCEL_AT)
+    check('撤单晚于 09:30 连续竞价', mod.CANCEL_AT > 9 * 3600 + 30 * 60)
+    check('撤单早于 09:31 出场', mod.CANCEL_AT < 9 * 3600 + 31 * 60)
     check('EXIT_HM = 09:31', mod.EXIT_HM == 9 * 60 + 31, mod.EXIT_HM)
     check('AUC_MODE 开启', getattr(mod, 'AUC_MODE', False) is True)
 
