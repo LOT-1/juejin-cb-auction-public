@@ -2072,6 +2072,9 @@ def _mm_day_restore():
     等于预算可以靠重启无限刷新。账本是 Append-only 的，直接重算当天。
     """
     rmb, n = 0.0, 0
+    # v19.9：重建前先清空，否则跨日（同进程）会把昨天的单券统计累加进来。
+    _MM_SYM.clear()
+    del _MM_HIST[:]
     try:
         with open(MM_BOOK, 'r', encoding='utf-8') as fh:
             for ln in fh:
