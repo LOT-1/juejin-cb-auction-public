@@ -413,31 +413,33 @@ def check_live_config():
         _bad = []
         if "SEND_AT" not in _c2:
             _bad.append("SEND_AT 未找到")
+        # 期望值只有三处需要同步：main.py、audit_all.py 的 exp、这里。
+        # v20.4 起：出场 10:30、只数 5。改版本时这三处必须一起动，否则本闸会
+        # 每天开盘前误报（v20.2/v20.3/v20.4 都漏过，直到 12-15 才被发现）。
+        _EXIT_EXP = 10 * 60 + 30
+        _ORDERS_EXP = 5
+        _tag = (re.search(r"^TAG\s*=\s*['\"]([^'\"]+)", _src, re.M) or [None, "?"])[1]
         # v19.2：两种进场口径都合法，按 SEND_AT 判断当前是哪一种。
         # 竞价口径下「SEND_AT 落在竞价内」不再是错误，而是设计要求。
         _auc = _c2.get("SEND_AT") == 9 * 3600 + 24 * 60 + 52
-        if _auc:
-            if _c2.get("EXIT_HM") != 9 * 60 + 31:
-                _bad.append("EXIT_HM 不是 09:31")
-            # AUC_SOFT 为负数一元运算，静态读数器取不到，跳过
-        else:
-            if _c2["SEND_AT"] < 9 * 3600 + 30 * 60:
-                _bad.append("SEND_AT=%d 落在集合竞价内，会被柜台撤单" % _c2["SEND_AT"])
-            if _c2.get("EXIT_HM") != 630:
-                _bad.append("EXIT_HM 不是 10:30")
-        if _c2.get("ORDERS") != 6:
-            _bad.append("ORDERS 不是 6")
+        if not _auc and _c2["SEND_AT"] < 9 * 3600 + 30 * 60:
+            _bad.append("SEND_AT=%d 落在集合竞价内，会被柜台撤单" % _c2["SEND_AT"])
+        if _c2.get("EXIT_HM") != _EXIT_EXP:
+            _bad.append("EXIT_HM=%s 不是 %02d:%02d" % (
+                _c2.get("EXIT_HM"), _EXIT_EXP // 60, _EXIT_EXP % 60))
+        if _c2.get("ORDERS") != _ORDERS_EXP:
+            _bad.append("ORDERS=%s 不是 %d" % (_c2.get("ORDERS"), _ORDERS_EXP))
         if not _auc and abs(float(_c2.get("OPEN_CAP", -1)) - 0.003) > 1e-9:
             _bad.append("OPEN_CAP 不是 0.003（限价失去开盘锚）")
         if _bad:
-            say("WARN", "v19.9 数值闸", "；".join(_bad))
+            say("WARN", "02 数值闸", "%s：" % _tag + "；".join(_bad))
         else:
-            say("OK", "v19.9 数值闸",
-                "竞价进场 09:24:52 / 限价=昨收x1.000 / 撤单 09:30:30 / 出场 09:31 / 6 只 全部在位"
-                if _auc else
-                "发送 09:30:05 / 出场 10:30 / 6 只 / 开盘锚 0.3% 全部在位")
+            say("OK", "02 数值闸",
+                ("%s / 竞价进场 09:24:52 / 限价=昨收x1.000 / 撤单 09:30:30 / 出场 %02d:%02d / %d 只"
+                 % (_tag, _EXIT_EXP // 60, _EXIT_EXP % 60, _ORDERS_EXP))
+                + (" 全部在位" if _auc else " / 开盘锚 0.3% 全部在位"))
     except Exception as exc:
-        say("WARN", "v19.9 数值闸", "读不到 02 main.py：" + str(exc))
+        say("WARN", "02 数值闸", "读不到 02 main.py：" + str(exc))
 
     try:
         with open(os.path.join(BASE, "runner.py"), "r", encoding="utf-8") as fh:
