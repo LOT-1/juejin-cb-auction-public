@@ -14,8 +14,8 @@ import urllib.request
 TOKEN = 'REDACTED_EMGM_TOKEN'
 GW = 'http://127.0.0.1:7002'
 TARGETS = [
-    ('REDACTED_ACCOUNT', '0000000c-0000-4000-8000-00000000000c', 'eastmoney-bus-simu'),
-    ('REDACTED_ACCOUNT', '0000000d-0000-4000-8000-00000000000d', 'eastmoney-bus-simu'),
+    ('5401********', '0000000c-0000-4000-8000-00000000000c', 'eastmoney-bus-simu'),
+    ('5401********', '0000000d-0000-4000-8000-00000000000d', 'eastmoney-bus-simu'),
 ]
 
 

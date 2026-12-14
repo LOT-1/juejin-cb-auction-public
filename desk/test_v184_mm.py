@@ -164,7 +164,7 @@ def main():
              mod.MM_START // 60, mod.MM_START % 60))
 
     print('\n【0】常量口径')
-    check('版本号 v19.7', mod.TAG in ('***ST-v19.7', '***ST-v19.6', '***ST-v19.5', '***ST-v19.4', '***ST-v19.2'), mod.TAG)
+    check('版本号 v19.7', mod.TAG in ('***ST-v19.8', '***ST-v19.7', '***ST-v19.6', '***ST-v19.5', '***ST-v19.4', '***ST-v19.2'), mod.TAG)
     # v19.6：用户明确选择"持续交易"，做市默认开启，规模按每日亏损预算定
     # v19.7：卖腿超时 90 秒主动出、槽位 14、单笔 0.4%、每小时 38 轮
     check('生产默认开启做市', mod.MM_ON is True, mod.MM_ON)
@@ -174,11 +174,11 @@ def main():
     check('止损 -35bp', abs(mod.MM_STOP + 0.0035) < 1e-12, mod.MM_STOP)
     check('09:33 起', mod.MM_START == 573, mod.MM_START)
     check('420 轮/日上限', mod.MM_ROUNDS == 420, mod.MM_ROUNDS)
-    check('卖单 90 秒超时', mod.MM_SELL_TTL == 90, mod.MM_SELL_TTL)
+    check('卖单 60 秒超时', mod.MM_SELL_TTL == 60, mod.MM_SELL_TTL)
     check('节奏闸 6 秒', mod.MM_PACE_SEC == 6, mod.MM_PACE_SEC)
     check('买单 TTL 60 秒', mod.MM_TTL == 60, mod.MM_TTL)
-    check('价差上限 40bp', abs(mod.MM_SPREAD_CAP - 40.0) < 1e-9, mod.MM_SPREAD_CAP)
-    check('每小时 60 轮兜底', mod.MM_HOURLY == 60, mod.MM_HOURLY)
+    check('价差上限 15bp', abs(mod.MM_SPREAD_CAP - 15.0) < 1e-9, mod.MM_SPREAD_CAP)
+    check('每小时 90 轮上限', mod.MM_HOURLY == 90, mod.MM_HOURLY)
     check('持有兜底 5 分', mod.MM_HOLD_MIN == 5, mod.MM_HOLD_MIN)
     check('亏损预算 -1500 元', abs(mod.MM_DAY_STOP + 1500.0) < 1e-9, mod.MM_DAY_STOP)
 
@@ -204,7 +204,7 @@ def main():
     check('8.0bp 挂单（边界含）', len(mod._SENT) == 1, len(mod._SENT))
 
     print('\n【3】有库存 → 挂卖一，不是吃 bid')
-    st = setup(mod, {'SHSE.110004': (100.00, 100.12)},
+    st = setup(mod, {'SHSE.110004': (100.00, 100.11)},
                held={'SHSE.110004': {'available': 10, 'volume': 10}},
                mm={'date': mod._today(), 'pos': {'SHSE.110004': {'px': 100.0, 'vol': 10, 't': 36000, 'sp': 0.001}},
                    'buy': {}, 'sell': {}, 'n': 0})
@@ -212,7 +212,7 @@ def main():
     sells = [o for o in mod._SENT if o['side'] == 2]
     check('挂出卖单', len(sells) == 1, mod._SENT)
     if sells:
-        check('卖价=卖一 100.12', abs(sells[0]['price'] - 100.12) < 1e-6, sells[0]['price'])
+        check('卖价=卖一 100.11', abs(sells[0]['price'] - 100.11) < 1e-6, sells[0]['price'])
     check('没有吃 bid 强平', len(mod._SOLD) == 0, mod._SOLD)
 
     print('\n【4】库存止损')
@@ -233,18 +233,18 @@ def main():
     check('持 30 分钟 → 强平', len(mod._SOLD) == 1, mod._SOLD)
 
     print('\n【6】熔断与时段')
-    st = setup(mod, {'SHSE.110007': (100.00, 100.20)}, halt=True)
+    st = setup(mod, {'SHSE.110007': (100.00, 100.11)}, halt=True)
     mod._mm_cycle(st)
     check('熔断后不挂单', len(mod._SENT) == 0, mod._SENT)
-    st = setup(mod, {'SHSE.110008': (100.00, 100.20)}, hm=9 * 60 + 20)
+    st = setup(mod, {'SHSE.110008': (100.00, 100.11)}, hm=9 * 60 + 20)
     mod._mm_cycle(st)
     check('09:20 不挂单（A 段还没结束）', len(mod._SENT) == 0, mod._SENT)
-    st = setup(mod, {'SHSE.110009': (100.00, 100.20)}, hm=14 * 60 + 55)
+    st = setup(mod, {'SHSE.110009': (100.00, 100.11)}, hm=14 * 60 + 55)
     mod._mm_cycle(st)
     check('14:55 不挂单', len(mod._SENT) == 0, mod._SENT)
 
     print('\n【7】槽位与节奏闸')
-    books = {'SHSE.1200%02d' % i: (100.00, 100.30) for i in range(1, 17)}
+    books = {'SHSE.1200%02d' % i: (100.00, 100.11) for i in range(1, 17)}
     st = setup(mod, books)
     mod._mm_cycle(st)
     check('16 只候选一轮只铺 3 张（节奏闸）', len(mod._SENT) == 3, len(mod._SENT))
@@ -266,11 +266,11 @@ def main():
     check('14 槽位只再挂 1 张', len(buys) == 1, len(buys))
 
     print('\n【8】成交与轮次记账')
-    st = setup(mod, {'SHSE.110010': (100.00, 100.20)})
+    st = setup(mod, {'SHSE.110010': (100.00, 100.11)})
     mod._mm_cycle(st)
     check('挂出买单', len(mod._SENT) == 1, mod._SENT)
     sp_sent = (st['mm'].get('buy') or {}).get('SHSE.110010', {}).get('sp')
-    check('挂单记下当时价差', sp_sent and abs(sp_sent - 0.002) < 1e-9, sp_sent)
+    check('挂单记下当时价差', sp_sent and abs(sp_sent - 0.0011) < 1e-9, sp_sent)
     # 模拟成交：账户出现该券
     mod._HELD['SHSE.110010'] = {'available': 10, 'volume': 10}
     mod.MM_ON = True      # v18.6 生产默认关，这里手工开起来单独测做市逻辑
@@ -278,10 +278,10 @@ def main():
     pos = (st['mm'].get('pos') or {}).get('SHSE.110010')
     check('成交后进库存', pos is not None, st['mm'].get('pos'))
     if pos:
-        check('库存带价差', abs(float(pos.get('sp') or 0) - 0.002) < 1e-9, pos.get('sp'))
+        check('库存带价差', abs(float(pos.get('sp') or 0) - 0.0011) < 1e-9, pos.get('sp'))
         check('库存用秒记时（不是分钟）', 9 * 3600 <= float(pos.get('t') or 0) <= 15 * 3600, pos.get('t'))
     # 模拟卖单成交：账户无该券
-    st['mm']['sell']['SHSE.110010'] = {'px': 100.20, 'vol': 10, 't': 0, 'sp': 0.002}
+    st['mm']['sell']['SHSE.110010'] = {'px': 100.11, 'vol': 10, 't': 0, 'sp': 0.0011}
     mod._HELD.pop('SHSE.110010', None)
     n0 = int(st['mm'].get('n') or 0)
     mod._mm_cycle(st)
@@ -330,14 +330,14 @@ def main():
     # 一轮亏 2000 元（400 张，成本 100 → 出 95），直接击穿 1500 元预算
     real_record('SHSE.110099', {'px': 100.0, 'vol': 400}, 95.0, '超时')
     check('亏到预算即停开新仓', mod._MM_DAY.get('stopped') is True, mod._MM_DAY)
-    st = setup(mod, {'SHSE.110030': (100.00, 100.20)})
+    st = setup(mod, {'SHSE.110030': (100.00, 100.11)})
     mod._mm_cycle(st)
     check('停止后不再挂买', len(mod._SENT) == 0, len(mod._SENT))
     # 换日必须自动清零（账本里只留昨天的记录，重启恢复也不能把昨天的亏损带过来）
     with open(mod.MM_BOOK, 'w', encoding='utf-8') as fh:
         fh.write('{"date": "2000-01-01", "rmb": -9999.0}\n')
     mod._MM_DAY.update({'date': None, 'rmb': -9999.0, 'stopped': True})
-    st = setup(mod, {'SHSE.110031': (100.00, 100.20)})
+    st = setup(mod, {'SHSE.110031': (100.00, 100.11)})
     mod._mm_cycle(st)
     check('换日自动重置预算', mod._MM_DAY.get('stopped') is False and mod._MM_DAY.get('rmb') == 0.0,
           mod._MM_DAY)
@@ -347,7 +347,7 @@ def main():
     with open(mod.MM_BOOK, 'w', encoding='utf-8') as fh:
         fh.write('{"date": "%s", "rmb": -1600.0}\n' % mod._today())
     mod._MM_DAY.update({'date': None, 'rmb': 0.0, 'stopped': False})
-    st = setup(mod, {'SHSE.110032': (100.00, 100.20)})
+    st = setup(mod, {'SHSE.110032': (100.00, 100.11)})
     mod._mm_cycle(st)
     check('重启后恢复当日亏损', abs(float(mod._MM_DAY.get('rmb') or 0) + 1600.0) < 1e-6,
           mod._MM_DAY)
