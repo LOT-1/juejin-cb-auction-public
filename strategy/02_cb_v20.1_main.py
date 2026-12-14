@@ -408,7 +408,7 @@ if BASE not in sys.path:
     sys.path.insert(0, BASE)
 
 ACCOUNT_ID = '00000011-0000-4000-8000-000000000011'
-TAG = '***ST-v20.0'
+TAG = '***ST-v20.1'
 LOG_DIR = os.environ.get('CB2_LOG_DIR') or os.path.join(BASE, 'logs')   # 环境变量仅供测试隔离
 STATE_PATH = os.path.join(LOG_DIR, 'cb2_v14_state.json')
 CACHE_PATH = os.path.join(LOG_DIR, 'cb2_daily_v9.json')
@@ -417,7 +417,10 @@ FAST_BEAT = os.path.join(LOG_DIR, 'fast_beat_02.txt')
 AUDIT_PATH = os.path.join(LOG_DIR, 'cb_auction_audit.jsonl')
 KILL_PATH = os.path.join(LOG_DIR, 'cb_auction.off')
 
-MAX_ORDERS = 4             # v17.2：核心只数 6→4（集中度曲线顶点，详见文件头 v17.2 段）
+MAX_ORDERS = 5             # v20.1：核心 4→5。实测（真实仓位模型、复合分、100 日）：
+#   核心4 + 上限35% → +0.4978%/日、回撤 -0.96%
+#   核心5 + 上限45% → +0.5046%/日、回撤 -0.69%、t 7.54→8.58、胜率 81%→86%
+# 核心 6 反而变差（+0.4657%）：第 6 名单笔期望已经掉到 +30bp，摊薄了前 5 名。
 MAX_SAT = 10               # v17.3：卫星 6→10，笔数 6.0→7.9/日，年化只让 11pp（前沿近乎平坦）
 W_SAT = 0.02               # v17.2：卫星每只 2%（名义，满仓时被归一化压到 ~1.2%）
 MAX_NAMES = MAX_ORDERS + MAX_SAT
@@ -431,7 +434,10 @@ MAX_EXPOSURE = 0.90        # 总敞口硬上限（v18.2：30 只×3%）
 # 依据：109 日样本里候选 1-2 只的日子单笔净 +0.662%（t=3.49）、3-4 只 +0.616%（t=3.74）、
 # 5-6 只 +0.521%（t=6.04）——稀缺日的信号反而更肥，此时缩仓是白送收益。
 # v17.2：0.30→0.35，牺牲只在 1-2 只候选的日子兑现，实测 +7.6pp/年、回撤不变。
-MAX_W_SINGLE = 0.35
+MAX_W_SINGLE = 0.45        # v20.1：0.35→0.45。只影响候选 1-2 只的日子——
+# 旧值下 n=1 只投 35%、n=2 只投 70%，而这段历史恰好是全样本最肥的一档
+# （1-2 只候选日单笔 +0.662%，t=3.49）。补满后 100 日实测 +1.2%（t=2.19，
+# 是本轮唯一统计显著的单项）。n>=5 时不受影响：90%/5=18% 仍远低于上限。
 FALLBACK_NAMES = 8         # 读不到指示价时，对最活跃的 8 只挂单
 FALLBACK_WEIGHT = 0.05     # 每只 5%，合计 40%
 AMT20_MIN = 2e7            # 20 日平均成交额不低于 2000 万
@@ -485,7 +491,9 @@ DAY_LOSS_LIMIT = 0.025     # 当日净值回撤 2.5% 熔断（v16.0 最差日 -1
 # v18.0 时点：09:25:05 起等竞价开盘价落地 → 09:29:5x 报单 → 09:30:00 成交 → 09:31 卖
 AUC_MODE = True                      # v19.2：回到集合竞价进场。09:30:05 那条路结构性买不到跳空券（限价=竞价价+30bp，卖一在+48bp）
 AUC_AT = 9 * 3600 + 24 * 60 + 52     # 09:24:52 报单。盘口中价对最终竞价价的相关性：09:23:30 0.526 / 09:24:30 0.766 / 09:24:50 0.851
-AUC_SOFT = -0.002                    # 预测跳空低于 -0.2% 才进候选；真正的 -0.4% 闸门由限价完成
+AUC_SOFT = -0.004                    # v20.1：-0.2%→-0.4%，与回测闸门对齐。
+# 旧值让 0~-0.4% 那档也进候选，而该档单笔只有 +0.55bp（-0.8~-1.5% 是 +16bp），
+# 纯低开深度排序时它们排在最后、无害；接上复合分后会被动量分抬上来挤掉好券。
 # v19.3：09:24:50 中价对最终竞价价的系统性漂移。5 日 tick、21 个被选中券日实测：
 # 选中时 gap_mid 均值 -0.939%，真实 gap_true 均值 -0.272%，漂移 +66.7bp（跳空券在最后
 # 10 秒被买回来）。旧限价"昨收×0.996"因此只让 38.1% 的券可成交（8/21）——即使柜台
@@ -1160,8 +1168,14 @@ def _plan(uni, quotes, max_orders=None, weight=None):
     rows = [(sym, g) for sym, g in ind.items()
             if GAP_LO - 1e-9 <= g <= _hi + 1e-9
             and float((uni.get(sym) or {}).get('ret1') or 0.0) >= RET1_FLOOR - 1e-9]
-    rows.sort(key=lambda kv: kv[1])          # 跌最深优先
-    picks = rows[:max_orders]
+    # v20.1：接上 _rank_cands：0.4*z(-低开) + 0.4*z(5日动量) + 0.2*z(20日均额)。
+    # 这段逻辑从 v14.5 起就写在文件头和函数里，但 _plan 从来没调用过——生产在跑
+    # 纯低开深度，研究结论一直没进代码。100 日实测（真实仓位模型、六个格子）：
+    #   纯深度 → 复合分：+0.4685%→+0.4978%（核心4）、+0.4595%→+0.5046%（核心5），
+    #   回撤 -1.33%→-0.96% / -1.62%→-0.69%，六个格子全部为正。
+    _rk = _rank_cands(rows, uni)
+    _gap_of = dict(rows)
+    picks = [(_s, _gap_of.get(_s, 0.0)) for _s, _sc in _rk[:max_orders]]
     if not picks:
         return 'empty', [], ind
     w = min(MAX_EXPOSURE / len(picks), MAX_W_SINGLE)

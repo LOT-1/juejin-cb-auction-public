@@ -41,7 +41,7 @@ def consts(path):
 # ---------- 02 转债盘 ----------
 try:
     c2, t2, s2 = consts(MAIN02)
-    ck(c2.get("TAG") == "***ST-v20.0", "02 TAG", str(c2.get("TAG")))
+    ck(c2.get("TAG") == "***ST-v20.1", "02 TAG", str(c2.get("TAG")))
     exp = {
         "SEND_AT": 9 * 3600 + 24 * 60 + 52,
         "SEND_LAST": 9 * 3600 + 31 * 60 + 30,
@@ -80,6 +80,11 @@ try:
         "MM_ADAPT": True,
         # v20.0：盘口失衡硬闸（I/M 段唯一单调有效的信号）
         "MM_OBI_MIN": 0.25,
+        # v20.1：仓位模型修正（核心 5 只、单票上限 45%）+ 竞价闸对齐回测口径
+        "MAX_ORDERS": 5,
+        "MAX_W_SINGLE": 0.45,
+        "AUC_SOFT": -0.004,
+        "ORDERS": 6,
     }
     bad = [k for k, v in exp.items() if c2.get(k) != v]
     ck(not bad, "02 时刻常量", "全部匹配" if not bad else "不符: " + ",".join(bad))
@@ -98,6 +103,11 @@ try:
     ck(has_reload and has_ban and has_vol and has_adapt and has_obi, "02 v20.0 结构层",
        "热加载=%s 熔断=%s 波动闸=%s 自适应=%s 盘口闸=%s" % (has_reload, has_ban,
                                             has_vol, has_adapt, has_obi))
+    # v20.1：复合打分必须真的被 _plan 调用。它从 v14.5 起就有定义却从未接线，
+    # 生产一直在跑纯低开深度——只检查"函数存在"会再次放过这个 bug。
+    has_score = "def _rank_cands" in s2 and "_rank_cands(rows, uni)" in s2
+    ck(has_score, "02 v20.1 复合分接线", "函数=%s 调用=%s" % (
+        "def _rank_cands" in s2, "_rank_cands(rows, uni)" in s2))
     ck(c2.get("MAX_EXPOSURE") == 0.90, "02 敞口上限", str(c2.get("MAX_EXPOSURE")))
     ck(c2.get("ORDERS") == 6, "02 单数上限", str(c2.get("ORDERS")))
     # 空跑守卫：_manage_exits 里 state['algo']=True 必须在 DONE_HM 判断之内
@@ -135,7 +145,7 @@ try:
         accs = list(accs.values())
     ck(len(accs) == 2, "账户数量", "%d 个" % len(accs))
     tags = {str(a.get("tag")) for a in accs}
-    ck(tags == {"**ST-v79.3", "***ST-v20.0"}, "账户版本闸", " / ".join(sorted(tags)))
+    ck(tags == {"**ST-v79.3", "***ST-v20.1"}, "账户版本闸", " / ".join(sorted(tags)))
     req = ["name", "key", "id", "sid", "tag", "project", "state", "heartbeat", "log"]
     miss = [k for k in req if any(k not in a for a in accs)]
     ck(not miss, "账户字段完整", "齐全" if not miss else "缺 " + ",".join(miss))
