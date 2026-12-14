@@ -8,6 +8,18 @@
    本身被逆向选择打死（-7.58bp/轮，价格口径），费率下调救不回来。A 段回测
    原按"万0.5 往返 1bp"，与真实往返 2bp 只差 1bp/笔，结论不变。
 
+v19.8（2026-12-14 收盘后）：拿当日 81 轮实测账本反推参数，不再凭回测。
+   14:14 后的 v19.7 已经转正：49 轮 +0.61bp/轮、胜率 63.3%、合计 -2.16 元
+   （13:18-14:14 旧逻辑是 32 轮 -8.52bp、胜率 28.1%、-126.87 元）。
+   拆开看，利润全在"挂卖成交"（41 轮 +3.53bp、胜率 73%），亏损全在"超时出场"
+   （8 轮 -14.37bp、平均拖到 9 分钟）。所以这一版只改三件事：
+   ① 价差上限 40 → 18bp：8-10bp 段 +0.56bp、10-15bp -1.37bp、15-20bp -9.47bp、
+      20-30bp -11.73bp、>30bp -56bp。宽价差不是多赚，是没人接的报价失真。
+   ② 抬价 2 → 3 tick：F 段实测 1/2/3 tick 为 -5.54/-5.51/-5.48bp，抬得高反而略好。
+   ③ 卖单超时 90 → 60 秒；并在"5 分钟兜底强平"之前先撤掉还挂着的卖单 ——
+      否则 _has_open_sell 会挡住 _sell，仓位只能等卖单自己成交，这就是 9 分钟的来源。
+   另外把每小时上限从 60 放到 90 轮（单轮已转正，瓶颈是常驻单数量而不是预算）。
+
 v19.7（2026-12-14 13:40）：把"持续交易"真正跑起来。13:18 上线的 v19.6 在 9 分钟里
    只做了 4 轮，原因是卖腿死等卖一（最长 8 分钟），8 个槽位被 7 只库存占满，买腿直接停摆。
    补测 desk\\bt_mm_tick3.py（E1~E12，同一份 5 日 tick）：
@@ -386,7 +398,7 @@ if BASE not in sys.path:
     sys.path.insert(0, BASE)
 
 ACCOUNT_ID = '00000011-0000-4000-8000-000000000011'
-TAG = '***ST-v19.7'
+TAG = '***ST-v19.8'
 LOG_DIR = os.environ.get('CB2_LOG_DIR') or os.path.join(BASE, 'logs')   # 环境变量仅供测试隔离
 STATE_PATH = os.path.join(LOG_DIR, 'cb2_v14_state.json')
 CACHE_PATH = os.path.join(LOG_DIR, 'cb2_daily_v9.json')
@@ -542,18 +554,23 @@ MM_STOP = -0.0035           # v19.6：-1% → -35bp。实测止损 15~20bp 与 1
 MM_HOLD_MIN = 5             # v19.7：8 → 5 分钟（兜底；正常情况下卖腿 90 秒就走）
 MM_TTL = 60                 # v19.7：20 → 60 秒。14:04-14:10 实测：买单每 20 秒撤一次，
 #                            平均只有 1.1 张在挂，6 分钟才成 1 笔。挂久一点才有机会被砸到。
-MM_SELL_TTL = 90            # v19.7 新增：卖单挂 90 秒不成交就撤单改挂买一，立刻回收槽位
-MM_SPREAD_CAP = 40.0        # v19.7 新增：价差超过 40bp 的券不碰（基本是没人交易的死券）
-MM_LIFT_TICK = 2            # v19.7 新增：买价抬 2 个最小变动价位（0.002 元）抢队头。
-# 依据：desk\bt_mm_tick4.py F0~F9（成交价口径）。挂在买一价时排在别人后面，
-# 13:56-14:01 实盘 5 分钟 0 成交；抬 1~3 tick 后单轮 -5.48~-5.56bp（对 0 抬的
-# -5.56bp 几乎无损），胜率 48%~50%、均持 30 秒。抬价买到的是"成交权"，不是价格。
+MM_SELL_TTL = 60            # v19.8：90 → 60 秒。E 段回测 60 秒比 90 秒略好（-12.19 vs -12.23bp）
+#                            且回收更快；14:14 后实测仍有 8 轮挂到 9 分钟才被动出场(-14.37bp/轮)。
+MM_SPREAD_CAP = 15.0        # v19.8：40 → 15bp。v19.7 段（14:14 后 49 轮）细分：8-10bp +0.31bp、
+#                            10-12bp +1.88bp、12-15bp -1.59bp；全程 15-18bp 0% 胜率、-14.66bp。
+#                            宽价差不是"多赚"，是"没人接"的报价失真。G 段回测（bt_mm_tick5.py）
+#                            显示不设上限反而最好（-5.52 vs 上限12 的 -6.11bp），但那是回测假设
+#                            "价格触到卖一即成交"；实盘 15bp 以上卖一根本吃不到，只能砸买一。
+#                            取两边交集：8~15bp 做，15bp 以上不碰。
+MM_LIFT_TICK = 3            # v19.8：2 → 3 个最小变动价位。F 段实测 1/2/3 tick 单轮
+#                            -5.54/-5.51/-5.48bp，抬得越高反而略好：买的是成交权，不是价格。
 MM_PACE_SEC = 6             # v19.7：两批新买单的间隔 6 秒，只为防风控刷单，不是限速。
-# 真正限速靠"小时 60 轮 + 日亏 1500 元"两级预算。
+# 真正限速靠"小时 90 轮 + 日亏 1500 元"两级预算。
 # 14:04-14:10 实测：55 秒一批、每批 3 张、20 秒就撤，柜台常驻只有 1 张单，
 # 6 分钟才成 1 笔；改成常驻 12~14 张、每张挂 60 秒，成交才会变成"每分钟都有"。
 MM_ROUNDS = 420             # v19.7：360 → 420 轮/日
-MM_HOURLY = 60              # v19.7 新增：每小时最多 60 轮（节奏闸已主导，这条只是兜底）
+MM_HOURLY = 90              # v19.8：60 → 90。14:14-15:00 实测单轮已转正（+0.61bp、胜率63%），
+#                             真正的瓶颈是"柜台常驻单数量"，不是预算，放开到约 1.5 轮/分。
 MM_DAY_STOP = -1500.0       # v19.6：做市当日累计亏损（元）触及即停止开新仓
 MM_START = 9 * 60 + 33      # 09:33 起（A 段 09:31 清仓完，避免抢同一批低开券）
 MM_END = 14 * 60 + 48
@@ -2051,7 +2068,7 @@ def _mm_refresh(mm, state):
     try:
         q = _snapshot(list(uni.keys()))
     except Exception as exc:
-        _log('v18.4 做市扫描失败（沿用上一轮名单）：{}'.format(exc))
+        _log(TAG + ' 做市扫描失败（沿用上一轮名单）：{}'.format(exc))
         return
     ranked = []
     for sym in uni:
@@ -2073,7 +2090,7 @@ def _mm_refresh(mm, state):
     mm['eligible'] = len(ranked)
     # 盯盘名单变了才写盘，别每 20 秒都写一次
     _save(state)
-    _log('v18.4 做市扫描 {}：可做 {} 只，盯盘 {} 只'.format(
+    _log(TAG + ' 做市扫描 {}：可做 {} 只，盯盘 {} 只'.format(
         _now().strftime('%H:%M:%S'), len(ranked), len(mm['watch'])))
 
 
@@ -2155,7 +2172,7 @@ def _mm_cycle(state):
     try:
         _mm_refresh(mm, state)
     except Exception as exc:
-        _log('v18.4 做市扫描异常（已隔离）：{}'.format(exc))
+        _log(TAG + ' 做市扫描异常（已隔离）：{}'.format(exc))
     live = list(set(mm.get('watch') or []) | set(mm['pos'].keys())
                 | set(mm['buy'].keys()))
     try:
@@ -2202,6 +2219,10 @@ def _mm_cycle(state):
         if pnl <= MM_STOP or held >= MM_HOLD_MIN or _hm() >= MM_END:
             why = ('止损' if pnl <= MM_STOP else
                    ('超时' if held >= MM_HOLD_MIN else '收盘'))
+            # v19.8：兜底出场前先撤掉还挂着的卖单。否则 _sell 被 _has_open_sell 挡住，
+            # 仓位就一直挂到卖单自己成交 —— 今日 8 轮"超时"平均拖到 9 分钟、单轮 -14.37bp。
+            if _has_open_sell(sym):
+                _cancel_sell(sym)
             if _sell(sym, p, '做市{:+.2%}/{:d}分'.format(pnl, int(held)), px, state):
                 e_pos = mm['pos'].pop(sym) or {}
                 mm['n'] = int(mm.get('n') or 0) + 1
@@ -2248,10 +2269,16 @@ def _mm_cycle(state):
             continue
         if not _cancel_sell(sym):
             continue
-        if _mm_post(sym, vol, _floor_px(bid_now), 'S', state, mm['sell'], '卖x'):
+        # v19.8：第二次超时（挂买一又 60 秒没成交）就再让 1tick 砸出去。
+        # 今日 8 轮"超时"平均拖到 9 分钟、单轮 -14.37bp，全是第二次挂单又挂死。
+        over = now - float(o.get('t') or 0)
+        px_out = bid_now
+        if over >= 2 * MM_SELL_TTL:
+            px_out = _floor_px(bid_now - 0.001 * MM_LIFT_TICK)
+        if _mm_post(sym, vol, _floor_px(px_out), 'S', state, mm['sell'], '卖x'):
             forced += 1
-            _log('v19.7 卖单超时 {} 秒，改按买一 {:.3f} 主动出 {}'.format(
-                int(now - float(o.get('t') or 0)), bid_now, sym))
+            _log('v19.8 卖单超时 {} 秒，改按 {} {:.3f} 主动出 {}'.format(
+                int(over), '买一' if px_out == bid_now else '买一下', px_out, sym))
     if forced:
         _save(state)
 

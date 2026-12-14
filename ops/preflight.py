@@ -430,14 +430,14 @@ def check_live_config():
         if not _auc and abs(float(_c2.get("OPEN_CAP", -1)) - 0.003) > 1e-9:
             _bad.append("OPEN_CAP 不是 0.003（限价失去开盘锚）")
         if _bad:
-            say("WARN", "v19.7 数值闸", "；".join(_bad))
+            say("WARN", "v19.8 数值闸", "；".join(_bad))
         else:
-            say("OK", "v19.7 数值闸",
+            say("OK", "v19.8 数值闸",
                 "竞价进场 09:24:52 / 限价=昨收x1.000 / 撤单 09:30:30 / 出场 09:31 / 6 只 全部在位"
                 if _auc else
                 "发送 09:30:05 / 出场 10:30 / 6 只 / 开盘锚 0.3% 全部在位")
     except Exception as exc:
-        say("WARN", "v19.7 数值闸", "读不到 02 main.py：" + str(exc))
+        say("WARN", "v19.8 数值闸", "读不到 02 main.py：" + str(exc))
 
     try:
         with open(os.path.join(BASE, "runner.py"), "r", encoding="utf-8") as fh:

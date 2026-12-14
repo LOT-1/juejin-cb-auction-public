@@ -41,7 +41,7 @@ def consts(path):
 # ---------- 02 转债盘 ----------
 try:
     c2, t2, s2 = consts(MAIN02)
-    ck(c2.get("TAG") == "***ST-v19.7", "02 TAG", str(c2.get("TAG")))
+    ck(c2.get("TAG") == "***ST-v19.8", "02 TAG", str(c2.get("TAG")))
     exp = {
         "SEND_AT": 9 * 3600 + 24 * 60 + 52,
         "SEND_LAST": 9 * 3600 + 31 * 60 + 30,
@@ -63,12 +63,12 @@ try:
         "MM_W": 0.003,
         "MM_MAX": 14,
         "MM_ROUNDS": 420,
-        "MM_SELL_TTL": 90,
-        "MM_HOURLY": 60,
+        "MM_SELL_TTL": 60,
+        "MM_HOURLY": 90,
         "MM_PACE_SEC": 6,
         "MM_TTL": 60,
-        "MM_SPREAD_CAP": 40.0,
-        "MM_LIFT_TICK": 2,
+        "MM_SPREAD_CAP": 15.0,
+        "MM_LIFT_TICK": 3,
         "MM_HOLD_MIN": 5,
         "MM_DAY_STOP": -1500.0,
         "MM_START": 9 * 60 + 33,
@@ -80,7 +80,7 @@ try:
        "02 SR 开关", "SR_ON=%s SR_LIVE=%s" % (c2.get("SR_ON"), c2.get("SR_LIVE")))
     ck(c2.get("GAP_HI") == -0.004, "02 跳空上沿", str(c2.get("GAP_HI")))
     ck(c2.get("MM_ON") is True and c2.get("MM_DAY_STOP") == -1500.0
-       and c2.get("MM_SELL_TTL") == 90 and c2.get("MM_PACE_SEC") == 6,
+       and c2.get("MM_SELL_TTL") == 60 and c2.get("MM_PACE_SEC") == 6,
        "02 做市开启+亏损预算+持续交易", "MM_ON=%s DAY_STOP=%s SELL_TTL=%s PACE=%s" % (
            c2.get("MM_ON"), c2.get("MM_DAY_STOP"), c2.get("MM_SELL_TTL"), c2.get("MM_PACE_SEC")))
     ck(c2.get("MAX_EXPOSURE") == 0.90, "02 敞口上限", str(c2.get("MAX_EXPOSURE")))
@@ -120,7 +120,7 @@ try:
         accs = list(accs.values())
     ck(len(accs) == 2, "账户数量", "%d 个" % len(accs))
     tags = {str(a.get("tag")) for a in accs}
-    ck(tags == {"**ST-v79.2", "***ST-v19.7"}, "账户版本闸", " / ".join(sorted(tags)))
+    ck(tags == {"**ST-v79.2", "***ST-v19.8"}, "账户版本闸", " / ".join(sorted(tags)))
     req = ["name", "key", "id", "sid", "tag", "project", "state", "heartbeat", "log"]
     miss = [k for k in req if any(k not in a for a in accs)]
     ck(not miss, "账户字段完整", "齐全" if not miss else "缺 " + ",".join(miss))
