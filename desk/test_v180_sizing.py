@@ -131,9 +131,9 @@ def main():
              mod.GAP_LO, mod.GAP_HI, mod.BUY_BUFFER))
 
     print('\n【0】常量口径')
-    check('版本号 v19.5', mod.TAG in ('***ST-v19.8', '***ST-v19.7', '***ST-v19.6', '***ST-v19.5', '***ST-v19.4', '***ST-v18.0', '***ST-v18.1', '***ST-v18.2', '***ST-v18.5', '***ST-v18.7', '***ST-v18.8', '***ST-v19.4', '***ST-v19.2'), mod.TAG)
-    check('单层 6 只', mod.ORDERS == 6, mod.ORDERS)
-    check('每只 15%', abs(mod.ORDER_W - 0.15) < 1e-12, mod.ORDER_W)
+    check('版本号 v19.5', mod.TAG in ('***ST-v20.3', '***ST-v20.2', '***ST-v20.1', '***ST-v20.0', '***ST-v19.9', '***ST-v19.8', '***ST-v19.7', '***ST-v19.6', '***ST-v19.5', '***ST-v19.4', '***ST-v18.0', '***ST-v18.1', '***ST-v18.2', '***ST-v18.5', '***ST-v18.7', '***ST-v18.8', '***ST-v19.4', '***ST-v19.2'), mod.TAG)
+    check('单层 5 只（v20.2）', mod.ORDERS == 5, mod.ORDERS)
+    check('每只 18%', abs(mod.ORDER_W - 0.18) < 1e-12, mod.ORDER_W)
     check('总敞口 90%', abs(mod.MAX_EXPOSURE - 0.90) < 1e-12, mod.MAX_EXPOSURE)
     check('闸门下沿 -6%', abs(mod.GAP_LO + 0.060) < 1e-12, mod.GAP_LO)
     check('闸门上沿 -0.4%', abs(mod.GAP_HI + 0.004) < 1e-12, mod.GAP_HI)
@@ -151,16 +151,16 @@ def main():
 
     print('\n【1】仓位')
     n_m, w_m, cap = mod._sizing(1000000.0)
-    check('100 万 → 6 只', n_m == 6, n_m)
-    check('100 万 → 每只 15%', abs(w_m - 0.15) < 1e-12, w_m)
+    check('100 万 → 5 只（v20.2）', n_m == 5, n_m)
+    check('100 万 → 每只 18%', abs(w_m - 0.18) < 1e-12, w_m)
     check('100 万 → 敞口 90%', abs(cap - 0.90) < 1e-12, cap)
     n_s, w_s, cap_s = mod._sizing(30000.0)
     check('小资金 → 3 只', n_s == 3, n_s)
     check('小资金 → 每只 20%', abs(w_s - 0.20) < 1e-12, w_s)
     check('小资金 → 敞口 60%', abs(cap_s - 0.60) < 1e-12, cap_s)
-    check('净值 0 不崩', mod._sizing(0.0)[0] == 6, mod._sizing(0.0))
+    check('净值 0 不崩', mod._sizing(0.0)[0] == mod.ORDERS, mod._sizing(0.0))
     n_h, w_h, _ = mod._sizing(500000.0)
-    check('50 万 → 6 只（受单层上限约束）', n_h == 6 and abs(500000 * 0.9 / 6 - 75000) < 50,
+    check('50 万 → 5 只（受单层上限约束）', n_h == 5 and abs(500000 * 0.9 / 5 - 90000) < 50,
           (n_h, round(500000 * 0.9 / n_h)))
 
     print('\n【2】闸门')
@@ -174,16 +174,15 @@ def main():
     check('-1% 入选', 'SHSE.110002' in picked)
     if getattr(mod, 'AUC_MODE', False):
         # v19.2 竞价口径：-0.2% 以深都进候选，真正挡它的是限价（昨收x0.996=99.6 < 99.61）
-        _lim = dict((q[0], q[1]) for q in plan)
-        check('-0.39% 进候选，限价=昨收（可成交）',
-              'SHSE.110003' in picked and abs(_lim['SHSE.110003'] - uni['SHSE.110003']['pre_close']) < 0.002, _lim)
+        # v20.1：AUC_SOFT 由 -0.2% 收到 -0.4%，与回测闸门对齐；-0.39% 属"白干档"（+0.55bp）
+        check('-0.39% 被挡（v20.1 软闸门 -0.4%）', 'SHSE.110003' not in picked, picked)
     else:
         check('-0.39% 被挡（浅于上沿）', 'SHSE.110003' not in picked, picked)
     check('-7% 被挡（深于下沿）', 'SHSE.110004' not in picked, picked)
     check('-6.00% 入选（边界含）', 'SHSE.110005' in picked, picked)
     check('-0.60% 入选（边界含）', 'SHSE.110006' in picked, picked)
     if getattr(mod, 'AUC_MODE', False):
-        check('恰好 5 只（软闸门放宽到 -0.2%）', len(picked) == 5, picked)
+        check('恰好 4 只（-6%/-3%/-1%/-0.6%）', len(picked) == 4, picked)
     else:
         check('恰好 4 只', len(picked) == 4, picked)
 
@@ -221,10 +220,10 @@ def main():
     check('不许兜底下单', len(plan) == 0, plan)
     check('gap 全为 0', all(abs(v) < 1e-12 for v in ind.values()), ind)
 
-    print('\n【5】单只超上限时按 35% 夹顶')
+    print('\n【5】单只超上限时按 45% 夹顶（v20.1）')
     uni, quotes = build({'SHSE.110001': -0.02})
     mode, plan, ind = mod._plan(uni, quotes, 6, 0.15)
-    check('单只 35% 封顶', abs(plan[0][2] - 0.35) < 1e-12, plan[0][2])
+    check('单只 45% 封顶', abs(plan[0][2] - 0.45) < 1e-12, plan[0][2])
 
     print('\n【6】候选多于上限时截断')
     gaps = {'SHSE.1300%02d' % i: -0.02 for i in range(1, 12)}
@@ -248,7 +247,7 @@ def main():
 
     print('\n【8】v18.3 持有期与时段')
     if getattr(mod, 'AUC_MODE', False):
-        check('09:31 开始卖', mod.EXIT_HM == 9 * 60 + 31, mod.EXIT_HM)
+        check('10:00 开始卖（v20.3）', mod.EXIT_HM == 10 * 60, mod.EXIT_HM)
     else:
         check('10:30 开始卖', mod.EXIT_HM == 10 * 60 + 30, mod.EXIT_HM)
     check('11:29 收工', mod.DONE_HM == 11 * 60 + 29, mod.DONE_HM)

@@ -48,8 +48,11 @@ def main():
             print('  FAIL %s  %s' % (name, detail))
 
     print('【0】版本')
-    check('TAG = v20.1', mod.TAG == '***ST-v20.1', mod.TAG)
-    check('MAX_ORDERS = 5', mod.MAX_ORDERS == 5, mod.MAX_ORDERS)
+    check('TAG = v20.3', mod.TAG == '***ST-v20.3', mod.TAG)
+    check('ORDERS = 5', mod.ORDERS == 5, mod.ORDERS)
+    check('死代码 _sized_weights 已删除', not hasattr(mod, '_sized_weights'), 'still there')
+    check('死代码 _unit_weight 已删除', not hasattr(mod, '_unit_weight'), 'still there')
+    check('死常量 MAX_ORDERS 已删除', not hasattr(mod, 'MAX_ORDERS'), 'still there')
     check('MAX_W_SINGLE = 0.45', abs(mod.MAX_W_SINGLE - 0.45) < 1e-12, mod.MAX_W_SINGLE)
 
     print('\n【1】复合分必须压过纯深度')
@@ -82,13 +85,14 @@ def main():
     picked = [p[0] for p in plan]
     check('同跳空时选成交额最大的', picked == ['SHSE.110003'], picked)
 
-    print('\n【4】仓位：5 只等权 18%')
-    gaps = {'SHSE.1400%02d' % i: -0.02 - i * 0.001 for i in range(1, 7)}
+    print('\n【4】仓位：线上只数由 _sizing 决定，等权 18%')
+    n_real, w_real, cap_real = mod._sizing(1000000.0)
+    check('100 万 → 5 只', n_real == 5, n_real)
+    gaps = {'SHSE.1400%02d' % i: -0.02 - i * 0.001 for i in range(1, 9)}
     uni, quotes = build_mod(mod, gaps)
-    mode, plan, ind = mod._plan(uni, quotes, 6, 0.15)
+    mode, plan, ind = mod._plan(uni, quotes, n_real, w_real)
     ws = [round(p[2], 6) for p in plan]
-    check('6 只时前 5 只各 17.6%（核心5吃满 90%+2%卫星后归一）',
-          len(plan) == 6 and all(abs(w - ws[0]) < 1e-12 or abs(w - ws[-1]) < 1e-12 for w in ws), ws)
+    check('5 只各 18%', len(plan) == 5 and all(abs(w - 0.18) < 1e-9 for w in ws), ws)
     check('合计 90%', abs(sum(p[2] for p in plan) - 0.90) < 1e-6, sum(p[2] for p in plan))
 
     print('\n【5】稀缺日补满：1 只候选投 45%')

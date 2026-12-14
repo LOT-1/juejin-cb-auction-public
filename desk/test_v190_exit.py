@@ -109,16 +109,16 @@ def main():
     mod = load()
     print('TAG=%s' % mod.TAG)
     print('\n【1】出场与完成线')
-    check('EXIT_HM = 09:31', mod.EXIT_HM == 9 * 60 + 31, mod.EXIT_HM)
+    check('EXIT_HM = 10:00（v20.3）', mod.EXIT_HM == 10 * 60, mod.EXIT_HM)
     check('DONE_HM = 11:29', mod.DONE_HM == 11 * 60 + 29, mod.DONE_HM)
     check('EXIT_HM 早于 DONE_HM', mod.EXIT_HM < mod.DONE_HM)
 
     print('\n【2】选券口径')
     check('GAP_HI = -0.4%', abs(mod.GAP_HI + 0.004) < 1e-12, mod.GAP_HI)
     check('GAP_LO = -6%', abs(mod.GAP_LO + 0.060) < 1e-12, mod.GAP_LO)
-    check('ORDERS = 6', mod.ORDERS == 6, mod.ORDERS)
+    check('ORDERS = 5（v20.2）', mod.ORDERS == 5, mod.ORDERS)
     check('MAX_EXPOSURE = 0.90', abs(mod.MAX_EXPOSURE - 0.90) < 1e-12, mod.MAX_EXPOSURE)
-    check('MAX_W_SINGLE = 0.35', abs(mod.MAX_W_SINGLE - 0.35) < 1e-12, mod.MAX_W_SINGLE)
+    check('MAX_W_SINGLE = 0.45（v20.1 稀缺日补满）', abs(mod.MAX_W_SINGLE - 0.45) < 1e-12, mod.MAX_W_SINGLE)
     check('ORDER_W = 敞口/只数',
           abs(mod.ORDER_W - mod.MAX_EXPOSURE / mod.ORDERS) < 1e-12, mod.ORDER_W)
 
@@ -141,7 +141,7 @@ def main():
     check('MM_ON = True（C 方案）', mod.MM_ON is True, mod.MM_ON)
 
     print('\n【5】版本')
-    check('TAG 为 v19 系列', mod.TAG.startswith('***ST-v19'), mod.TAG)
+    check('TAG 为 v19/v20 系列', mod.TAG.startswith(('***ST-v19', '***ST-v20')), mod.TAG)
 
     n = 19
     print('\n共 %d 项，失败 %d' % (n, len(FAIL)))
