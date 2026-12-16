@@ -143,6 +143,9 @@ try:
        "cid=%s 1手=%s 方向None=%s 隔离=%s" % (has_cid, has_floor, has_none, has_iso))
     ck("def _has_open_sell(symbol, state=None)" in s2 and "_has_open_sell(sym, state)" in s2,
        "02 v20.6 _has_open_sell 双参", "存在" if "_has_open_sell(sym, state)" in s2 else "缺失")
+    # v20.6b：跨日遗留的做市/网格库存并入 positions（exit_now），开盘第一轮就出
+    ck("v20.6 跨日" in s2 and "e.get('exit_now')" in s2,
+       "02 v20.6 跨日库存开盘即出", "存在" if "e.get('exit_now')" in s2 else "缺失")
 except Exception as exc:  # noqa: BLE001
     ck(False, "02 代码解析", repr(exc))
 

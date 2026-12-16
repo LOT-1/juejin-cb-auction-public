@@ -859,6 +859,21 @@ def _fresh_state():
     # v19.6：做市库存必须跨进程重启保留。否则重启后 mm['pos'] 丢失，
     # 买到的那几只券既不在 entries 也不在 grid['pos']，_exit_cycle 不会卖，成了孤儿。
     mm_keep = dict((state or {}).get('mm') or {})
+    # v20.6：跨日时 mm['pos'] / grid['pos'] 里的未平库存是真持仓，不能随模块字典一起被
+    # _mm_state 换日清空（12-16 收盘就剩 SHSE.118020、SZSE.127103 两只做市库存）。
+    # 换日时把它们并进 positions，标 exit_now：开盘第一轮 _exit_cycle 就按买一价卖掉。
+    old = state or {}
+    for _sec_key in ('mm', 'grid'):
+        _op = ((old.get(_sec_key) or {}).get('pos') or {})
+        for sym in _op:
+            if sym in live and sym not in keep:
+                px = _quote_num(live[sym].get('vwap')) or _quote_num((_op.get(sym) or {}).get('px')) or 0.0
+                if px > 0:
+                    keep[sym] = {'kind': 'orphan', 'entry': px, 'stop': STOP_LOSS, 'peak': px,
+                                 'exit_now': True, 'w': 0.0,
+                                 'note': '跨日{}库存'.format('做市' if _sec_key == 'mm' else '网格')}
+                    _log('v20.6 跨日{}库存 {} 并入持仓，开盘即出（成本 {:.3f}）'.format(
+                        '做市' if _sec_key == 'mm' else '网格', sym, px))
     return {
         'date': today, 'positions': keep, 'pending_sell': {}, 'halt': False,
         'day_start_nav': _nav(), 'trades': (state or {}).get('trades') or [],
@@ -1903,7 +1918,10 @@ def _exit_cycle(state):
         if cost <= 0 or px <= 0:
             continue
         pnl = px / cost - 1.0
-        if blown:
+        if e.get('exit_now'):
+            # v20.6：跨日遗留的做市/网格库存——开盘第一轮就出，不等 10:30 出场线
+            _sell(sym, p, e.get('note') or '隔夜库存开盘即出', px, state)
+        elif blown:
             _sell(sym, p, '日亏熔断 {:.2%}'.format(pnl), px, state)
         elif _hm() >= _exit_deadline(entries, quotes):
             hm_now = _hm()
