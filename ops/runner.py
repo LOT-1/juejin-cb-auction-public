@@ -381,6 +381,24 @@ def read_state(path):
         return {}
 
 
+def mutex_busy(task, since):
+    """刚退出的这次启动是不是撞了单实例互斥体（= 同一账户已有别的进程在跑）。
+
+    这种退出 code=0、状态里当然也没有 algo=True；旧逻辑把它当"盘中异常退出"
+    连着重启 3 次，把当天剩余的重启额度烧光（12-16 13:10–13:13 五连撞）。
+    策略日志里认这一句最直接。
+    """
+    path = task.get("log") or ""
+    try:
+        if not path or os.path.getmtime(path) < float(since or 0) - 5:
+            return False
+        with open(path, "r", encoding="utf-8", errors="ignore") as handle:
+            tail = handle.read()[-3000:]
+        return "单实例互斥体被占用" in tail
+    except Exception:
+        return False
+
+
 def job_log_has_error(name):
     """进程退出码为 0、但日志里有 Traceback 时，仍判失败。
 
@@ -557,6 +575,8 @@ def main():
     last_awake = None
     last_day = datetime.now().date()
     last_conn_check = 0.0
+    last_conn_key = None
+    last_conn_log = 0.0
     last_pm_reset = None
 
     while True:
@@ -602,8 +622,13 @@ def main():
                         bad.append(_acct["name"])
                 except Exception as exc:
                     bad.append("{}（{}）".format(_acct["name"], str(exc)[:40]))
-            if bad:
-                log("账户连不上：" + "、".join(bad))
+            _key = "、".join(bad)
+            # v6.1：终端刚重启那几十秒账户必然是"未连接"，同一句话 20 秒一条刷 5 遍没意义；
+            # 只在状态变化或每 10 分钟提醒一次。
+            if bad and (_key != last_conn_key or time.time() - last_conn_log > 600):
+                log("账户连不上：" + _key)
+                last_conn_log = time.time()
+            last_conn_key = _key or None
             last_conn_check = time.time()
 
         # 作战单、日报不限于交易时段，先于时段判断执行，否则 15:05 那次永远轮不到
@@ -698,6 +723,10 @@ def main():
                 running.pop(name, None)
                 log("{} {} 结束 code={}".format(name, state.get("mode"), code))
                 st = read_state(task["state"])
+                if code == 0 and mutex_busy(task, state.get("started") or 0):
+                    # 另一个进程（计划任务/上一轮）已经在跑：不是故障，别重启、别记异常
+                    log("{} 已有另一进程在跑（单实例互斥），本次启动退出不计异常".format(name))
+                    continue
                 if code == 0 and in_lunch(now):
                     log("{} 午休正常退出 code=0，不记异常".format(name))
                     continue
@@ -732,6 +761,12 @@ def main():
                 restart_at.pop(name, None)
                 log("{} 盘中重启策略".format(name))
                 running[name] = spawn(task, "algo")
+                continue
+            # v6.1：这个账户的心跳文件 45 秒内还在更新（比如 Windows 计划任务 13:00 直接
+            # 拉起的 worker）→ 说明已有进程在跑，不要再按时刻表拉一个去撞互斥体。
+            # 12-16 13:10 就是这么连撞 5 次、被记成"连续异常退出，今天不再自动重启"的。
+            _hb = heartbeat_age(name)
+            if _hb is not None and _hb < 45:
                 continue
             mode = due_task(now, task, attempts)
             if mode is None:

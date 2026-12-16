@@ -29,6 +29,9 @@ LOGS = os.path.join(BASE, 'logs')
 os.makedirs(LOGS, exist_ok=True)
 URL = 'https://datacenter-web.eastmoney.com/api/data/v1/get'
 HEAD = {'User-Agent': 'Mozilla/5.0', 'Referer': 'https://data.eastmoney.com/'}
+_DIRECT = requests.Session()          # v20.6：直连，绕开已死的系统代理 127.0.0.1:7890
+_DIRECT.trust_env = False
+_DIRECT.proxies = {'http': None, 'https': None}
 
 S_PLUS = ['大连黄河路', '福州东街', '宁波和源路']
 S = ['大连黄河路', '上海松江区中山东路', '上海陆家嘴', '福州东街', '南京胜利路',
@@ -67,13 +70,17 @@ def fetch(report, date_str):
              'pageNumber': page, 'pageSize': 500,
              'sortColumns': 'TRADE_DATE', 'sortTypes': '-1',
              'source': 'WEB', 'client': 'WEB'}
+        j = {}
         for attempt in range(3):
             try:
-                r = requests.get(URL, params=p, headers=HEAD, timeout=25)
+                # 2026-12-16：系统代理 127.0.0.1:7890 死了，requests 默认会把国内站也送进代理
+                # → ProxyError；这里直连（trust_env=False）。
+                r = _DIRECT.get(URL, params=p, headers=HEAD, timeout=25)
                 j = r.json()
                 if j.get('success'):
                     break
             except Exception:
+                j = {}
                 time.sleep(1 + attempt)
         res = j.get('result') or {}
         data = res.get('data') or []

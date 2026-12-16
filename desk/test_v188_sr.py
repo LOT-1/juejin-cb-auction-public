@@ -47,7 +47,7 @@ def main():
     mod.SR_ON = True
 
     print('\n【0】常量口径')
-    check('版本号 v19.5', mod.TAG in ('***ST-v20.5', '***ST-v20.4', '***ST-v20.3', '***ST-v20.2', '***ST-v20.1', '***ST-v20.0', '***ST-v19.9', '***ST-v19.8', '***ST-v19.7', '***ST-v19.6', '***ST-v19.5', '***ST-v19.4', '***ST-v19.2'), mod.TAG)
+    check('版本号 v19.5', mod.TAG in ('***ST-v20.6', '***ST-v20.5', '***ST-v20.4', '***ST-v20.3', '***ST-v20.2', '***ST-v20.1', '***ST-v20.0', '***ST-v19.9', '***ST-v19.8', '***ST-v19.7', '***ST-v19.6', '***ST-v19.5', '***ST-v19.4', '***ST-v19.2'), mod.TAG)
     check('观察模式（不下单）', mod.SR_LIVE is False, mod.SR_LIVE)
     check('日内涨幅门槛 400bp', abs(mod.SR_GAIN_BP - 400.0) < 1e-9, mod.SR_GAIN_BP)
     check('只做沪市', mod.SR_ONLY_SH is True, mod.SR_ONLY_SH)

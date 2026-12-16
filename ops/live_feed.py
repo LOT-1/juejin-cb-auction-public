@@ -23,6 +23,11 @@ UA = {
 UT = '7eea3edcaed734bea9cbfc24409ed989'
 _TEMP_CACHE = {'ts': 0.0, 'day': None, 'data': None}
 
+# v20.6/live_feed：直连会话，不吃系统/环境变量里的代理（12-16 的教训见 _get）
+_DIRECT = requests.Session()
+_DIRECT.trust_env = False
+_DIRECT.proxies = {'http': None, 'https': None}
+
 
 def _date_str(d=None):
     d = d or date.today()
@@ -30,10 +35,18 @@ def _date_str(d=None):
 
 
 def _get(url, params, retries=3):
+    """东财行情 GET。
+
+    2026-12-16：系统代理（注册表 ProxyEnable=1 → 127.0.0.1:7890）在中午前后失效，
+    requests 默认 trust_env=True 会把**所有**请求（含 push2ex 这种国内直连站）
+    都送进那个死代理 → ProxyError / SSLEOFError → 01 整个下午"温度获取失败"、零交易。
+    这里显式关掉 trust_env，直连，不依赖用户机器上的任何代理配置。
+    """
     last = None
     for i in range(retries):
         try:
-            r = requests.get(url, params=params, headers=UA, timeout=10)
+            sess = _DIRECT
+            r = sess.get(url, params=params, headers=UA, timeout=10)
             if r.status_code == 200:
                 return r.json()
             last = 'HTTP {}'.format(r.status_code)

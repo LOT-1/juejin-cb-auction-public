@@ -12,7 +12,7 @@
 
 测试：
   【1】01 main.py 没有未定义全局名字（symtable 扫描，gm.api 星号导入兜底）
-  【2】TAG == **ST-v79.4
+  【2】TAG == **ST-v79.5
   【3】跨日复位之后显式清掉 algo/risk/algo_at
 """
 from __future__ import print_function
@@ -52,7 +52,7 @@ def main():
     check('_log_once 用 time.time()', 'now = time.time()' in src)
 
     print('\n【2】版本')
-    check('TAG == **ST-v79.4', "TAG = '**ST-v79.4'" in src)
+    check('TAG == **ST-v79.5', "TAG = '**ST-v79.5'" in src)
 
     print('\n【3】跨日复位清 algo/risk 标记')
     check('跨日显式清标记', "_save(algo=False, risk=False, algo_at='')" in src)
