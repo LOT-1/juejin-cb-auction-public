@@ -306,6 +306,31 @@ def main():
     check('scale 记为 0.5', abs(float(st['mm'].get('scale') or 0) - 0.5) < 1e-9,
           st['mm'].get('scale'))
 
+    # -------- 【6】跨日遗留做市库存并入 positions（exit_now），开盘第一轮就出 --------
+    print('\n【6】跨日做市库存并入持仓，开盘即出')
+    sym = 'SHSE.110106'
+    old_st = {'date': '2026-12-15', 'positions': {},
+              'mm': {'date': '2026-12-15', 'pos': {sym: {'px': 100.0, 'vol': 10, 't': 1, 'sp': 0.001}},
+                     'buy': {}, 'sell': {}},
+              'grid': {'date': '2026-12-15', 'pos': {}}}
+    orig_load = mod._load
+    mod._load = lambda path=None: old_st
+    mod._positions = lambda: {sym: {'volume': 10, 'available': 10, 'vwap': 100.5}}
+    mod._nav = lambda: 1000000.0
+    try:
+        fs = mod._fresh_state()
+    finally:
+        mod._load = orig_load
+    ent = (fs.get('positions') or {}).get(sym) or {}
+    check('跨日 mm.pos 并入 positions', bool(ent), fs.get('positions'))
+    check('标了 exit_now', ent.get('exit_now') is True and '做市' in str(ent.get('note')), ent)
+    st = setup(mod, {sym: (100.40, 100.50)},
+               held={sym: {'volume': 10, 'available': 10}}, hm=575)
+    st['positions'] = {sym: ent}
+    mod._exit_cycle(st)
+    check('exit_now 开盘即卖（不等 10:30）',
+          len(mod._SOLD) == 1 and mod._SOLD[0][0] == sym, mod._SOLD)
+
     print('\n' + ('=' * 30))
     if FAIL:
         print('有失败项（%d 项失败）' % len(FAIL))

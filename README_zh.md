@@ -361,3 +361,9 @@ C:\Users\user\AppData\Local\Programs\Python\Python39\python.exe C:\Users\user\�
 - `desk\test_v205_mm_unlock.py` 重写为 v20.6 回归（14→27 项）：-mm 行方向识别、按 cl_ord_id 撤单/撤不掉返回 False/老状态按 cid 对账、scale=0.5 时 150 元券仍挂 10 张且桶里记 cid
 - `desk\audit_all.py` 36 项（新增 v20.6 结构门禁、runner v6.1 门禁、02 午后窗口门禁）；`_runtests.py` 27/27
 - 版本闸：live_accounts tag → **ST-v79.5 / ***ST-v20.6
+
+补：12-16 收盘遗留两只做市库存（SHSE.118020 / SZSE.127103，今买未卖成隔夜仓）。原逻辑换日时
+`_mm_state` 会按 date 把 mm 重建为空 → 这两只既不在 positions 也不在 mm.pos，没人管。
+v20.6 在 `_fresh_state()` 换日分支把它们并入 `positions` 并标 `exit_now`，`_exit_cycle` 开盘第一轮
+就按买一价卖出（不等 10:30 出场线）。测试 【 6 】 已锁：跨日 mm.pos 并入 + exit_now 开盘即卖。
+
