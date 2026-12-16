@@ -322,3 +322,20 @@ C:\Users\user\AppData\Local\Programs\Python\Python39\python.exe C:\Users\user\�
 `bt_exit_shape.py`（前后半段形状一致性）、`bt_exit_buffer.py`（收盘前缓冲代价）、
 `bt_exit_tickcost.py`（3 秒盘口实测成交成本）、`bt_exit_beta.py`（alpha 还是 beta）、
 `bt_hold_stop1030.py`（10:30 叠加止损）。
+
+## 2026-12-16 升级记录（v79.4 / v20.5：两个把系统按停的 bug）
+
+12-15 09:35 起 01 再没交易过（12-15 全天 + 12-16 上午）；12-16 上午 02 的做市库存被冻了 2 小时。
+两处都是"状态 + 重试"的工程 bug，跟策略 alpha 无关。
+
+| 项 | 根因 | 修复 | 证据 |
+|---|---|---|---|
+| 01 停摆 | v79.3 的 `_log_once` 写了 `_sec()` —— 02 有这个函数、01 没有。情绪闸第一次触发（日志节流）就 NameError，gm 回调吞掉异常后进程 code=0 退出，runner 当正常结束 | 改用 `time.time()`（这里只算"距上次打印多少秒"） | starstarST.log：12-15 09:35:38、12-16 09:35:21 两次同一行 NameError（main.py:1396） |
+| 01 崩了不重启 | 跨日复位 `state={...}; _save(**state)` 是"读旧文件再 update"：昨天 14:55 落的 `algo/risk=True` 原样留到今天 → runner.due_task 看到 date==今天且 algo → 认为今天已跑完，13:05 / 14:45 窗口全跳过 | 跨日时显式 `_save(algo=False, risk=False, algo_at='')` | 12-16 11:20 dp_state_01.json：date=12-16, algo=true, algo_at='14:55'（昨天） |
+| 02 做市死锁 | 挂出的卖单把柜台 available 冻成 0；`_mm_cycle` 的 2b 超时 / 5 分钟兜底出场都拿撤单前的 `pos_all` 快照算 vol→0→continue，两条路都是死代码 | 新增 `_avail_after_cancel(sym)`：先撤单、再回读 available；兜底卖出成功后同时 `mm['sell'].pop(sym)` | 12-16 09:33 买的 8 只做市库存，卖一挂到 11:22 才成交（min=98/103/109），当天 09:33–11:22 只做 10 轮 |
+| 未定义名字门禁 | pyflakes 遇到 `from gm.api import *` 会放弃"未定义名字"检查，`_sec` 就是这样溜进生产的 | 新增 `desk\check_undefined.py`（symtable + dir(gm.api)），接进 audit_all 与 test_v794_guard | 修复前对 01 报 1 条 `_sec`，修复后 0 |
+| 版本闸 | live_accounts tag → **ST-v79.4 / ***ST-v20.5；audit_all 与全部测试断言同步 | desk\audit_all.py 32/32；_runtests 27/27（新增 test_v205_mm_unlock.py、test_v794_guard.py） |
+
+时间线（2026-12-16）：
+- 11:26 清掉 01 状态里昨天的 algo/risk 标记 → 13:05 窗口由 runner 拉起 v79.4（09:35 崩后第一次能被自动补做）
+- 11:28 结束 02 旧进程（v20.4，做市锁死）→ 13:10 窗口由 runner 拉起 v20.5：启动清理撤掉旧卖单 → 兜底出场按买一价卖掉 10 只库存 → 做市恢复轮转

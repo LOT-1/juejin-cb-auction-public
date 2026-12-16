@@ -7,6 +7,17 @@
   3) 没 A+ 机会、情绪差、指数破位：空仓，不为了交易而交易。
 A 引擎最多 2 只、约 36% 仓位；今天买、明天 09:35 兑现，不做死扛。
 
+v79.4（2026-12-16 午间）：修 12-15 09:35 起整整两天没在交易的两个 bug。
+1) v79.3 加日志节流时写了一个不存在的 `_sec()`（02 有、01 没有）——
+   `_log_once('sent_gate', ...)` 在情绪闸第一次触发时直接 NameError，
+   gm.callback 把异常吞掉后进程以 code=0 退出，runner 当正常结束。
+   改用 time.time()（此处只用来算"距上次打印多少秒"，不需要日内秒）。
+2) 跨日复位只 _save(**state) 合并写盘，昨天 14:55 落下的 algo/risk=True
+   （以及 algo_at='14:55'）原样留到今天。runner 的 due_task 看到
+   date==今天 且 algo==True 就认为"今天已跑完"——13:05 / 14:45 两个
+   窗口全部跳过，进程盘中崩了也不会被重启。现在跨日时一并清掉
+   algo / risk / algo_at。
+
 v79.2（2026-12-14）：可用资金硬闸。12-14 上午 01 每 10 分钟挂一笔买单，10:02
 起 6 笔全是废单，拒因 "委托冻结 172556 > 可用资金 82052"。根因：买单的
 pending_meta 600 秒过期后被清掉，敞口模型看不见仍冻结在柜台的 17 万，按 18%
@@ -130,7 +141,7 @@ ADAPT_CACHE = None
 _INTRADAY = {'peak_zt': 0, 'peak_seal': 0.0, 'peak_streak': 0, 'phase': '早盘'}
 
 ACCOUNT_ID = '00000012-0000-4000-8000-000000000012'
-TAG = '**ST-v79.3'
+TAG = '**ST-v79.4'
 _LOG_DIR = os.environ.get('BF01_LOG_DIR') or os.path.join(BASE, 'logs')   # 环境变量仅供测试隔离
 STATE_PATH = os.path.join(_LOG_DIR, 'dp_state_01.json')
 LOG_PATH = os.path.join(_LOG_DIR, 'dp_01.log')
@@ -1393,7 +1404,7 @@ def _log_once(key, msg, every=300.0):
     "情绪冰点/45.7分：涨停45 封板率49%，今日不新开"，一天 7000 行日志里
     九成是它，真正有用的成交/风控行被淹掉。
     """
-    now = _sec()
+    now = time.time()
     if now - float(_NOTE_AT.get(key) or 0.0) < every:
         return
     _NOTE_AT[key] = now
@@ -1868,6 +1879,9 @@ def init(context):
                  'pending_meta': {}, 'halt': False,
                  'day_start_nav': _nav(), 'trades': state.get('trades', [])[-500:]}
         _save(**state)
+        # v79.4：_save 是"读旧文件再 update"，昨天落的 algo/risk=True
+        # 会原样留到今天 -> runner 的 due_task 认为今天已跑完，13:05 / 14:45 全跳过。
+        _save(algo=False, risk=False, algo_at='')
         if keep:
             _log('跨日保留隔夜持仓 {} 只：{}'.format(
                 len(keep), ' '.join('{}({})'.format(k.split('.')[-1], v.get('module', 'A'))

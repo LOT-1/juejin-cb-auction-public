@@ -424,7 +424,7 @@ if BASE not in sys.path:
     sys.path.insert(0, BASE)
 
 ACCOUNT_ID = '00000011-0000-4000-8000-000000000011'
-TAG = '***ST-v20.4'
+TAG = '***ST-v20.5'
 LOG_DIR = os.environ.get('CB2_LOG_DIR') or os.path.join(BASE, 'logs')   # 环境变量仅供测试隔离
 STATE_PATH = os.path.join(LOG_DIR, 'cb2_v14_state.json')
 CACHE_PATH = os.path.join(LOG_DIR, 'cb2_daily_v9.json')
@@ -1277,6 +1277,23 @@ def _cancel_sell(sym):
         except Exception:
             continue
     return True
+
+
+def _avail_after_cancel(sym):
+    """v20.5：撤掉卖单之后重新读柜台可用张数。
+
+    挂着的卖单会把柜台上的 available 冻成 0（volume 仍是持仓量）。原来
+    _mm_cycle 拿撤单前的 pos_all 快照去算 vol -> 0 -> 直接 continue，
+    "卖单超时改挂买一"和"5 分钟兜底出场"两条路都成了死代码：
+    12-16 09:33 买的 8 只做市库存，卖一挂到 11:22（109 分钟）才成交。
+    """
+    for _i in range(4):
+        p = _positions().get(sym) or {}
+        vol = int(_quote_num(p.get('available')) // 10) * 10
+        if vol >= 10:
+            return vol, p
+        time.sleep(0.25)
+    return 0, None
 
 
 def _cancel_all_open():
@@ -2357,9 +2374,16 @@ def _mm_cycle(state):
             # v19.8：兜底出场前先撤掉还挂着的卖单。否则 _sell 被 _has_open_sell 挡住，
             # 仓位就一直挂到卖单自己成交 —— 今日 8 轮"超时"平均拖到 9 分钟、单轮 -14.37bp。
             if _has_open_sell(sym):
-                _cancel_sell(sym)
+                if not _cancel_sell(sym):
+                    continue
+                vol, fresh = _avail_after_cancel(sym)   # v20.5：撤单前快照里 available=0
+                if vol < 10 or not fresh:
+                    continue
+                p = fresh
+                pos_all[sym] = fresh
             if _sell(sym, p, '做市{:+.2%}/{:d}分'.format(pnl, int(held)), px, state):
                 e_pos = mm['pos'].pop(sym) or {}
+                mm['sell'].pop(sym, None)   # v20.5：否则 2b 会把刚挂的出场单当超时单撤掉
                 mm['n'] = int(mm.get('n') or 0) + 1
                 mm['hn'] = int(mm.get('hn') or 0) + 1     # v19.7：主动出场也算一轮
                 _mm_record(sym, e_pos, px, why)
@@ -2399,10 +2423,12 @@ def _mm_cycle(state):
         bid_now = _quote_num(bid_now)
         if bid_now <= 0:
             continue
-        vol = int(_quote_num(pos_all[sym].get('available')) // 10) * 10
-        if vol < 10:
-            continue
+        # v20.5：挂着的卖单把 available 冻成 0 —— 必须先撤单，再回读可用张数。
+        # 旧序（先拿撤单前的 pos_all 算 vol 再撤）让 vol 恒为 0，整段超时逻辑从未触发。
         if not _cancel_sell(sym):
+            continue
+        vol, _fresh = _avail_after_cancel(sym)
+        if vol < 10:
             continue
         # v19.8：第二次超时（挂买一又 60 秒没成交）就再让 1tick 砸出去。
         # 今日 8 轮"超时"平均拖到 9 分钟、单轮 -14.37bp，全是第二次挂单又挂死。

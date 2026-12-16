@@ -41,7 +41,7 @@ def consts(path):
 # ---------- 02 转债盘 ----------
 try:
     c2, t2, s2 = consts(MAIN02)
-    ck(c2.get("TAG") == "***ST-v20.4", "02 TAG", str(c2.get("TAG")))
+    ck(c2.get("TAG") == "***ST-v20.5", "02 TAG", str(c2.get("TAG")))
     exp = {
         "SEND_AT": 9 * 3600 + 24 * 60 + 52,
         "SEND_LAST": 9 * 3600 + 31 * 60 + 30,
@@ -138,7 +138,7 @@ except Exception as exc:  # noqa: BLE001
 # ---------- 01 股票盘：只核版本闸，不动内容 ----------
 try:
     c1, _, _ = consts(MAIN01)
-    ck(c1.get("TAG") == "**ST-v79.3", "01 TAG", str(c1.get("TAG")))
+    ck(c1.get("TAG") == "**ST-v79.4", "01 TAG", str(c1.get("TAG")))
 except Exception as exc:  # noqa: BLE001
     ck(False, "01 代码解析", repr(exc))
 
@@ -154,7 +154,7 @@ try:
         accs = list(accs.values())
     ck(len(accs) == 2, "账户数量", "%d 个" % len(accs))
     tags = {str(a.get("tag")) for a in accs}
-    ck(tags == {"**ST-v79.3", "***ST-v20.4"}, "账户版本闸", " / ".join(sorted(tags)))
+    ck(tags == {"**ST-v79.4", "***ST-v20.5"}, "账户版本闸", " / ".join(sorted(tags)))
     req = ["name", "key", "id", "sid", "tag", "project", "state", "heartbeat", "log"]
     miss = [k for k in req if any(k not in a for a in accs)]
     ck(not miss, "账户字段完整", "齐全" if not miss else "缺 " + ",".join(miss))
@@ -217,6 +217,17 @@ for base, _, files in os.walk(ROOT):
                 if bad in txt:
                     stale.append("%s <- %s" % (fn, bad))
 ck(not stale, "旧路径引用", "无" if not stale else "; ".join(stale[:5]))
+
+# ---------- 未定义名字扫描（v79.4 事故：01 的 _sec NameError 溜过了所有检查） ----------
+try:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import check_undefined
+    b1 = check_undefined.check(MAIN01)
+    b2 = check_undefined.check(MAIN02)
+    ck(not b1, "01 未定义名字", "无" if not b1 else str(b1[:3]))
+    ck(not b2, "02 未定义名字", "无" if not b2 else str(b2[:3]))
+except Exception as exc:  # noqa: BLE001
+    ck(False, "未定义名字扫描", repr(exc))
 
 # ---------- 输出 ----------
 ok = sum(1 for r in rows if r[0])

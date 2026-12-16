@@ -164,7 +164,7 @@ def main():
              mod.GRID_START, mod.GRID_END))
 
     print('\n【0】常量口径')
-    check('版本号 v19.5', mod.TAG in ('***ST-v20.4', '***ST-v20.3', '***ST-v20.2', '***ST-v20.1', '***ST-v20.0', '***ST-v19.9', '***ST-v19.8', '***ST-v19.7', '***ST-v19.6', '***ST-v19.5', '***ST-v19.4', '***ST-v19.2'), mod.TAG)
+    check('版本号 v19.5', mod.TAG in ('***ST-v20.5', '***ST-v20.4', '***ST-v20.3', '***ST-v20.2', '***ST-v20.1', '***ST-v20.0', '***ST-v19.9', '***ST-v19.8', '***ST-v19.7', '***ST-v19.6', '***ST-v19.5', '***ST-v19.4', '***ST-v19.2'), mod.TAG)
     check('触价门槛 6.5%', abs(mod.GRID_X - 0.065) < 1e-12, mod.GRID_X)
     check('单笔 20%', abs(mod.GRID_W - 0.20) < 1e-12, mod.GRID_W)
     check('日内 3 笔', mod.GRID_MAX == 3, mod.GRID_MAX)
