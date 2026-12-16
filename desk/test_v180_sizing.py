@@ -131,7 +131,7 @@ def main():
              mod.GAP_LO, mod.GAP_HI, mod.BUY_BUFFER))
 
     print('\n【0】常量口径')
-    check('版本号 v19.5', mod.TAG in ('***ST-v20.4', '***ST-v20.3', '***ST-v20.2', '***ST-v20.1', '***ST-v20.0', '***ST-v19.9', '***ST-v19.8', '***ST-v19.7', '***ST-v19.6', '***ST-v19.5', '***ST-v19.4', '***ST-v18.0', '***ST-v18.1', '***ST-v18.2', '***ST-v18.5', '***ST-v18.7', '***ST-v18.8', '***ST-v19.4', '***ST-v19.2'), mod.TAG)
+    check('版本号 v19.5', mod.TAG in ('***ST-v20.5', '***ST-v20.4', '***ST-v20.3', '***ST-v20.2', '***ST-v20.1', '***ST-v20.0', '***ST-v19.9', '***ST-v19.8', '***ST-v19.7', '***ST-v19.6', '***ST-v19.5', '***ST-v19.4', '***ST-v18.0', '***ST-v18.1', '***ST-v18.2', '***ST-v18.5', '***ST-v18.7', '***ST-v18.8', '***ST-v19.4', '***ST-v19.2'), mod.TAG)
     check('单层 5 只（v20.2）', mod.ORDERS == 5, mod.ORDERS)
     check('每只 18%', abs(mod.ORDER_W - 0.18) < 1e-12, mod.ORDER_W)
     check('总敞口 90%', abs(mod.MAX_EXPOSURE - 0.90) < 1e-12, mod.MAX_EXPOSURE)
