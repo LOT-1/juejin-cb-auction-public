@@ -119,7 +119,8 @@ def build(gaps, ret1=None):
         pc = 100.0
         uni[sym] = {'pre_close': pc, 'amt20': 5e7, 'mom5': 0.0,
                     'range_prev': 0.02, 'price': pc, 'ret1': ret1.get(sym, 0.0)}
-        quotes[sym] = {'price': pc * (1.0 + g), 'pre_close': pc,
+        # v20.7：选券口径改成 09:25 定盘后的 open（gap = open/昨收 - 1）
+        quotes[sym] = {'price': pc * (1.0 + g), 'open': pc * (1.0 + g), 'pre_close': pc,
                        'bid': pc * (1.0 + g) - 0.01, 'ask': pc * (1.0 + g)}
     return uni, quotes
 
@@ -131,7 +132,7 @@ def main():
              mod.GAP_LO, mod.GAP_HI, mod.BUY_BUFFER))
 
     print('\n【0】常量口径')
-    check('版本号 v19.5', mod.TAG in ('***ST-v20.6', '***ST-v20.5', '***ST-v20.4', '***ST-v20.3', '***ST-v20.2', '***ST-v20.1', '***ST-v20.0', '***ST-v19.9', '***ST-v19.8', '***ST-v19.7', '***ST-v19.6', '***ST-v19.5', '***ST-v19.4', '***ST-v18.0', '***ST-v18.1', '***ST-v18.2', '***ST-v18.5', '***ST-v18.7', '***ST-v18.8', '***ST-v19.4', '***ST-v19.2'), mod.TAG)
+    check('版本号 v19.5', mod.TAG in ('***ST-v20.7', '***ST-v20.6', '***ST-v20.5', '***ST-v20.4', '***ST-v20.3', '***ST-v20.2', '***ST-v20.1', '***ST-v20.0', '***ST-v19.9', '***ST-v19.8', '***ST-v19.7', '***ST-v19.6', '***ST-v19.5', '***ST-v19.4', '***ST-v18.0', '***ST-v18.1', '***ST-v18.2', '***ST-v18.5', '***ST-v18.7', '***ST-v18.8', '***ST-v19.4', '***ST-v19.2'), mod.TAG)
     check('单层 5 只（v20.2）', mod.ORDERS == 5, mod.ORDERS)
     check('每只 18%', abs(mod.ORDER_W - 0.18) < 1e-12, mod.ORDER_W)
     check('总敞口 90%', abs(mod.MAX_EXPOSURE - 0.90) < 1e-12, mod.MAX_EXPOSURE)
@@ -139,7 +140,7 @@ def main():
     check('闸门上沿 -0.4%', abs(mod.GAP_HI + 0.004) < 1e-12, mod.GAP_HI)
     check('买价缓冲 0.5%', abs(mod.BUY_BUFFER - 0.005) < 1e-12, mod.BUY_BUFFER)
     if getattr(mod, 'AUC_MODE', False):
-        check('09:24:52 集合竞价进场', mod.SEND_AT == 9 * 3600 + 24 * 60 + 52, mod.SEND_AT)
+        check('09:24:56 定盘前基准快照（v20.7）', mod.SEND_AT == 9 * 3600 + 24 * 60 + 56, mod.SEND_AT)
     else:
         check('09:30:05 连续竞价进场', mod.SEND_AT == 9 * 3600 + 30 * 60 + 5, mod.SEND_AT)
     if getattr(mod, 'AUC_MODE', False):

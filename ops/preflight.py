@@ -351,8 +351,10 @@ def check_live_config():
           "_rank_cands", "mom5", "CACHE_SIZE = 340",
           "PRICE_MAX = 250.0", "TILT = (1.25", "_tilt_weights",
           "today = _today()",
-          # v18.6/v18.7：做市必须关着，异动反转必须是观察模式
-          "MM_ON = True", "MM_TICK_SEC = 0.30", "_mm_cycle",
+          # v20.7：做市关停（MM_ON=False，197 轮恒负）；A 段改为定盘后取 open 选券；
+          # 异动反转必须是观察模式
+          "MM_ON = False", "AUC_SNAP_AT", "AUC_LANDED_DEADLINE",
+          "AUC_LANDED_RATIO", "MM_TICK_SEC = 0.30", "_mm_cycle",
           "_sr_cycle", "SR_GAIN_BP = 400.0", "SR_ONLY_SH = True",
           "SR_LIVE = False", "SR_END = 11 * 60 + 20", "PLAN_B_AT"]),
     ]
@@ -419,11 +421,15 @@ def check_live_config():
         _EXIT_EXP = 10 * 60 + 30
         _ORDERS_EXP = 5
         _tag = (re.search(r"^TAG\s*=\s*['\"]([^'\"]+)", _src, re.M) or [None, "?"])[1]
-        # v19.2：两种进场口径都合法，按 SEND_AT 判断当前是哪一种。
-        # 竞价口径下「SEND_AT 落在竞价内」不再是错误，而是设计要求。
-        _auc = _c2.get("SEND_AT") == 9 * 3600 + 24 * 60 + 52
+        # v20.7：竞价口径 SEND_AT=09:24:56（抓定盘前基准快照），09:25:01 起轮询定盘 open，
+        # 定盘价落地后再报单。09:24:52 的旧口径已废（该时点盘口中价恒贴昨收，gap 恒≈0）。
+        _auc = _c2.get("SEND_AT") == 9 * 3600 + 24 * 60 + 56
         if not _auc and _c2["SEND_AT"] < 9 * 3600 + 30 * 60:
             _bad.append("SEND_AT=%d 落在集合竞价内，会被柜台撤单" % _c2["SEND_AT"])
+        if _auc and _c2.get("AUC_SNAP_AT") != 9 * 3600 + 25 * 60 + 1:
+            _bad.append("AUC_SNAP_AT=%s 不是 09:25:01（定盘轮询起点）" % _c2.get("AUC_SNAP_AT"))
+        if _auc and _c2.get("AUC_LANDED_DEADLINE") != 9 * 3600 + 26 * 60 + 40:
+            _bad.append("AUC_LANDED_DEADLINE=%s 不是 09:26:40" % _c2.get("AUC_LANDED_DEADLINE"))
         if _c2.get("EXIT_HM") != _EXIT_EXP:
             _bad.append("EXIT_HM=%s 不是 %02d:%02d" % (
                 _c2.get("EXIT_HM"), _EXIT_EXP // 60, _EXIT_EXP % 60))
@@ -435,7 +441,7 @@ def check_live_config():
             say("WARN", "02 数值闸", "%s：" % _tag + "；".join(_bad))
         else:
             say("OK", "02 数值闸",
-                ("%s / 竞价进场 09:24:52 / 限价=昨收x1.000 / 撤单 09:30:30 / 出场 %02d:%02d / %d 只"
+                ("%s / 竞价进场 09:24:56→09:25:01 定盘 / 限价=昨收x1.000 / 撤单 09:30:30 / 出场 %02d:%02d / %d 只"
                  % (_tag, _EXIT_EXP // 60, _EXIT_EXP % 60, _ORDERS_EXP))
                 + (" 全部在位" if _auc else " / 开盘锚 0.3% 全部在位"))
     except Exception as exc:

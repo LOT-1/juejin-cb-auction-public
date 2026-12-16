@@ -150,7 +150,7 @@ def main():
           % (mod.MM_VOL_CAP, mod.MM_BAN_ROUNDS, mod.MM_BAN_BP, mod.MM_ADAPT))
 
     print('\n【1】常量口径')
-    check('版本号 v20.6', mod.TAG == '***ST-v20.6', mod.TAG)
+    check('版本号 v20.7', mod.TAG == '***ST-v20.7', mod.TAG)
     check('波动闸 60bp', abs(mod.MM_VOL_CAP - 60.0) < 1e-9, mod.MM_VOL_CAP)
     check('熔断 3 轮 -25bp',
           mod.MM_BAN_ROUNDS == 3 and abs(mod.MM_BAN_BP + 25.0) < 1e-9,
@@ -176,6 +176,9 @@ def main():
     mod.MM_LIFT_TICK = 3
     mod.MM_SPREAD_CAP = 15.0
     os.remove(pfile)
+
+    # v20.7：生产已关停做市（MM_ON=False），下面几节单测 _mm_cycle 内部逻辑，手工打开
+    mod.MM_ON = True
 
     print('\n【3】单券熔断')
     mod._MM_SYM.clear()

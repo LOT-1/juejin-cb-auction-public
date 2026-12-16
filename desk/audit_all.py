@@ -41,9 +41,13 @@ def consts(path):
 # ---------- 02 转债盘 ----------
 try:
     c2, t2, s2 = consts(MAIN02)
-    ck(c2.get("TAG") == "***ST-v20.6", "02 TAG", str(c2.get("TAG")))
+    ck(c2.get("TAG") == "***ST-v20.7", "02 TAG", str(c2.get("TAG")))
     exp = {
-        "SEND_AT": 9 * 3600 + 24 * 60 + 52,
+        # v20.7：09:24:56 抓竞价基准快照 → 09:25:01 起轮询定盘 open → 最迟 09:26:40 落 Plan B
+        "SEND_AT": 9 * 3600 + 24 * 60 + 56,
+        "AUC_SNAP_AT": 9 * 3600 + 25 * 60 + 1,
+        "AUC_LANDED_DEADLINE": 9 * 3600 + 26 * 60 + 40,
+        "AUC_LANDED_RATIO": 0.60,
         "SEND_LAST": 9 * 3600 + 31 * 60 + 30,
         # 12-14 实测：柜台不撮合 09:25 竞价，09:30 连续竞价才成交，撤单线必须挪到开盘后
         "CANCEL_AT": 9 * 3600 + 30 * 60 + 30,
@@ -58,8 +62,8 @@ try:
         "GRID_END": 14 * 60 + 40,
         "GRID_X": 0.065,
         "GRID_GAP_FLOOR": -0.004,
-        # v19.7：做市（C 段）加大周转并摊平预算，见 main.py 头注（bt_mm_tick3.py E1~E12）
-        "MM_ON": True,
+        # v20.7：做市（C 段）197 轮合计 -233.81 元、均 -5.39bp/轮（恒负）→ 关停；参数保留
+        "MM_ON": False,
         "MM_W": 0.002,
         "MM_MAX": 10,
         "MM_ROUNDS": 150,
@@ -90,9 +94,9 @@ try:
     ck(c2.get("SR_ON") is False and c2.get("SR_LIVE") is False,
        "02 SR 开关", "SR_ON=%s SR_LIVE=%s" % (c2.get("SR_ON"), c2.get("SR_LIVE")))
     ck(c2.get("GAP_HI") == -0.004, "02 跳空上沿", str(c2.get("GAP_HI")))
-    ck(c2.get("MM_ON") is True and c2.get("MM_DAY_STOP") == -250.0
+    ck(c2.get("MM_ON") is False and c2.get("MM_DAY_STOP") == -250.0
        and c2.get("MM_SELL_TTL") == 60 and c2.get("MM_PACE_SEC") == 6,
-       "02 做市开启+亏损预算+持续交易", "MM_ON=%s DAY_STOP=%s SELL_TTL=%s PACE=%s" % (
+       "02 做市关停(v20.7)+预算参数保留", "MM_ON=%s DAY_STOP=%s SELL_TTL=%s PACE=%s" % (
            c2.get("MM_ON"), c2.get("MM_DAY_STOP"), c2.get("MM_SELL_TTL"), c2.get("MM_PACE_SEC")))
     has_reload = "def _mm_reload" in s2 and "_mm_reload()" in s2
     has_ban = "MM_BAN_ROUNDS" in s2 and "_MM_SYM" in s2
@@ -146,6 +150,16 @@ try:
     # v20.6b：跨日遗留的做市/网格库存并入 positions（exit_now），开盘第一轮就出
     ck("v20.6 跨日" in s2 and "e.get('exit_now')" in s2,
        "02 v20.6 跨日库存开盘即出", "存在" if "e.get('exit_now')" in s2 else "缺失")
+    # v20.7：A 段空转根因修复——09:24:52 的盘口中价恒为昨收，gap 永远到不了 -0.4% 闸门。
+    # 改成 09:25 定盘后取 open 算 gap；这里锁死四处关键接线，防止回退。
+    has_open = ("ind[sym] = opens[sym] / pc - 1.0" in s2
+                and "pxs[sym] = opens[sym]" in s2)
+    has_poll = ("v20.7 定盘快照" in s2 and "_pre_open" in s2
+                and "while _sec() < AUC_SNAP_AT:" in s2
+                and "while _sec() < AUC_LANDED_DEADLINE:" in s2)
+    no_auc_at = _re.search(r'^AUC_AT\s*=', s2, _re.M) is None
+    ck(has_open and has_poll and no_auc_at, "02 v20.7 定盘后以 open 选券",
+       "open算gap=%s 定盘轮询=%s 旧AUC_AT已删=%s" % (has_open, has_poll, no_auc_at))
 except Exception as exc:  # noqa: BLE001
     ck(False, "02 代码解析", repr(exc))
 
@@ -168,7 +182,7 @@ try:
         accs = list(accs.values())
     ck(len(accs) == 2, "账户数量", "%d 个" % len(accs))
     tags = {str(a.get("tag")) for a in accs}
-    ck(tags == {"**ST-v79.5", "***ST-v20.6"}, "账户版本闸", " / ".join(sorted(tags)))
+    ck(tags == {"**ST-v79.5", "***ST-v20.7"}, "账户版本闸", " / ".join(sorted(tags)))
     req = ["name", "key", "id", "sid", "tag", "project", "state", "heartbeat", "log"]
     miss = [k for k in req if any(k not in a for a in accs)]
     ck(not miss, "账户字段完整", "齐全" if not miss else "缺 " + ",".join(miss))
