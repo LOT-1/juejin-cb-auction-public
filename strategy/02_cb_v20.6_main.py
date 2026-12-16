@@ -424,7 +424,7 @@ if BASE not in sys.path:
     sys.path.insert(0, BASE)
 
 ACCOUNT_ID = '00000011-0000-4000-8000-000000000011'
-TAG = '***ST-v20.5'
+TAG = '***ST-v20.6'
 LOG_DIR = os.environ.get('CB2_LOG_DIR') or os.path.join(BASE, 'logs')   # 环境变量仅供测试隔离
 STATE_PATH = os.path.join(LOG_DIR, 'cb2_v14_state.json')
 CACHE_PATH = os.path.join(LOG_DIR, 'cb2_daily_v9.json')
@@ -1165,30 +1165,54 @@ def _plan(uni, quotes, max_orders=None, weight=None):
 
 
 def _side_of(row):
-    """未结委托的买卖方向。做市接口没有 side 字段，用买卖报量推断。"""
+    """未结委托的买卖方向；判断不了就返回 None（v20.6）。
+
+    12-16 的教训：这个环境里 get_orders()/get_unfinished_orders()（普通接口）永远
+    返回空 —— SDK 内部走 context.accounts，而 py_gmi_get_accounts() 在这里是空的；
+    真正有数据的是 *_mm 两个接口。可 *_mm 返回的行 side=None、buy_volume/sell_volume
+    全是 0。旧版 `_side_of` 于是把每一行都判成"买单"：
+      → _has_open_sell 恒 False；_cancel_sell 找不到 targets 却返回 True（空撤）；
+      → _avail_after_cancel 读到被卖单冻住的 available=0，静默 continue。
+    两只库存就这样从 13:15 卡到 15:00 收盘过期。新口径：认 side → 认
+    order_business(1买/2卖) → 认买卖报量；三者都认不出就返回 None，
+    由调用方按"这只券上有未结委托"处理（按 cl_ord_id 精确认，见 _open_cids）。
+    """
     try:
         raw = row.get('side')
         if raw not in (None, '', 0, '0'):
             return int(raw)
     except Exception:
         pass
+    try:
+        biz = int(_quote_num(row.get('order_business')))
+        if biz == 1:
+            return OrderSide_Buy
+        if biz == 2:
+            return OrderSide_Sell
+    except Exception:
+        pass
     sv = _quote_num(row.get('sell_volume'))
     bv = _quote_num(row.get('buy_volume'))
-    return OrderSide_Sell if sv > 0 and bv <= 0 else OrderSide_Buy
+    if sv > 0 and bv <= 0:
+        return OrderSide_Sell
+    if bv > 0 and sv <= 0:
+        return OrderSide_Buy
+    return None
 
 
 _UNF_CACHE = {'t': 0.0, 'rows': None}
 
 
 def _unfinished():
-    """当日本账户未结委托，两条接口都问一遍，按 cl_ord_id 去重。
+    """当日本账户未结委托：做市接口为准，普通接口顺带问一次，按 cl_ord_id 去重。
 
     12-10 的教训：只问做市接口时，普通限价单可能根本不在返回里，
     "撤单成功"是假的；只问普通接口时，个别柜台又拿不到。两个都要。
+    v20.6：本环境普通接口恒空（py_gmi_get_accounts 返回空 → context.accounts 为空），
+    能拿到数据的只有 get_unfinished_orders_mm(account_id=...)。
 
-    v18.5：300ms 内复用。做市改成 0.3 秒一轮之后，同一轮里
-    _has_open_sell 会被 6 只持仓各问一次，等于每轮 12 次柜台调用，
-    比行情查询贵一个数量级。订单状态晚 300ms 看到没有实际影响。
+    v18.5：300ms 内复用。订单状态晚 300ms 看到没有实际影响；但撤单之后必须
+    清掉这份缓存再回读（见 _cancel_sell），否则会读到"撤单前"的旧名单。
     """
     import time as _t
     now = _t.time()
@@ -1221,6 +1245,38 @@ def _unfinished():
     return rows
 
 
+def _open_cids(sym):
+    """该券此刻挂在柜台上的未结委托 cl_ord_id 集合（不分方向，v20.6）。
+
+    一个账户只有这一个策略在跑；同一只券不会同时挂着买单和卖单
+    （买腿只挑不在 pos/buy 里的券，成交即进 pos）。所以撤单按符号撤是安全的，
+    不再依赖 -mm 接口给不出的 side。
+    """
+    out = set()
+    for r in _unfinished():
+        try:
+            if str(r.get('symbol') or '') == sym:
+                cid = str(r.get('cl_ord_id') or '')
+                if cid:
+                    out.add(cid)
+        except Exception:
+            continue
+    return out
+
+
+def _ord_cid(ret):
+    """从 order_volume 的返回值里取 cl_ord_id（list[dict] 或单个 dict）。"""
+    try:
+        row = ret
+        if isinstance(row, (list, tuple)):
+            row = row[0] if row else {}
+        if isinstance(row, dict):
+            return str(row.get('cl_ord_id') or '')
+        return str(getattr(row, 'cl_ord_id', '') or '')
+    except Exception:
+        return ''
+
+
 def _cancel_ours(syms):
     """只撤自己挂出的那几只买单，不碰账户里其它策略的委托。"""
     targets = []
@@ -1249,45 +1305,38 @@ def _cancel_ours(syms):
     return left
 
 
-def _cancel_sell(sym):
-    """v19.7：撤掉该券自己挂的卖单，返回"撤干净了吗"。
+def _cancel_sell(sym, state=None):
+    """v20.6：撤掉该券所有未结委托，返回"撤干净了吗"（以柜台回读为准）。
 
-    做市卖腿 90 秒不成交就要改按买一价主动出，但 _has_open_sell 会拦住新卖单，
-    所以必须先撤。只认本账户该券的卖方向委托，绝不碰别的券。
+    旧版只认 `_side_of(r) == OrderSide_Sell` 的行；而 -mm 接口的行判不出方向，
+    targets 恒为空 → 一笔没撤却返回 True（空撤）。现在按符号撤，撤完把 300ms
+    缓存清掉强制回读，没撤干净再试一次，仍不干净返回 False（调用方做全撤兜底）。
     """
-    targets = []
-    for r in _unfinished():
-        try:
-            if str(r.get('symbol') or '') == sym and _side_of(r) == OrderSide_Sell:
-                cid = r.get('cl_ord_id')
-                if cid:
-                    targets.append({'cl_ord_id': cid, 'account_id': ACCOUNT_ID})
-        except Exception:
-            continue
-    if targets:
+    for _attempt in range(2):
+        cids = _open_cids(sym)
+        if not cids:
+            return True
+        targets = [{'cl_ord_id': c, 'account_id': ACCOUNT_ID} for c in cids]
         try:
             order_cancel(targets)
         except Exception as exc:
             _log('v19.7 撤卖单失败 {}：{}'.format(sym, exc))
         time.sleep(0.5)
-    for r in _unfinished():
-        try:
-            if str(r.get('symbol') or '') == sym and _side_of(r) == OrderSide_Sell:
-                return False
-        except Exception:
-            continue
-    return True
+        _UNF_CACHE['t'] = 0.0
+        _UNF_CACHE['rows'] = None
+        if not _open_cids(sym):
+            return True
+    return False
 
 
 def _avail_after_cancel(sym):
-    """v20.5：撤掉卖单之后重新读柜台可用张数。
+    """v20.5：撤掉卖单之后重新读柜台可用张数（v20.6：6 次 × 0.25 秒 = 1.5 秒）。
 
     挂着的卖单会把柜台上的 available 冻成 0（volume 仍是持仓量）。原来
     _mm_cycle 拿撤单前的 pos_all 快照去算 vol -> 0 -> 直接 continue，
-    "卖单超时改挂买一"和"5 分钟兜底出场"两条路都成了死代码：
-    12-16 09:33 买的 8 只做市库存，卖一挂到 11:22（109 分钟）才成交。
+    "卖单超时改挂买一"和"5 分钟兜底出场"两条路都成了死代码。
     """
-    for _i in range(4):
+    for _i in range(6):
         p = _positions().get(sym) or {}
         vol = int(_quote_num(p.get('available')) // 10) * 10
         if vol >= 10:
@@ -1695,6 +1744,11 @@ def _sync(state):
             _audit('fill_late', {'symbol': sym, 'fill_px': vwap})
             changed = True
         else:
+            # v20.6：做市库存 / 网格库存归各自模块管，不是"来历不明"，不用每 5 分钟报一次
+            _mm_pos = ((state.get('mm') or {}).get('pos') or {})
+            _grid_pos = ((state.get('grid') or {}).get('pos') or {})
+            if sym in _mm_pos or sym in _grid_pos:
+                continue
             now_t = time.time()
             if now_t - float(_NOTE_LOG.get(sym) or 0) > 300:
                 _NOTE_LOG[sym] = now_t
@@ -1736,14 +1790,19 @@ def _sync(state):
         _save(state)
 
 
-def _has_open_sell(symbol):
-    for r in _unfinished():
-        try:
-            if str(r.get('symbol') or '') == symbol and _side_of(r) == OrderSide_Sell:
-                return True
-        except Exception:
-            continue
-    return False
+def _has_open_sell(symbol, state=None):
+    """该券有没有在柜台上挂着的卖单（v20.6：以自己记的 cl_ord_id 为准）。"""
+    cids = _open_cids(symbol)
+    if not cids:
+        return False
+    e = {}
+    if state is not None:
+        e = (((state.get('mm') or {}).get('sell') or {}).get(symbol)) or {}
+    cid = str(e.get('cid') or '')
+    if cid:
+        return cid in cids
+    # 老状态没记 cid：这个账户只有本策略，该券上有未结委托就当"有卖单"（宁可当有）
+    return True
 
 
 def _sell(symbol, pos, reason, px, state):
@@ -1755,7 +1814,7 @@ def _sell(symbol, pos, reason, px, state):
     mark = (state.get('pending_sell') or {}).get(symbol) or {}
     if mark and now - float(mark.get('ts') or 0) < 30:
         return False
-    if _has_open_sell(symbol):
+    if _has_open_sell(symbol, state):
         return False
     bid, _ = _book((_snapshot([symbol]).get(symbol) or {}))
     raw = _quote_num(bid) or float(px) * 0.995
@@ -2246,6 +2305,8 @@ def _mm_post(sym, vol, price, side, state, bucket, tag, sp=0.0):
         return False
     bucket[sym] = {'px': price, 'vol': vol, 't': _sec(),
                    'at': _now().strftime('%H:%M:%S'), 'ret': str(ret),
+                   # v20.6：-mm 接口的未结委托判不出方向，撤单/确认都靠这个 cid
+                   'cid': _ord_cid(ret),
                    'sp': float(sp or 0)}
     _save(state)
     return True
@@ -2355,6 +2416,7 @@ def _mm_cycle(state):
             _save(state)
 
     # ---- 1 出场：止损 / 超时 / 收盘前清仓 ----
+    stuck = mm.setdefault('stuck', {})
     for sym in list(mm['pos'].keys()):
         p = pos_all.get(sym)
         if not p:
@@ -2373,17 +2435,33 @@ def _mm_cycle(state):
                    ('超时' if held >= MM_HOLD_MIN else '收盘'))
             # v19.8：兜底出场前先撤掉还挂着的卖单。否则 _sell 被 _has_open_sell 挡住，
             # 仓位就一直挂到卖单自己成交 —— 今日 8 轮"超时"平均拖到 9 分钟、单轮 -14.37bp。
-            if _has_open_sell(sym):
-                if not _cancel_sell(sym):
+            # v20.6：v20.5 的"先撤单再回读 available"没生效，因为 _cancel_sell 是空撤
+            # （方向判不出 → targets 空 → 直接返回 True），available 仍被冻成 0 → 静默 continue。
+            # 现在撤单按 cid 做、撤完强制回读；撤不干净/撤完仍读不到可用都有计数、
+            # 有日志、有全撤兜底，不再无声无息卡到收盘。
+            if _has_open_sell(sym, state):
+                if not _cancel_sell(sym, state):
+                    rec = stuck.setdefault(sym, {'t': _sec(), 'n': 0})
+                    rec['n'] += 1
+                    if rec['n'] % 60 == 0:
+                        n0, left = _cancel_all_open()
+                        _log('v20.6 撤单未生效 {}（第{}轮），全撤兜底：提交{} 剩余{}'.format(
+                            sym, rec['n'], n0, left))
                     continue
-                vol, fresh = _avail_after_cancel(sym)   # v20.5：撤单前快照里 available=0
-                if vol < 10 or not fresh:
-                    continue
-                p = fresh
-                pos_all[sym] = fresh
+            vol, fresh = _avail_after_cancel(sym)   # v20.5：撤单前快照里 available=0
+            if vol < 10 or not fresh:
+                rec = stuck.setdefault(sym, {'t': _sec(), 'n': 0})
+                rec['n'] += 1
+                if rec['n'] in (1, 20, 60):
+                    _log('v20.6 撤单后可用仍为0 {}（第{}轮）'.format(sym, rec['n']))
+                continue
+            stuck.pop(sym, None)
+            p = fresh
+            pos_all[sym] = fresh
             if _sell(sym, p, '做市{:+.2%}/{:d}分'.format(pnl, int(held)), px, state):
                 e_pos = mm['pos'].pop(sym) or {}
                 mm['sell'].pop(sym, None)   # v20.5：否则 2b 会把刚挂的出场单当超时单撤掉
+                (state.get('pending_sell') or {}).pop(sym, None)   # v20.6：做市出场不留 pending_sell 残渣
                 mm['n'] = int(mm.get('n') or 0) + 1
                 mm['hn'] = int(mm.get('hn') or 0) + 1     # v19.7：主动出场也算一轮
                 _mm_record(sym, e_pos, px, why)
@@ -2395,7 +2473,7 @@ def _mm_cycle(state):
     for sym in list(mm['pos'].keys()):
         if sym not in pos_all:
             continue
-        if _has_open_sell(sym):
+        if _has_open_sell(sym, state):
             continue
         _bid, ask = _book(qs.get(sym) or {})
         ask = _quote_num(ask)
@@ -2425,11 +2503,16 @@ def _mm_cycle(state):
             continue
         # v20.5：挂着的卖单把 available 冻成 0 —— 必须先撤单，再回读可用张数。
         # 旧序（先拿撤单前的 pos_all 算 vol 再撤）让 vol 恒为 0，整段超时逻辑从未触发。
-        if not _cancel_sell(sym):
+        if not _cancel_sell(sym, state):
             continue
         vol, _fresh = _avail_after_cancel(sym)
-        if vol < 10:
+        if vol < 10 or not _fresh:
+            rec = stuck.setdefault(sym, {'t': _sec(), 'n': 0})
+            rec['n'] += 1
+            if rec['n'] in (1, 20, 60):
+                _log('v20.6 卖腿超时撤单后可用仍为0 {}（第{}轮）'.format(sym, rec['n']))
             continue
+        stuck.pop(sym, None)
         # v19.8：第二次超时（挂买一又 60 秒没成交）就再让 1tick 砸出去。
         # 今日 8 轮"超时"平均拖到 9 分钟、单轮 -14.37bp，全是第二次挂单又挂死。
         over = now - float(o.get('t') or 0)
@@ -2540,7 +2623,11 @@ def _mm_cycle(state):
         lift_px = _floor_px(bid + MM_LIFT_TICK * 0.001)
         if ask_now > 0 and lift_px >= ask_now:
             continue                 # 抬过头就成主动买单了，不做
-        vol = _lot_volume(nav, MM_W * scale, bid)
+        # v20.6：至少 1 手（10 张）。自适应倍率 scale 降到 0.5 时 MM_W*scale=0.1%，
+        # 1000 元在 100 元以上的券上不够 1 手 → _lot_volume 返回 0 → 整段时间
+        # 只有 100 元以下的券能下单（13:22–14:19 一只都没买，全市场“可做”却有 30~70 只）。
+        # 倍率只该决定“买多大”，不该决定“买不买”。
+        vol = max(10, _lot_volume(nav, MM_W * scale, bid))
         if vol < 10:
             continue
         if _mm_post(sym, vol, lift_px, 'B', state, mm['buy'], '买', sp):
@@ -2619,8 +2706,16 @@ def _manage_exits():
     while _hm() < LOOP_END:
         _fast_beat()
         if _in_session():
-            _poll_fills(state)
-            _exit_cycle(state)
+            # v20.6：这三步原来不在 try 里 —— 任何一次瞬时异常（14:47:23 的无日志退出）
+            # 都会掀翻整个主循环。行情/柜台抖动不能变成"策略悄悄死了"。
+            try:
+                _poll_fills(state)
+            except Exception as exc:
+                _log('v20.6 成交回报异常（已隔离）：{}'.format(exc))
+            try:
+                _exit_cycle(state)
+            except Exception as exc:
+                _log('v20.6 出场检查异常（已隔离）：{}'.format(exc))
             if grid_live and _hm() >= GRID_START:
                 try:
                     _grid_cycle(state)
@@ -2636,7 +2731,10 @@ def _manage_exits():
                     _sr_cycle(state)
                 except Exception as exc:
                     _log('v18.6 异动反转异常（已隔离）：{}'.format(exc))
-            _sync(state)
+            try:
+                _sync(state)
+            except Exception as exc:
+                _log('v20.6 状态对齐异常（已隔离）：{}'.format(exc))
         # v18.4：只要做市还开着，就不能因为“手上没货”提前退场——
         # 否则 11:29 清完 A 段就退出，做市根本没机会跑。
         if (not grid_live and not MM_ON and not SR_ON and not _positions()

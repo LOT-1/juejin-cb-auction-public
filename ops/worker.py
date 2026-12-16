@@ -67,6 +67,11 @@ def main():
     name, strategy_id, project = sys.argv[1], sys.argv[2], sys.argv[3]
     mode = sys.argv[4] if len(sys.argv) > 4 else 'algo'
     os.environ['BF_MODE'] = mode
+    # 02 / 01 策略的日志目录分别取 CB2_LOG_DIR、BF01_LOG_DIR，缺省会落回各自写死的
+    # 旧工作区。生产必须统一写到 掘金\logs，否则状态/竞价审计/停手开关与守护、体检、
+    # 取证各看一边。测试脚本自带的同名变量优先级更高，不受这两行影响。
+    os.environ.setdefault('CB2_LOG_DIR', LOG_DIR)
+    os.environ.setdefault('BF01_LOG_DIR', LOG_DIR)
     os.makedirs(LOG_DIR, exist_ok=True)
     beat = _beat_path(name)
 

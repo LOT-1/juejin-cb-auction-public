@@ -121,7 +121,7 @@ def setup(mod, books, mm=None, hm=10 * 60):
     mod._sec = lambda: float(mod._HM) * 60
     mod._fast_beat = lambda *a, **k: None
     mod._log = lambda *a, **k: None
-    mod._has_open_sell = lambda sym: False
+    mod._has_open_sell = lambda sym, state=None: False
     mod._cancel_ours = lambda syms: 0
     mod._positions = lambda: dict(mod._HELD)
     mod._nav = lambda: 1000000.0
@@ -150,7 +150,7 @@ def main():
           % (mod.MM_VOL_CAP, mod.MM_BAN_ROUNDS, mod.MM_BAN_BP, mod.MM_ADAPT))
 
     print('\n【1】常量口径')
-    check('版本号 v20.5', mod.TAG == '***ST-v20.5', mod.TAG)
+    check('版本号 v20.6', mod.TAG == '***ST-v20.6', mod.TAG)
     check('波动闸 60bp', abs(mod.MM_VOL_CAP - 60.0) < 1e-9, mod.MM_VOL_CAP)
     check('熔断 3 轮 -25bp',
           mod.MM_BAN_ROUNDS == 3 and abs(mod.MM_BAN_BP + 25.0) < 1e-9,

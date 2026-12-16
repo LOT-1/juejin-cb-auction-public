@@ -141,7 +141,7 @@ ADAPT_CACHE = None
 _INTRADAY = {'peak_zt': 0, 'peak_seal': 0.0, 'peak_streak': 0, 'phase': '早盘'}
 
 ACCOUNT_ID = '00000012-0000-4000-8000-000000000012'
-TAG = '**ST-v79.4'
+TAG = '**ST-v79.5'
 _LOG_DIR = os.environ.get('BF01_LOG_DIR') or os.path.join(BASE, 'logs')   # 环境变量仅供测试隔离
 STATE_PATH = os.path.join(_LOG_DIR, 'dp_state_01.json')
 LOG_PATH = os.path.join(_LOG_DIR, 'dp_01.log')
@@ -649,13 +649,17 @@ def _sync_state(state, pos=None):
             _log('柜台持仓查询失败，跳过状态对齐，避免误删本地持仓')
             return
         if _POS_EMPTY['n'] >= 3:
-            try:
-                cash = get_cash(account_id=ACCOUNT_ID) or {}
-                avail = cash.get('available')
-            except Exception:
-                avail = None
-            _log('柜台连续 {} 次返回空持仓，保留本地记录，不做清仓外推（净值 {:.0f} 可用 {}）'.format(
-                _POS_EMPTY['n'], _nav(), avail))
+            # v79.5：账户真的空仓时这行会每 10 秒刷一次（12-16 下午刷了 1975 条，
+            # 半天日志 1116 行全是它）。改成 5 分钟一条，只报异常不刷屏。
+            if time.time() - float(_POS_EMPTY.get('log_ts') or 0) > 300:
+                _POS_EMPTY['log_ts'] = time.time()
+                try:
+                    cash = get_cash(account_id=ACCOUNT_ID) or {}
+                    avail = cash.get('available')
+                except Exception:
+                    avail = None
+                _log('柜台连续 {} 次返回空持仓，保留本地记录，不做清仓外推（净值 {:.0f} 可用 {}）'.format(
+                    _POS_EMPTY['n'], _nav(), avail))
             return
         if _POS_EMPTY['n'] < 2:
             return

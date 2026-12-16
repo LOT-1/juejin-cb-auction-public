@@ -41,7 +41,7 @@ def consts(path):
 # ---------- 02 转债盘 ----------
 try:
     c2, t2, s2 = consts(MAIN02)
-    ck(c2.get("TAG") == "***ST-v20.5", "02 TAG", str(c2.get("TAG")))
+    ck(c2.get("TAG") == "***ST-v20.6", "02 TAG", str(c2.get("TAG")))
     exp = {
         "SEND_AT": 9 * 3600 + 24 * 60 + 52,
         "SEND_LAST": 9 * 3600 + 31 * 60 + 30,
@@ -132,13 +132,24 @@ try:
         ck(guard, "02 空跑守卫", "state['algo'] 受 DONE_HM 保护" if guard else "缺失，空跑会标完成")
     ck("'filled': bool(vol > 0)" in s2, "02 审计 filled 标记",
        "存在" if "'filled': bool(vol > 0)" in s2 else "缺失")
+    # v20.6：撤单要去掉"按方向过滤"的死路——-mm 行没有 side，撤单改按该券未结 cl_ord_id。
+    has_cid = ("def _open_cids" in s2 and "def _ord_cid" in s2
+               and "def _cancel_sell(sym, state=None)" in s2
+               and "'cid': _ord_cid(ret)" in s2)
+    has_floor = "vol = max(10, _lot_volume(nav, MM_W * scale, bid))" in s2
+    has_none = "if sv > 0 and bv <= 0:" in s2 and "return None" in s2
+    has_iso = ("v20.6 成交回报异常（已隔离）" in s2 and "v20.6 状态对齐异常（已隔离）" in s2)
+    ck(has_cid and has_floor and has_none and has_iso, "02 v20.6 撤单按cid+买腿1手+异常隔离",
+       "cid=%s 1手=%s 方向None=%s 隔离=%s" % (has_cid, has_floor, has_none, has_iso))
+    ck("def _has_open_sell(symbol, state=None)" in s2 and "_has_open_sell(sym, state)" in s2,
+       "02 v20.6 _has_open_sell 双参", "存在" if "_has_open_sell(sym, state)" in s2 else "缺失")
 except Exception as exc:  # noqa: BLE001
     ck(False, "02 代码解析", repr(exc))
 
 # ---------- 01 股票盘：只核版本闸，不动内容 ----------
 try:
     c1, _, _ = consts(MAIN01)
-    ck(c1.get("TAG") == "**ST-v79.4", "01 TAG", str(c1.get("TAG")))
+    ck(c1.get("TAG") == "**ST-v79.5", "01 TAG", str(c1.get("TAG")))
 except Exception as exc:  # noqa: BLE001
     ck(False, "01 代码解析", repr(exc))
 
@@ -154,7 +165,7 @@ try:
         accs = list(accs.values())
     ck(len(accs) == 2, "账户数量", "%d 个" % len(accs))
     tags = {str(a.get("tag")) for a in accs}
-    ck(tags == {"**ST-v79.4", "***ST-v20.5"}, "账户版本闸", " / ".join(sorted(tags)))
+    ck(tags == {"**ST-v79.5", "***ST-v20.6"}, "账户版本闸", " / ".join(sorted(tags)))
     req = ["name", "key", "id", "sid", "tag", "project", "state", "heartbeat", "log"]
     miss = [k for k in req if any(k not in a for a in accs)]
     ck(not miss, "账户字段完整", "齐全" if not miss else "缺 " + ",".join(miss))
@@ -176,6 +187,16 @@ try:
     ck("gbk" in rs, "子进程解码", "gbk/replace" if "gbk" in rs else "仍可能 utf-8 崩")
     ck("ensure_terminal" in rs, "终端自愈入口", "存在")
     ck("MAX_ATTEMPTS" in cr, "重试上限", str(cr.get("MAX_ATTEMPTS")))
+    # v6.1：心跳新鲜就不再按时刻表重复拉起；互斥退出不算异常
+    ck("def mutex_busy" in rs and "_hb = heartbeat_age(name)" in rs
+       and "mutex_busy(task, state.get(\"started\") or 0)" in rs,
+       "runner v6.1 心跳去重+互斥不计异常", "存在")
+    # 13:00 午后窗口交给 runner 自己（原 Windows 计划任务已禁用，两处一起拉会撞互斥）
+    via_la = ns.get("ACCOUNTS") if ns else None
+    _tt = [tuple(x) for a in (accs or []) if a.get("key") == "02"
+           for x in (a.get("timetable") or [])]
+    ck((13, 0, "algo") in _tt and (13, 10, "algo") in _tt,
+       "02 午后拉起归 runner（13:00/13:10）", str(_tt))
 except Exception as exc:  # noqa: BLE001
     ck(False, "runner 解析", repr(exc))
 

@@ -339,3 +339,25 @@ C:\Users\user\AppData\Local\Programs\Python\Python39\python.exe C:\Users\user\�
 时间线（2026-12-16）：
 - 11:26 清掉 01 状态里昨天的 algo/risk 标记 → 13:05 窗口由 runner 拉起 v79.4（09:35 崩后第一次能被自动补做）
 - 11:28 结束 02 旧进程（v20.4，做市锁死）→ 13:10 窗口由 runner 拉起 v20.5：启动清理撤掉旧卖单 → 兜底出场按买一价卖掉 10 只库存 → 做市恢复轮转
+
+## 2026-12-16 第二轮升级记录（v79.5 / v20.6 / runner v6.1）
+
+13:10 重启后的 v20.5 并没有解决"卖不掉 + 午后不买"：柜台回读显示 13:15、13:21 挂出的两只
+卖单从未被撤，一直挂到 15:00:00 过期；13:22–14:19 全市场"可做 30~70 只"却一笔买单都没挂。
+逐条查柜台后定位到真正根因（与第一轮猜的完全不同）：
+
+| 项 | 根因 | 修复 |
+|---|---|---|
+| 撤单是空撤 | 本机 `get_orders()` / `get_unfinished_orders()` **恒返回空**（SDK 走 context.accounts，而 py_gmi_get_accounts() 在此环境为空），有数据的只有 `get_orders_mm` / `get_unfinished_orders_mm`。而 -mm 行 `side=None`、价格/数量全 0，只有 `order_business`（1=买 2=卖）。旧 `_side_of` 兜底"认不出就当买单" → `_cancel_sell` 过滤卖单恒为空 → 一笔没撤还返回 True → `_avail_after_cancel` 读到被冻成 0 的 available → 静默 continue | `_side_of` 先认 side、再认 order_business、再认买卖报量，都认不出**返回 None**；新增 `_open_cids(sym)` / `_ord_cid(ret)`，`_cancel_sell(sym, state)` 按该券**全部未结 cl_ord_id** 撤（最多 2 轮、清 300ms 缓存强制回读），撤不干净返回 False 并计数，每 60 轮 `_cancel_all_open()` 全撤兜底并打日志；`_has_open_sell(symbol, state)` 按自记 cid 对账；`_mm_post` 在桶里记下 `cid` |
+| 卖单挂死无日志 | 上面那条 continue 是静默的；旧版 90 秒超时/兜底出场都会无声卡住 | 卡住时记 `mm['stuck']`，第 1/20/60 轮打「v20.6 撤单后可用仍为0」；全撤兜底打「v20.6 撤单未生效」 |
+| 午后不挂买 | 买腿 `vol=_lot_volume(nav, MM_W*scale, bid)`：自适应把 scale 降到 0.5 → 0.2%×0.5=0.1% → 1000 元，100 元以上券不足 1 手 → `vol<10: continue`，只有 ≤99 元的券能下单（当天成交的 4 只全是 89~96 元的低价券） | `vol = max(10, _lot_volume(nav, MM_W*scale, bid))` —— 倍率只决定买多大，不决定买不买 |
+| 01 无交易 | `live_feed._get` 用 `requests.get` 默认 `trust_env=True`，吃系统代理 127.0.0.1:7890（中午已死）→ push2ex 全 ProxyError → 「温度获取失败」→ 情绪闸拿不到数据 | `live_feed.py` / `hot_money.py` 改模块级 `_DIRECT = requests.Session(); trust_env=False` 直连；实测能取到当日温度（zt 32 / zb 21 / 封板率 0.604） |
+| 02 午后被互相拉死 | ① Windows 计划任务「掘金02-午后拉起」13:00 先拉起并占住单实例互斥体，runner 13:10 再拉 → 子进程 code=0 退出被当"盘中异常退出"重试 3 次 → "今天不再自动重启"；② runner 拉起前不看心跳，重复拉 | runner v6.1：拉起前查 `heartbeat_age(name) < 45s` 则跳过；退出时 `mutex_busy()`（日志含"单实例互斥体被占用"且 code=0）不计异常；「掘金02-午后拉起」计划任务已禁用，02 时刻表加 (13,00,'algo') 由 runner 统一管（13:10 留作备份窗口） |
+| 02 无声死亡 | 11:28:52 上午进程（auction 模式）以 code=4294967295 退出、14:47:23 午后进程无任何日志消失（pythonw 无 stderr，SDK 层直接退出，未走 worker 的 finally） | 主循环 `_poll_fills` / `_exit_cycle` / `_sync` 三段各自 try/except 打「v20.6 …异常（已隔离）」；runner 现在能看到 13:00 那个进程的退出码，非 0 会走"盘中异常退出→重启" |
+| 01 日志刷屏 | 柜台空仓时「柜台连续 N 次返回空持仓」每 10 秒一条，12-16 下午 1975 条 | v79.5：5 分钟一条 |
+| 连接日志刷屏 | 终端重启后「账户连不上」20 秒一条 | runner：状态变化才打，或每 10 分钟一次 |
+
+配套：
+- `desk\test_v205_mm_unlock.py` 重写为 v20.6 回归（14→27 项）：-mm 行方向识别、按 cl_ord_id 撤单/撤不掉返回 False/老状态按 cid 对账、scale=0.5 时 150 元券仍挂 10 张且桶里记 cid
+- `desk\audit_all.py` 36 项（新增 v20.6 结构门禁、runner v6.1 门禁、02 午后窗口门禁）；`_runtests.py` 27/27
+- 版本闸：live_accounts tag → **ST-v79.5 / ***ST-v20.6

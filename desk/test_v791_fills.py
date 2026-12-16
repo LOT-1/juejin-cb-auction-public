@@ -20,7 +20,7 @@ s = io.open(MAIN, encoding="utf-8").read()
 tree = ast.parse(s)
 
 ck("_MISS = {}" in s, "逐标的计数已定义", "_MISS")
-ck("TAG = '**ST-v79.4'" in s, "01 TAG", "**ST-v79.4")
+ck("TAG = '**ST-v79.5'" in s, "01 TAG", "**ST-v79.5")
 ck("order_frozen" in s, "冻结资金纳入敞口", "order_frozen")
 ck("avail * 0.98" in s, "可用资金硬闸", "need <= available*0.98")
 ck("可用资金 {:.0f} 不足" in s, "资金不足日志", "跳过")
@@ -38,7 +38,7 @@ ck("_MISS.pop(sym, None)" in seg, "落账后清计数", "")
 
 la = io.open(LA, encoding="utf-8").read()
 ast.parse(la)
-ck("tag='**ST-v79.4'" in la, "版本闸一致", "live_accounts 同步")
+ck("tag='**ST-v79.5'" in la, "版本闸一致", "live_accounts 同步")
 
 d = json.load(io.open(ST, encoding="utf-8"))
 ck("SZSE.002339" not in (d.get("positions") or {}), "幽灵持仓已清", "positions 为空")
