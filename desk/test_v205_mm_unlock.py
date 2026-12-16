@@ -189,7 +189,7 @@ def main():
     REAL = dict((k, getattr(mod, k)) for k in
                 ('_has_open_sell', '_cancel_sell', '_unfinished', 'order_cancel'))
     print('\n【0】版本与结构')
-    check('版本号 v20.6', mod.TAG == '***ST-v20.6', mod.TAG)
+    check('版本号 v20.7', mod.TAG == '***ST-v20.7', mod.TAG)
     check('_avail_after_cancel 存在', hasattr(mod, '_avail_after_cancel'))
     check('_open_cids / _ord_cid 存在',
           hasattr(mod, '_open_cids') and hasattr(mod, '_ord_cid'))

@@ -126,7 +126,7 @@ def main():
     check('BUY_BUFFER = 0.5%', abs(mod.BUY_BUFFER - 0.005) < 1e-12, mod.BUY_BUFFER)
     check('OPEN_CAP = 0.3%', abs(mod.OPEN_CAP - 0.003) < 1e-12, mod.OPEN_CAP)
     check('OPEN_CAP 小于 BUY_BUFFER', mod.OPEN_CAP < mod.BUY_BUFFER)
-    check('SEND_AT = 09:24:52', mod.SEND_AT == 9 * 3600 + 24 * 60 + 52, mod.SEND_AT)
+    check('SEND_AT = 09:24:56（v20.7 定盘前基准快照）', mod.SEND_AT == 9 * 3600 + 24 * 60 + 56, mod.SEND_AT)
     if getattr(mod, 'AUC_MODE', False):
         # 12-14 实测：柜台 09:25 不撮合、09:30 才成交，撤单必须晚于开盘
         check('CANCEL_AT 不早于 09:30 开盘', mod.CANCEL_AT >= 9 * 3600 + 30 * 60, mod.CANCEL_AT)
@@ -137,8 +137,8 @@ def main():
 
     print('\n【4】已关停模块')
     check('SR_ON = False', mod.SR_ON is False, mod.SR_ON)
-    # v19.6：做市按用户明确要求（C 方案）开启，阿段与亏损预算见 test_v184_mm
-    check('MM_ON = True（C 方案）', mod.MM_ON is True, mod.MM_ON)
+    # v20.7：做市 197 轮合计 -233.81 元、均 -5.39bp/轮（恒负），关停；A 段修复后由它承担持续交易
+    check('MM_ON = False（v20.7 关停做市）', mod.MM_ON is False, mod.MM_ON)
 
     print('\n【5】版本')
     check('TAG 为 v19/v20 系列', mod.TAG.startswith(('***ST-v19', '***ST-v20')), mod.TAG)

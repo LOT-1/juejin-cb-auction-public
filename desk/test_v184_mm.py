@@ -164,10 +164,9 @@ def main():
              mod.MM_START // 60, mod.MM_START % 60))
 
     print('\n【0】常量口径')
-    check('版本号 v19.7', mod.TAG in ('***ST-v20.6', '***ST-v20.5', '***ST-v20.4', '***ST-v20.3', '***ST-v20.2', '***ST-v20.1', '***ST-v20.0', '***ST-v19.9', '***ST-v19.8', '***ST-v19.7', '***ST-v19.6', '***ST-v19.5', '***ST-v19.4', '***ST-v19.2'), mod.TAG)
-    # v19.6：用户明确选择"持续交易"，做市默认开启，规模按每日亏损预算定
-    # v19.7：卖腿超时 90 秒主动出、槽位 14、单笔 0.4%、每小时 38 轮
-    check('生产默认开启做市', mod.MM_ON is True, mod.MM_ON)
+    check('版本号 v20.7', mod.TAG in ('***ST-v20.7', '***ST-v20.6', '***ST-v20.5', '***ST-v20.4', '***ST-v20.3', '***ST-v20.2', '***ST-v20.1', '***ST-v20.0', '***ST-v19.9', '***ST-v19.8', '***ST-v19.7', '***ST-v19.6', '***ST-v19.5', '***ST-v19.4', '***ST-v19.2'), mod.TAG)
+    # v20.7：197 轮做市合计 -233.81 元、均 -5.39bp/轮 → 关停默认开关（逻辑保留，可手工打开）
+    check('v20.7 生产默认关停做市', mod.MM_ON is False, mod.MM_ON)
     check('价差门槛 8bp', abs(mod.MM_MIN_SPREAD - 0.0008) < 1e-12, mod.MM_MIN_SPREAD)
     check('最多 10 只', mod.MM_MAX == 10, mod.MM_MAX)
     check('盘口失衡闸 0.25', abs(mod.MM_OBI_MIN - 0.25) < 1e-12, mod.MM_OBI_MIN)

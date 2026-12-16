@@ -38,6 +38,7 @@ def load_harness():
 def main():
     h = load_harness()
     mod = h.load()
+    mod.MM_ON = True   # v20.7：生产已关停做市（MM_ON=False），本文件只测 _mm_cycle 的 OBI 闸，手工打开
     print('常量：MM_OBI_MIN=%.2f  MM_MAX=%d  MM_W=%.3f'
           % (mod.MM_OBI_MIN, mod.MM_MAX, mod.MM_W))
 
