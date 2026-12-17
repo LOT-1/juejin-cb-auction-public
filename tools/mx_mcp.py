@@ -15,6 +15,12 @@ import os
 import sys
 import requests
 
+# 2026-12-17 09:21：本机开启 Clash 系统代理（127.0.0.1:7890）后 requests 会默认走它，
+# mxapi.eastmoney.com 报 TLS EOF（ProxyError），preopen 连续失败；东财接口直连可通，
+# 固定用 trust_env=False 的 Session，不吃系统代理 / 环境变量代理。
+_SESS = requests.Session()
+_SESS.trust_env = False
+
 URL = "https://mxapi.eastmoney.com/mxds/mcp"
 KEY = os.environ.get("EM_API_KEY", "").strip()
 if not KEY:
@@ -59,7 +65,7 @@ def rpc(method, params=None, req_id=1, notify=False):
         body["params"] = params
     if not notify:
         body["id"] = req_id
-    r = requests.post(URL, headers=HEADERS, json=body, timeout=90)
+    r = _SESS.post(URL, headers=HEADERS, json=body, timeout=90)
     sid = r.headers.get("mcp-session-id")
     if sid:
         HEADERS["Mcp-Session-Id"] = sid

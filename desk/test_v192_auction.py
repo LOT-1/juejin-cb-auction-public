@@ -130,7 +130,7 @@ def main():
              getattr(mod, 'AUC_MODE', 'MISSING')))
 
     print('\n【1】版本与时点')
-    check('版本号 v20.7', mod.TAG == '***ST-v20.7', mod.TAG)
+    check('版本号 v20.8', mod.TAG == '***ST-v20.8', mod.TAG)
     check('SEND_AT = 09:24:56', mod.SEND_AT == 9 * 3600 + 24 * 60 + 56, mod.SEND_AT)
     check('AUC_SNAP_AT = 09:25:01', mod.AUC_SNAP_AT == 9 * 3600 + 25 * 60 + 1, mod.AUC_SNAP_AT)
     check('AUC_LANDED_DEADLINE = 09:26:40',

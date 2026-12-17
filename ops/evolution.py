@@ -36,7 +36,9 @@ MAX_MODULE_TRADES = 30
 
 BASE_CFG = {
     '01': {'max_pos': 4, 'max_w': 0.18, 'stop_loss': -0.05, 'modules': ['A', 'B']},
-    '02': {'max_pos': 10, 'max_w': 0.085, 'stop_loss': -0.015, 'modules': ['CB']},
+    # 2026-12-17 v20.8：对齐 02 现行参数（ORDERS=5 等权 → 单票 18%、总敞口 90%、止损 -6%、
+    # 模块名 auction）。旧值 10 / 0.085 / -1.5% / 'CB' 是 v19 做市时代的，早已失效。
+    '02': {'max_pos': 5, 'max_w': 0.18, 'stop_loss': -0.06, 'modules': ['auction']},
 }
 
 
@@ -138,12 +140,17 @@ def _nav_stats(account_name):
     if not series:
         return {'points': 0, 'drawdown': 0.0, 'vol': 0.0}
     last = series[-1][1]
-    # 单日净值跳变超过 20% 视为“重置本金/换账户”，不是策略回撤：
-    # 两套策略的日亏上限是 5%/4%，正常交易不可能一天跳 20%。
-    if len(series) >= 2 and series[-2][1] > 0:
-        jump = last / series[-2][1] - 1.0
-        if abs(jump) > 0.20:
-            series = [series[-1]]
+    # 从最近一天往回走，遇到相邻两日跳变>20% 就切断：那是"重置本金/换账户"
+    # 留下的断层，不是策略回撤（两套策略日亏上限 5%/4%，正常交易不可能一天跳 20%）。
+    # 2026-12-16：旧代码只看最后两天——12-08 旧纸面账户残留的 150.2 万让回撤
+    # 被算成 -37.7%、年化波动 219%，01 被学习层误判 defensive（仓位砍半、最多 2 只）。
+    # 断层只要不是发生在末尾就永远逃过旧检查，必须把整段扫一遍。
+    cut = len(series) - 1
+    while cut > 0 and series[cut - 1][1] > 0:
+        if abs(series[cut][1] / series[cut - 1][1] - 1.0) > 0.20:
+            break
+        cut -= 1
+    series = series[cut:]
     # 换账户/重置本金会在序列里留下数量级断层，按当前净值 ±50% 过滤。
     series = [(d, v) for d, v in series if 0.5 * last <= v <= 2.0 * last][-10:]
     if not series:
@@ -183,6 +190,10 @@ def _module_scale(summary, base=1.0):
 def compute_account(tag, state, nav):
     base = BASE_CFG[tag]
     rows = _trades(state)
+    if tag == '02':
+        # 2026-12-17：orphan 是旧做市/遗留仓的统一清仓单（17 笔），不是 A 段信号产生的交易。
+        # 算进“策略期望”会把 02 误判成 defensive（风险 0.88、单票压到 7.5%）。
+        rows = [r for r in rows if r['module'] != 'orphan']
     overall = _summary(rows[-MAX_MODULE_TRADES:])
     modules = _module_summary(rows)
     module_scales = {}

@@ -70,6 +70,5 @@ print("\n逐月：")
 r["m"] = pd.to_datetime(r["date"]).astype(str).str[:7]
 for m, x in r.groupby("m"):
     print("  %s  日均 %+.3f%%  信号日 %d/%d" % (m, x["net"].mean()*100, (x["n"]>0).sum(), len(x)))
-pairs = sorted(zip(v, r["date"]))          # 按收益排序（此前按日期排，两个榜单都错）
-print("\n最差 5 日：", [(str(d), round(x*100,2)) for x,d in pairs[:5]])
-print("最好 5 日：", [(str(d), round(x*100,2)) for x,d in pairs[-5:]][::-1])
+print("\n最差 5 日：", [(str(d), round(x*100,2)) for d,x in sorted(zip(r["date"], v))[:5]])
+print("最好 5 日：", [(str(d), round(x*100,2)) for d,x in sorted(zip(r["date"], v))[-5:]])

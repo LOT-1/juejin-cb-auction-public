@@ -164,7 +164,7 @@ def main():
              mod.MM_START // 60, mod.MM_START % 60))
 
     print('\n【0】常量口径')
-    check('版本号 v20.7', mod.TAG in ('***ST-v20.7', '***ST-v20.6', '***ST-v20.5', '***ST-v20.4', '***ST-v20.3', '***ST-v20.2', '***ST-v20.1', '***ST-v20.0', '***ST-v19.9', '***ST-v19.8', '***ST-v19.7', '***ST-v19.6', '***ST-v19.5', '***ST-v19.4', '***ST-v19.2'), mod.TAG)
+    check('版本号 v20.8', mod.TAG in ('***ST-v20.8', '***ST-v20.7', '***ST-v20.6', '***ST-v20.5', '***ST-v20.4', '***ST-v20.3', '***ST-v20.2', '***ST-v20.1', '***ST-v20.0', '***ST-v19.9', '***ST-v19.8', '***ST-v19.7', '***ST-v19.6', '***ST-v19.5', '***ST-v19.4', '***ST-v19.2'), mod.TAG)
     # v20.7：197 轮做市合计 -233.81 元、均 -5.39bp/轮 → 关停默认开关（逻辑保留，可手工打开）
     check('v20.7 生产默认关停做市', mod.MM_ON is False, mod.MM_ON)
     check('价差门槛 8bp', abs(mod.MM_MIN_SPREAD - 0.0008) < 1e-12, mod.MM_MIN_SPREAD)
