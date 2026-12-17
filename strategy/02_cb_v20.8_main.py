@@ -1,6 +1,11 @@
 # coding=utf-8
-"""02 可转债 v20.7 · 09:25 定盘后用真实开盘价选券，限价=昨收，10:30 卖出
+"""02 可转债 v20.8 · 09:25 定盘后用真实开盘价选券，限价=昨收，10:30 卖出；接入学习层
 
+v20.8（2026-12-17 晨）：接上每日学习闭环。此前只有 01 读 evolution.load()，02 从来没消费过
+   adaptive_params.json（"只学不用"）。今日起 02 启动时读 evolution.load('02')：
+   max_pos 限最多只数、max_w 按 max_w/0.18 等比缩放单票（保住稀缺日 45% 补满口径）、
+   module_scale['auction'] < 1 再压单票；
+   只收紧不放宽；字段缺失/未到期/文件损坏 → 按 v20.7 基础参数原样运行。
 v20.7（2026-12-16 夜）：把「A 段主引擎」从空转状态修回来 —— 这是这几天账户不赚钱的根。
    事实（12-14/15/16 三天 02 的 auction 全是 mode=empty，0 只候选、0 笔交易）：
    ① 09:24:52 的盘口快照是"假"的：244/244 只 price == 昨收、bid/ask 贴着昨收 ±0.35%，
@@ -442,8 +447,13 @@ BASE = r'C:\Users\user\Doubao\chats\2026-12-03\new-chat-16\quant_sim'
 if BASE not in sys.path:
     sys.path.insert(0, BASE)
 
+try:
+    import evolution
+except Exception:
+    evolution = None
+
 ACCOUNT_ID = '00000011-0000-4000-8000-000000000011'
-TAG = '***ST-v20.7'
+TAG = '***ST-v20.8'
 LOG_DIR = os.environ.get('CB2_LOG_DIR') or os.path.join(BASE, 'logs')   # 环境变量仅供测试隔离
 STATE_PATH = os.path.join(LOG_DIR, 'cb2_v14_state.json')
 CACHE_PATH = os.path.join(LOG_DIR, 'cb2_daily_v9.json')
@@ -719,6 +729,48 @@ SMALL_ORDER = 20000.0     # 单笔低于 2 万，5 元最低佣金往返就超�
 _API_POS_FAIL = False
 _POS_EMPTY = {'n': 0, 'since': 0.0}
 
+ADAPT_CACHE = None          # v20.8：学习层参数缓存（evolution.load('02')）
+
+
+def _adaptive():
+    """v20.8：读取 evolution.py 的次日自适应参数；未到期/损坏/模块缺失一律返回空。"""
+    global ADAPT_CACHE
+    if ADAPT_CACHE is None:
+        try:
+            ADAPT_CACHE = evolution.load('02') if evolution is not None else {}
+        except Exception:
+            ADAPT_CACHE = {}
+    return ADAPT_CACHE
+
+
+ADAPT_BASE_W = 0.18        # evolution.py 里 02 的基线单票（= MAX_EXPOSURE / ORDERS）
+
+
+def _adaptive_limits():
+    """v20.8：把学习层参数换算成"只收紧"的上限 (max_pos, w_ratio, module_scale)。
+
+    对齐 01 的 _apply_adaptive 本意（max_pos 限只数、max_w 限单票），但 02 的单票是
+    "90%/n、上限 45%"的稀缺日补满口径：若把 max_w=0.18 当硬上限，1~4 只候选日的
+    45% / 30% / 22.5% 会被压成 18%，等于偷偷改掉回测口径。
+    所以换算成等比：w_ratio = max_w / 0.18（只接受 <=1 的收紧），
+    与 module_scale['auction'] 一起乘在单票上。没有参数/异常 → (None, 1.0, 1.0)。
+    """
+    a = _adaptive()
+    if not a:
+        return None, 1.0, 1.0
+    try:
+        mp = int(a.get('max_pos') or 0)
+        mw = float(a.get('max_w') or 0.0)
+        wr = mw / ADAPT_BASE_W if mw > 0 else 1.0
+        if not (0 < wr <= 1.0):
+            wr = 1.0
+        ms = float((a.get('module_scale') or {}).get('auction') or 1.0)
+        if not (0 < ms <= 1.2):
+            ms = 1.0
+        return (mp if mp > 0 else None), wr, ms
+    except Exception:
+        return None, 1.0, 1.0
+
 
 def _now():
     return datetime.now()
@@ -965,12 +1017,18 @@ def _daily_cache(force=False):
         return cache['rows']
     import live_feed
     rows = {}
+    first_err = None
     for sym in live_feed.cb_universe(CACHE_SIZE):
         _fast_beat()
         try:
             d = history_n(symbol=sym, frequency='1d', count=30,
                           fields='open,close,high,low,volume,amount,eob', df=True)
-        except Exception:
+        except Exception as exc:
+            # 2026-12-16 夜：今天 15:25 收盘重建时终端已退出，history_n 全部抛
+            # GmError("错误或无效的token")，被静默吞掉只留下"为空"三个字。
+            # 记下第一条错误，日志才能一眼看出是终端/令牌问题还是真没数据。
+            if first_err is None:
+                first_err = '{}: {}'.format(type(exc).__name__, str(exc)[:120])
             continue
         if d is None or len(d) < 22:
             continue
@@ -1004,7 +1062,8 @@ def _daily_cache(force=False):
         })
         _log('v14 日线指标完成 {} 只（数据日 {}）'.format(len(rows), data_date))
     else:
-        _log('v14 日线指标为空，保留旧缓存')
+        _log('v14 日线指标为空，保留旧缓存' + (
+            '（原因：{}）'.format(first_err) if first_err else ''))
     return rows
 
 
@@ -1086,7 +1145,15 @@ def _sizing(nav):
     if n < 3:
         return 3, 0.20, 0.60          # 太小：3 只、20%、总敞口 60%
     n = min(n, ORDERS)
-    return n, MAX_EXPOSURE / n, MAX_EXPOSURE
+    _mp, _wr, _ms = _adaptive_limits()
+    if _mp is not None and _mp < n:
+        n = max(2, _mp)
+    w = MAX_EXPOSURE / n
+    if _wr < 1.0:
+        w = w * _wr
+    if _ms < 1.0:
+        w = w * _ms
+    return n, w, MAX_EXPOSURE
 
 
 def _rank_cands(rows, uni):
@@ -1148,6 +1215,9 @@ def _plan(uni, quotes, max_orders=None, weight=None):
     以开盘价为上锚后，最多只付开盘价+30bp，成交口径与回测一致。
     """
     max_orders = ORDERS if max_orders is None else int(max_orders)
+    _mp, _wr, _ms = _adaptive_limits()
+    if _mp is not None:
+        max_orders = min(max_orders, _mp)
     ind, pxs, opens = {}, {}, {}
     for sym, u in uni.items():
         q = quotes.get(sym) or {}
@@ -1194,6 +1264,10 @@ def _plan(uni, quotes, max_orders=None, weight=None):
     if not picks:
         return 'empty', [], ind
     w = min(MAX_EXPOSURE / len(picks), MAX_W_SINGLE)
+    if _wr < 1.0:
+        w = w * _wr
+    if _ms < 1.0:
+        w = w * _ms
     plan = []
     for sym, _g in picks:
         if AUC_MODE:
@@ -2951,6 +3025,17 @@ def init(context):
         _log('v14 风控巡检：持仓{}只，本策略不留隔夜仓，退出'.format(len(_positions())))
         stop()
         return
+    try:
+        _a = _adaptive()
+        if _a:
+            _log('v20.8 学习层：模式{} 风险{:.2f} 最多{}只/单票{:.0%} 模块{}'.format(
+                _a.get('mode'), float(_a.get('risk_scalar') or 1.0),
+                int(_a.get('max_pos') or 0), float(_a.get('max_w') or 0.0),
+                _a.get('module_scale')))
+        else:
+            _log('v20.8 学习层：今日无到期自适应参数，按 v20.7 基础参数运行')
+    except Exception as exc:
+        _log('v20.8 学习层读取失败（忽略，按基础参数）：{}'.format(exc))
     try:
         if _hm() < 9 * 60 + 30:
             # 09:22 到 09:30 之间任何时刻启动，都先把竞价单收尾（发过的只撤不重发），

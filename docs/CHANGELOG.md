@@ -8,6 +8,19 @@
 
 ---
 
+## 最新变更（2026-12-17 晨 · v20.8）
+
+| 项 | 问题 | 修复 |
+|---|---|---|
+| 02 学习层"只学不用" | 只有 01 有 `_adaptive/_apply_adaptive` 读 `research/adaptive_params.json`；02 从没 import evolution | v20.8：02 `init()` 读 `evolution.load('02')`，`max_pos` 限只数、`max_w` 按 `max_w/0.18` **等比缩放单票**（不当硬上限，否则 1~3 只候选日 45%/30% 的补满口径会被压成 18%）、`module_scale['auction']<1` 再压单票；只收紧不放宽；无参数/脏数据/未到期 → 按基础参数 |
+| 02 学习口径失真 | `evolution.py` 的 02 基线仍是 v19 做市旧值（10 只 / 8.5% / -1.5% / 模块 'CB'），且 17 笔 `orphan` 孤儿清仓单被算进策略期望 → 12-16 重算把 02 误判 `defensive`（0.88 / 单票 7.48%） | 基线对齐现行（5 只 / 18% / -6% / `auction`），02 统计剔除 `orphan`；重算 **02 = normal 1.1 / 5 只 / 18%**，01 = normal 1.0 / 4 只 / 18%（不变） |
+| 12-16 晚运维修复 | `cb_cache_job.py` 终端自启、`evolution.py` 净值断层扫描 `_nav_stats`、02 `_daily_cache` 首错日志 | 一并入仓，新增 `desk/test_v208_ops.py`、`desk/test_v208_adaptive.py`（36 项） |
+| 妙想盘前链路被系统代理打断 | 12-17 09:20 本机 Clash 打开系统代理 127.0.0.1:7890，`mx_mcp.py` 的 `requests.post` 报 TLS EOF，preopen 连续 3 次失败 | `mx_mcp.py` 改用 `trust_env=False` 的直连 Session；09:22 手动重跑 preopen 成功 |
+| 02 定盘后首日仿真成交（2026-12-17） | — | 09:25:03 定盘快照落地（164/242 只变化，阈值 145）→ 4 只低开券各目标 22.5% 挂单（限价=昨收）→ 09:30:40 成交 4/4 → 10:30 卖出、10:35 前清空；净值 994,416 → 997,385（+0.30%） |
+
+- 回归：`audit_all.py` 39/39、`_runtests.py` 30/30、`preflight.py` 24 项 0 失败；版本闸 `**ST-v79.5 / ***ST-v20.8`
+- 12-16 午后 02 "异常退出" 定位：v20.5 的 09:22 auction 进程单实例、一进程管到 14:55，13:10 / 14:45 runner 再拉 algo/risk 拿不到互斥体 → 立即 `stop()`（退出码 0）被旧 runner 误记"连续异常退出"；runner 已带 `mutex_busy` + 心跳去重，13:00 / 13:10 见 `heartbeat_02` 新鲜直接跳过
+
 ## 最新变更（2026-12-16 第三轮 · v20.7）
 
 A 段（唯一正期望主引擎）此前三天 0 候选、0 交易（`mode=empty`）。根因在 09:24:52 的盘口不可用：

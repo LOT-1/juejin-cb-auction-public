@@ -48,7 +48,7 @@ def main():
             print('  FAIL %s  %s' % (name, detail))
 
     print('【0】版本')
-    check('TAG = v20.7', mod.TAG == '***ST-v20.7', mod.TAG)
+    check('TAG = v20.8', mod.TAG == '***ST-v20.8', mod.TAG)
     check('ORDERS = 5', mod.ORDERS == 5, mod.ORDERS)
     check('死代码 _sized_weights 已删除', not hasattr(mod, '_sized_weights'), 'still there')
     check('死代码 _unit_weight 已删除', not hasattr(mod, '_unit_weight'), 'still there')

@@ -356,7 +356,8 @@ def check_live_config():
           "MM_ON = False", "AUC_SNAP_AT", "AUC_LANDED_DEADLINE",
           "AUC_LANDED_RATIO", "MM_TICK_SEC = 0.30", "_mm_cycle",
           "_sr_cycle", "SR_GAIN_BP = 400.0", "SR_ONLY_SH = True",
-          "SR_LIVE = False", "SR_END = 11 * 60 + 20", "PLAN_B_AT"]),
+          "SR_LIVE = False", "SR_END = 11 * 60 + 20", "PLAN_B_AT",
+          "evolution", "_adaptive", "ADAPT_CACHE"]),   # v20.8：02 也读学习层
     ]
     for label, path, needles in specs:
         try:

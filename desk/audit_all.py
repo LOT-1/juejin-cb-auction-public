@@ -41,7 +41,7 @@ def consts(path):
 # ---------- 02 转债盘 ----------
 try:
     c2, t2, s2 = consts(MAIN02)
-    ck(c2.get("TAG") == "***ST-v20.7", "02 TAG", str(c2.get("TAG")))
+    ck(c2.get("TAG") == "***ST-v20.8", "02 TAG", str(c2.get("TAG")))
     exp = {
         # v20.7：09:24:56 抓竞价基准快照 → 09:25:01 起轮询定盘 open → 最迟 09:26:40 落 Plan B
         "SEND_AT": 9 * 3600 + 24 * 60 + 56,
@@ -160,6 +160,14 @@ try:
     no_auc_at = _re.search(r'^AUC_AT\s*=', s2, _re.M) is None
     ck(has_open and has_poll and no_auc_at, "02 v20.7 定盘后以 open 选券",
        "open算gap=%s 定盘轮询=%s 旧AUC_AT已删=%s" % (has_open, has_poll, no_auc_at))
+    # v20.8：02 接上学习层（此前只有 01 消费 adaptive_params.json，02 只学不用）。
+    # 锁四件事：读 evolution.load('02')、_adaptive_limits 只收紧、_sizing 与 _plan 都接了上限。
+    has_adapt = all(k in s2 for k in (
+        "ADAPT_CACHE = None", "def _adaptive():", "evolution.load('02')",
+        "def _adaptive_limits():", "max_orders = min(max_orders, _mp)",
+        "ADAPT_BASE_W = 0.18", "if _wr < 1.0:", "w = w * _wr", "v20.8 学习层"))
+    ck(has_adapt, "02 v20.8 学习层接入（只收紧）",
+       "全部接线在位" if has_adapt else "缺学习层接线")
 except Exception as exc:  # noqa: BLE001
     ck(False, "02 代码解析", repr(exc))
 
@@ -182,7 +190,7 @@ try:
         accs = list(accs.values())
     ck(len(accs) == 2, "账户数量", "%d 个" % len(accs))
     tags = {str(a.get("tag")) for a in accs}
-    ck(tags == {"**ST-v79.5", "***ST-v20.7"}, "账户版本闸", " / ".join(sorted(tags)))
+    ck(tags == {"**ST-v79.5", "***ST-v20.8"}, "账户版本闸", " / ".join(sorted(tags)))
     req = ["name", "key", "id", "sid", "tag", "project", "state", "heartbeat", "log"]
     miss = [k for k in req if any(k not in a for a in accs)]
     ck(not miss, "账户字段完整", "齐全" if not miss else "缺 " + ",".join(miss))
