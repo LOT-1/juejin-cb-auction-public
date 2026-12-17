@@ -166,7 +166,7 @@ python desk\verify_v207_auction.py
 说明：
 
 - 脚本里的绝对路径是原作者机器的（脱敏后写作 `C:\Users\user\...`）。换机器跑之前，改脚本开头的路径常量。
-- 凭据已替换为 `REDACTED_EMGM_TOKEN`、`REDACTED_MX_API_KEY`。要让 `ops/` 连上柜台，得换回自己的令牌。
+- 柜台令牌已替换为 `REDACTED_EMGM_TOKEN`；妙想 MCP 密钥不入库，`mx_*` 从环境变量 `EM_API_KEY` 读取。要让 `ops/` 连上柜台，得换回自己的令牌。
 - `desk\audit_all.py` 39 项、`desk\_runtests.py` 30 个测试文件（含 v20.8 新增的 `test_v208_adaptive.py` 36 项、`test_v208_ops.py`）全过。
 - 原始行情数据、日志、备份与 `__pycache__` 不入库。
 
