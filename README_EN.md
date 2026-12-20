@@ -119,6 +119,12 @@ These are in-sample **price-path** results; they assume fills near the auction o
 - Controlling for the underlying stock's opening-gap proxy \(u\), the \(A\) coefficient rises from 0.1309 (t=2.08) to 0.2996 (t=4.86), paired difference +0.1687 (t=5.12, same sign in 7/7 years); within the candidate band, corr(A,u) = −0.3928. The original H25 strong form ("coefficient falls") is rejected and replaced by H25a (level effect) and H25b (conditional slope and relative selection).
 - Across \(u\) quintiles: Q0–Q4 gross-return difference is −0.2779pp (t=−6.62), while the excess-over-band difference is only +0.0237pp (t=1.57). Fundamental revision mainly shifts the level; the liquidity discount drives the cross-sectional slope. All results are close-anchored Grade-B exploratory evidence.
 
+**6) Full-sample replication and survivorship correction (theory v2.3, 985 CBs × 900 stocks)**
+
+- The v33 558-bond panel missed 427 bonds delisted during 2019–2025 and had only 9 valid regression days in 2019. v34 adds them: 985 CBs, 900 stocks, 746,436 bond-days, 87,406 Fama–MacBeth bond-days and 1,696 trading days (87 valid days in 2019).
+- Raw \(A\) coefficient is 0.0418 (t=0.98); after controlling for the stock opening-gap proxy \(u\) it rises to 0.2068 (t=4.80), paired difference +0.1649 (t=9.21, same sign in 8/8 years); \(u\) coefficient +0.1517 (t=11.50), corr(A,u)=−0.3856.
+- Q0–Q4 gross-return difference −0.2931pp (t=−6.04, negative in 8/8 years); excess-over-band differences: Q0–Q4 +0.0434 (t=1.73), Q0–Q2 −0.0379 (t=−1.66), Q2–Q4 +0.0813 (t=4.20), an inverted-U pattern. H25a is strengthened; H25b's "all groups equal" is rejected and narrowed to "low-u excess not lower than high-u, but non-monotonic across groups". All Grade-B exploratory evidence.
+
 ---
 
 ## What has been falsified (do not retry without new evidence)
@@ -149,7 +155,7 @@ These are in-sample **price-path** results; they assume fills near the auction o
 
 ## Repository map
 
-> The public snapshot contains 1,007 files, about 21.9 MB; raw market data, logs, backups and `__pycache__` are excluded.
+> The public snapshot contains 1,008 files, about 21.9 MB; raw market data, logs, backups and `__pycache__` are excluded.
 
 | Path | Contents |
 |---|---|
@@ -198,11 +204,12 @@ python desk\validate_public_repo.py
 
 - [README.md](README.md): Chinese main README.
 - [docs/OPERATIONS.md](docs/OPERATIONS.md): daily timetable, preflight gates, troubleshooting, sanitisation notes.
-- [docs/CHANGELOG.md](docs/CHANGELOG.md): version-by-version record from v18 to v22.2 / theory v2.2.
+- [docs/CHANGELOG.md](docs/CHANGELOG.md): version-by-version record from v18 to v22.2 / theory v2.3.
 - [docs/02转债_v1.6生产口径复算与退出几何_20261220.md](docs/02转债_v1.6生产口径复算与退出几何_20261220.md): eight-year production-basis recomputation and exit geometry.
 - [docs/掘金01_S4证伪与账户迁移_20261219.md](docs/掘金01_S4证伪与账户迁移_20261219.md): old 01 falsification and migration.
 - [docs/03理论_v2.1状态依赖与v31v32实证_20261220.md](docs/03理论_v2.1状态依赖与v31v32实证_20261220.md): theory v2.1 and v31/v32 evidence.
 - [docs/05理论_v2.2基本面修正与折价分割_20261220.md](docs/05理论_v2.2基本面修正与折价分割_20261220.md): theory v2.2, Proposition 24, H25a/H25b and the v33 eight-year daily-proxy test.
+- [docs/06理论_v2.3全样本复核与生存者偏差校正_20261220.md](docs/06理论_v2.3全样本复核与生存者偏差校正_20261220.md): theory v2.3, v34 985-bond full-sample replication and the narrowed H25b.
 
 ---
 
