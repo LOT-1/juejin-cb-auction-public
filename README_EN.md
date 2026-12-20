@@ -2,7 +2,7 @@
 
 **A two-account paper-trading system on Eastmoney's Juejin quant terminal, built around one surviving early-session edge — the convertible-bond opening-auction gap — and a long record of the ones that did not survive.**
 
-[中文](README.md) · [Operations manual (Chinese)](docs/OPERATIONS.md) · [Changelog](docs/CHANGELOG.md) · [Theory repo: Anchor-Spread Theory](https://github.com/LOT-1/maoding-jiache-lilun)
+[中文](README.md) · [Operations manual (Chinese)](docs/OPERATIONS.md) · [Changelog](docs/CHANGELOG.md) · [Theory repo: Anchor-Spread Theory](https://github.com/LOT-1/liquidity-role-anchor-theory)
 
 Every order goes to a simulated account. Nothing in this repository touches real money. It is a research and reproduction archive, not investment advice and not a return promise.
 
@@ -32,7 +32,7 @@ Every order goes to a simulated account. Nothing in this repository touches real
 - 107-day minute bridge: 10:30 gross 0.6816% vs close 0.1816%, window term +0.5001pp (95% CI [0.1327, 0.8633]). **76.7%** of open-to-10:30 gross return is earned before 09:31; entering five minutes late yields only 0.0869%/day (t=0.73).
 - Implication: anchoring the limit at previous close, cancelling unfilled orders at 09:30:30, exiting at 10:30 and reconciling actual fills are part of the strategy, not implementation details.
 
-The theory behind this boundary — executable-return identity, anchor-spread decomposition, break-even fill threshold, liquidity-role information-timing constraint, inventory compensation and state-dependent depth elasticity — is in [Anchor-Spread Theory](https://github.com/LOT-1/maoding-jiache-lilun): a 70-page long paper (Propositions 1–23) and a standalone 24-page submission article (6 propositions, 42 references).
+The theory behind this boundary — executable-return identity, anchor-spread decomposition, break-even fill threshold, liquidity-role information-timing constraint, inventory compensation and state-dependent depth elasticity — is in [Anchor-Spread Theory](https://github.com/LOT-1/liquidity-role-anchor-theory): a 70-page long paper (Propositions 1–23) and a standalone 24-page submission article (6 propositions, 42 references).
 
 ---
 
