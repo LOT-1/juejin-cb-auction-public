@@ -143,13 +143,13 @@ These are in-sample **price-path** results; they assume fills near the auction o
 
 ## Repository map
 
-> The public snapshot contains 1,005 files, about 22.3 MB; raw market data, logs, backups and `__pycache__` are excluded.
+> The public snapshot contains 1,006 files, about 21.9 MB; raw market data, logs, backups and `__pycache__` are excluded.
 
 | Path | Contents |
 |---|---|
 | `strategy/` | Main strategy files: `02_cb_v20.8_main.py` (02 live v21.6), `01_cb2_second_v21.5_main.py` (01 CB No. 2 v21.6), `01_stock_v79.5_main.py` (old 01, falsified, kept for record) |
 | `ops/` | Runner, worker, `live_accounts.py`, preflight, live feed, evolution, account and cache tools |
-| `desk/` | Research, backtests, diagnostics, regression tests, dashboards and outputs |
+| `desk/` | Research, backtests, diagnostics, regression tests, dashboards and outputs; `validate_public_repo.py` is the public-repo quality gate |
 | `research/` | Intermediate results and v22 anchor-spread / factor / S4 falsification JSON |
 | `docs/` | Research reports, [OPERATIONS.md](docs/OPERATIONS.md), [CHANGELOG.md](docs/CHANGELOG.md), theory-stage archive |
 | `analysis/` | v19.x auction backtests `bt1`–`bt16` |
@@ -173,6 +173,9 @@ python ops\preflight.py
 :: Static audit + regression tests (fill in your own account/project paths first)
 python desk\audit_all.py
 python desk\_runtests.py
+
+:: Public-repo quality gate: layout, links, syntax, JSON and suspected sensitive residue
+python desk\validate_public_repo.py
 ```
 
 **Public sanitisation**
@@ -181,6 +184,7 @@ python desk\_runtests.py
 - Account and project UUIDs are replaced by stable placeholder UUIDs (`0000000N-0000-4000-8000-00000000000N`) with cross-references preserved.
 - Local user paths use `C:\Users\user` and research data paths use `C:\Users\user\quant_data\...`; adjust the path constants at the top of each script before running elsewhere.
 - No real account numbers, phone numbers, emails, ID numbers, brokerage seats, shareholder codes, API keys or session identifiers are included.
+- `desk/validate_public_repo.py` scans for the residues above, non-placeholder UUIDs, relative Markdown links, Python syntax and JSON validity; run it before shipping a public snapshot.
 
 ---
 

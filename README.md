@@ -145,13 +145,13 @@
 
 ## 仓库地图
 
-> 当前公开版共 1,005 个文件、约 22.3 MB；行情原文件、日志、备份与 `__pycache__` 不入库。
+> 当前公开版共 1,006 个文件、约 21.9 MB；行情原文件、日志、备份与 `__pycache__` 不入库。
 
 | 路径 | 内容 |
 |---|---|
 | `strategy/` | 策略主文件：`02_cb_v20.8_main.py`（02 现役 v21.6）、`01_cb2_second_v21.5_main.py`（01 转债二号 v21.6）、`01_stock_v79.5_main.py`（旧 01，已证伪留档） |
 | `ops/` | 运维主控：`runner.py`、`worker.py`、`live_accounts.py`、`preflight.py`、`live_feed.py`、`evolution.py`、账户与缓存工具 |
-| `desk/` | 研究、回测、诊断、回归测试、看板与产出 |
+| `desk/` | 研究、回测、诊断、回归测试、看板与产出；`validate_public_repo.py` 为公开仓质量门禁 |
 | `research/` | 研究中间结果与 v22 锚定价差/因子/S4 证伪 JSON |
 | `docs/` | 研究报告、[OPERATIONS.md](docs/OPERATIONS.md)、[CHANGELOG.md](docs/CHANGELOG.md)、理论阶段归档 |
 | `analysis/` | v19.x 竞价回测 `bt1`–`bt16` |
@@ -175,6 +175,9 @@ python ops\preflight.py
 :: 静态审计 + 回归测试（需先在 live_accounts.py 填入自己的账户与工程路径）
 python desk\audit_all.py
 python desk\_runtests.py
+
+:: 公开仓质量门禁：结构、链接、语法、JSON 与疑似敏感残留
+python desk\validate_public_repo.py
 ```
 
 **公开版脱敏说明**
@@ -183,6 +186,7 @@ python desk\_runtests.py
 - 账户与工程 UUID 统一为稳定的占位 UUID（`0000000N-0000-4000-8000-00000000000N`），文件间交叉引用保持对应。
 - 本机用户目录统一为 `C:\Users\user`，研究数据目录统一为 `C:\Users\user\quant_data\...`；换机器运行前请改各脚本开头的路径常量。
 - 仓库不含真实账户号、手机号、邮箱、证件号、营业部、股东代码、API Key 或会话标识。
+- `desk/validate_public_repo.py` 在本地扫描上述残留、非占位 UUID、Markdown 相对链接、Python 语法与 JSON 有效性，合并入仓前应先通过。
 
 ---
 

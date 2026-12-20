@@ -1,0 +1,172 @@
+# coding=utf-8
+"""公开策略仓库质量门禁：结构、文档链接、Python/JSON、疑似敏感残留。
+
+用法：python desk\\validate_public_repo.py
+退出码 0 表示全部通过；非 0 时逐条打印问题。
+"""
+from __future__ import print_function
+
+import io
+import json
+import os
+import py_compile
+import re
+import sys
+from urllib.parse import unquote
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+REQUIRED = [
+    'README.md', 'README_EN.md',
+    'docs/OPERATIONS.md', 'docs/CHANGELOG.md',
+    'strategy/02_cb_v20.8_main.py',
+    'strategy/01_cb2_second_v21.5_main.py',
+    'strategy/01_stock_v79.5_main.py',
+    'ops/live_accounts.py', 'ops/runner.py', 'ops/worker.py', 'ops/preflight.py',
+    'desk/audit_all.py', 'desk/_runtests.py', 'desk/test_v222_cutover.py',
+    'desk/validate_public_repo.py',
+]
+
+FORBIDDEN = [
+    'README_zh.md',
+    'desk/audit_self_cmds.py',
+    'ops/说明.md',
+]
+
+TEXT_EXT = {'.md', '.txt', '.json', '.jsonl', '.py', '.cff', '.yml', '.yaml',
+            '.tex', '.dat', '.gitignore', '.cmd', '.bat', '.html'}
+
+SENSITIVE = [
+    (re.compile(r'C:[\\/]+Users[\\/]+(?!(?:user(?![A-Za-z0-9_])|<用户名>))[^\\/\s"\'）]+'), 'non-placeholder user path'),
+    (re.compile('Work' + 'Buddy'), 'internal workspace name'),
+    (re.compile('2026' + '-11-12-16-01-24'), 'internal workspace timestamp'),
+    (re.compile('Dou' + 'bao'), 'local client directory'),
+    (re.compile('app_' + '17m2'), 'local project id'),
+    (re.compile('client:' + '582478'), 'client id'),
+    (re.compile('384' + '58298707572226'), 'session id'),
+    (re.compile(r'm_0[A-Za-z0-9]{8,}'), 'agent session id'),
+    (re.compile(r'gh[pousr]_[A-Za-z0-9]{20,}'), 'GitHub token'),
+    (re.compile(r'github_pat_[A-Za-z0-9_]{20,}'), 'GitHub token'),
+    (re.compile(r'em_[A-Za-z0-9]{20,}'), 'API key'),
+    (re.compile(r'sk-[A-Za-z0-9]{20,}'), 'API key'),
+]
+
+UUID_RE = re.compile(r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}')
+PLACEHOLDER_RE = re.compile(r'^000000[0-9a-f]{2}-0000-4000-8000-0000000000[0-9a-f]{2}$')
+ALLOWED_UUIDS = {
+    # 公开见报/期刊文章的 URL 路径，非个人标识
+    'd1220409-a3ed-4d4c-bcfa-8c84e813e2c6',
+    '44c2c628-9dee-45e0-b8ab-0f112001e2d9',
+}
+
+
+def walk_files():
+    for base, dirs, files in os.walk(ROOT):
+        dirs[:] = [d for d in dirs if d not in ('.git', '__pycache__')]
+        for f in files:
+            yield os.path.relpath(os.path.join(base, f), ROOT).replace(os.sep, '/')
+
+
+def check_required(errors):
+    for rel in REQUIRED:
+        if not os.path.isfile(os.path.join(ROOT, rel)):
+            errors.append('missing required file: ' + rel)
+    for rel in FORBIDDEN:
+        if os.path.exists(os.path.join(ROOT, rel)):
+            errors.append('forbidden public residue: ' + rel)
+
+
+def check_readme(errors):
+    zh = io.open(os.path.join(ROOT, 'README.md'), encoding='utf-8').read()
+    en = io.open(os.path.join(ROOT, 'README_EN.md'), encoding='utf-8').read()
+    for token in ('掘金可转债竞价', 'v21.6', 'v22.2', '0.5520%'):
+        if token not in zh:
+            errors.append('README.md missing key token: ' + token)
+    for token in ('Juejin Convertible-Bond Auction', 'v21.6', 'v22.2', '0.5520%'):
+        if token not in en:
+            errors.append('README_EN.md missing key token: ' + token)
+    if 'README_zh.md' in zh or 'README_zh.md' in en:
+        errors.append('README still references removed README_zh.md')
+
+
+def check_markdown(rel, text, errors):
+    if text.count('```') % 2:
+        errors.append('unbalanced code fence in ' + rel)
+    for m in re.finditer(r'\]\(([^)]+)\)', text):
+        target = m.group(1).strip()
+        if target.startswith(('http://', 'https://', 'mailto:', '#')):
+            continue
+        target = unquote(target.split('#')[0])
+        if not target:
+            continue
+        p = os.path.normpath(os.path.join(os.path.dirname(os.path.join(ROOT, rel)), target))
+        if not os.path.exists(p):
+            errors.append('broken relative link %s in %s' % (target, rel))
+
+
+def check_sensitive(rel, text, errors):
+    for pat, label in SENSITIVE:
+        m = pat.search(text)
+        if m:
+            errors.append('%s residue (%s) in %s' % (label, m.group(0)[:40], rel))
+    for m in UUID_RE.finditer(text):
+        val = m.group(0)
+        if PLACEHOLDER_RE.match(val) or val.lower() in ALLOWED_UUIDS:
+            continue
+        errors.append('non-placeholder UUID %s in %s' % (val, rel))
+
+
+def main():
+    errors = []
+    check_required(errors)
+    check_readme(errors)
+    files = sorted(walk_files())
+    checked = 0
+    for rel in files:
+        path = os.path.join(ROOT, rel.replace('/', os.sep))
+        ext = os.path.splitext(rel)[1].lower()
+        if ext not in TEXT_EXT and os.path.basename(rel) != '.gitignore':
+            continue
+        try:
+            text = io.open(path, encoding='utf-8').read()
+        except UnicodeDecodeError:
+            # 旧 Windows 批处理可能为 GBK 编码；按兼容编码读取后仍做残留扫描。
+            try:
+                text = io.open(path, encoding='gb18030').read()
+            except UnicodeDecodeError:
+                errors.append('unreadable text file: ' + rel)
+                continue
+        checked += 1
+        check_sensitive(rel, text, errors)
+        if ext == '.md':
+            check_markdown(rel, text, errors)
+        elif ext == '.py':
+            try:
+                py_compile.compile(path, doraise=True)
+            except Exception as exc:
+                errors.append('python syntax error in %s: %s' % (rel, str(exc)[:160]))
+        elif ext == '.json':
+            try:
+                obj = json.loads(text)
+                if not isinstance(obj, (dict, list)):
+                    errors.append('JSON root is not object/array: ' + rel)
+            except Exception as exc:
+                errors.append('invalid JSON %s: %s' % (rel, exc))
+        elif ext == '.jsonl':
+            for i, ln in enumerate(text.splitlines(), 1):
+                if ln.strip():
+                    try:
+                        json.loads(ln)
+                    except Exception as exc:
+                        errors.append('invalid JSONL %s:%d: %s' % (rel, i, exc))
+    if errors:
+        print('PUBLIC VALIDATION FAILED (%d)' % len(errors))
+        for e in errors:
+            print(' -', e)
+        return 1
+    print('PUBLIC VALIDATION OK: %d text files, %d required files' % (checked, len(REQUIRED)))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

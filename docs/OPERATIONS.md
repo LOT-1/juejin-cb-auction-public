@@ -77,6 +77,7 @@
 | `desk\check_undefined.py` | 未定义名字扫描（symtable + `dir(gm.api)`，补 pyflakes 对 `from gm.api import *` 失明的洞） | 0 条 |
 | `desk\scan_dead_code.py` | AST 死代码扫描 | 人工看 |
 | `desk\verify_v207_auction.py` | 回测复核 A 段主引擎 | 输出日均、t、胜率、回撤、逐月 |
+| `desk\validate_public_repo.py` | 公开仓质量门禁：必需文件、禁用残留、README 关键口径、Markdown 相对链接、Python 语法、JSON/JSONL、疑似敏感信息与非占位 UUID | 输出 `PUBLIC VALIDATION OK`，退出码 0 |
 
 版本闸：worker 启动前读工程目录 `main.py` 的 `TAG`，与 `live_accounts.py` 的 `tag=` 不一致就拒绝启动，防止两个不同版本的进程同时挂在一个账户上。
 
@@ -88,10 +89,11 @@
 :: 开盘前体检（每天最重要的一条，0 失败才放心）
 python ops\preflight.py
 
-:: 静态审计 / 回归测试 / 切换测试
+:: 静态审计 / 回归测试 / 切换测试 / 公开仓质量门禁
 python desk\audit_all.py
 python desk\_runtests.py
 python desk\test_v222_cutover.py
+python desk\validate_public_repo.py
 
 :: 打开策略看板
 python desk\health.py --open
