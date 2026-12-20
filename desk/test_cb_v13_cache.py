@@ -30,6 +30,9 @@ mod.CACHE_PATH = os.path.join(TMP, 'cache.json')      # 隔离：不碰生产缓
 mod._log = lambda *a, **k: None
 mod._fast_beat = lambda: None
 mod._today = lambda: '2026-12-10'
+# v21.4：_daily_cache 多了"数据日必须等于上一交易日"的陈旧守卫，夹具的数据日就是
+# 2026-12-09（pd.bdate_range 的最后一根），所以这里把上一交易日也固定成 12-09。
+mod._prev_trading_day = lambda d: pd.Timestamp('2026-12-09').date()
 
 import live_feed
 live_feed.cb_universe = lambda n: ['SHSE.110000']

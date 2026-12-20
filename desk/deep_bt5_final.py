@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 
 pd.set_option("display.width", 240)
-BASE = r"C:\Users\user\workspace\quant_workspace\strategy_upgrade"
+BASE = r"C:\Users\user\quant_data\strategy_upgrade"
 MINU = os.path.join(BASE, r"hf\cb_min_all.parquet")
 TICK = os.path.join(BASE, r"tick\cb_tick_5d.parquet")
 

@@ -1,201 +1,207 @@
-# Juejin Dual Paper-Trading Desk
+# 掘金可转债竞价 · 双仿真盘
 
-**A two-account paper-trading system on Eastmoney's Juejin quant terminal, built around one surviving edge and a long record of the ones that did not survive.**
+**东方财富掘金量化终端上的双账户仿真交易系统。当前只保留一个经过多轮证伪的早盘边缘：可转债集合竞价低开承接；其余被证伪的方向与失败记录一并留在仓库里。**
 
-[中文版](README_zh.md) · [Operations manual (中文)](docs/OPERATIONS.md) · [Changelog](docs/CHANGELOG.md)
+[English](README_EN.md) · [运维手册](docs/OPERATIONS.md) · [版本日志](docs/CHANGELOG.md) · [理论仓库：锚定价差理论](https://github.com/LOT-1/maoding-jiache-lilun)
 
-Every order goes to a simulated account. Nothing in this repository touches real money.
-
----
-
-## At a glance
-
-| Account | Book | Strategy | Version |
-|---|---|---|---|
-| 01 · `**ST` | A-shares, offence | Multi-engine: 2–3 board continuation (main), weak-to-strong reversal, first-board sector fill-in | v79.5 |
-| 02 · `***ST` | Convertible bonds | **A.** Auction gap (main) · **B.** Dip-trigger grid · **C.** Market making (retired in v20.7) | v20.8 |
-
-**Headline — account 02, engine A (v20.7 backtest)**
-
-| Metric | Value |
-|---|---:|
-| Sample | 2026-07-01 → 2026-12-08 · 317 convertible bonds · 100 effective trading days |
-| Days with signals | 98 / 100 |
-| Average picks per day | 4.4 |
-| Daily portfolio return, net | **+1.1293%** |
-| Daily t-statistic | **6.83** |
-| Daily win rate | 78.0% |
-| Max drawdown | −2.03% |
-| Average per-trade net return | +27.6 bp |
-
-Costs: 2 bp commission + 8 bp slippage per trade. "Net" means after both.
-
-What that number does not say, and should:
-
-- It is in-sample, on a single five-month window of one regime.
-- December 2026 was close to flat: +0.175% per day over the first six sessions. The edge is not a constant.
-- Compounding +1.13% over 244 sessions arithmetically reads +1449% a year. That is a calculation, not a forecast.
-- It assumes the order fills at about the auction open. Live fill rates are the first thing to verify with the paper account.
-- It is a paper-trading system. Not investment advice.
+所有订单只落在仿真账户，不接实盘、不碰真钱。仓库用于研究、复现与审计，不构成投资建议，也不承诺任何收益。
 
 ---
 
-## The main engine
+## 一眼看清（2026-12-20）
 
-**Idea.** After the 09:25 auction prints, convertible bonds that opened meaningfully below yesterday's close tend to recover into mid-morning. Buy the gap-down basket with a limit at yesterday's close; be flat by 10:30.
+| 账户 | 角色 | 当前引擎 | 版本 / TAG | 状态文件 |
+|---|---|---|---|---|
+| 02 · `***ST` | 可转债一号 · 100 万仿真 | v21.6 转债竞价（A 段主引擎 + B 段触价网） | 代码 v21.6 / TAG `***ST-v20.8` | `logs/cb2_v14_state.json` |
+| 01 · `**ST` | 可转债二号 · 100 万仿真（v22.2 迁移） | 与 02 同源码的独立克隆；独立账本、日志、心跳 | 代码 v21.6 / TAG `**ST-v21.5` | `logs/cb2b_v14_state.json` |
 
-**Selection (after the auction print lands)**
+> **v22.2 迁移：** 旧 01 A 股进攻盘（v79.5，主引擎 S4）在 2019–2026 年 8,642,798 行面板上按生产口径逐笔复核：n=2,478，净均值 −0.6038%/笔，胜率 28.3%，按日聚类 t=−12.78，2019–2026 逐年全负；仿真账户 4 笔均 −0.7273%。因此旧 01 停止开新仓，2026-12-21 10:10 / 13:20 由计划任务清仓后切换为第二台转债竞价账户。切换前 01 仍按旧清单只清仓。
 
-- Universe: 20-day average turnover ≥ ¥20M; previous close ¥90–250; previous-day return ≥ −5% (no falling knives).
-- Gap: `open / prev_close − 1` between −6.0% and −0.4%.
-- Score: `0.4·z(−gap) + 0.4·z(5-day momentum) + 0.2·z(20-day turnover)`; take the top 5.
-- Sizing: equal weight, 90% of NAV in total, ≤18% per name, single-name cap 45%.
-- Entry: limit price = previous close, sent as soon as the auction price has landed.
+**当前策略家族**
 
-**A day in account 02 (v20.8)**
+- **A 段（主引擎，01 / 02 共用）**：09:25 集合竞价定盘后，按真实 `open` 选低开转债，限价 = 昨收买入，10:30 前全部卖出。
+- **B 段（触价网，并行）**：09:35–14:40，跌破昨收 −6.5% 才接，跳过开盘已低开 ≤ −0.4% 的券；单笔 20%、最多 3 笔、持 10 分钟。
+- **C 段（做市，已关停）**：v20.7 起 `MM_ON = False`。197 轮仿真合计 −233.81 元（均 −5.39bp/轮），96 组 3 秒盘口参数回测单轮期望恒为负，代码留档备查。
 
-| Time | Event |
+---
+
+## 核心边界：价格路径 ≠ 账户收益
+
+这是本仓库与理论仓库共同强调的第一约束。
+
+- 99 日干净分钟样本（2026-07-15 → 12-08，97 个有效交易日、4,603 个候选券日、476 笔 top5）按首根分钟 bar 开盘价成交、10:30 退出、扣 10bp：日均路径净收益 **+0.5520%**（t=3.74，Sharpe 5.96，最大回撤 −3.61%，胜率 64.6%），笔均 **+0.6263%**。
+- 但 2026-12-17 仿真盘真实的四笔低开订单，成交价平均高于开盘价 **0.581%**（范围 0.201%–0.798%）；两笔高开订单低于开盘价。也就是说，路径回测的 0.6263%/笔在扣掉执行楔子前就已接近被吃掉；按开盘价成交的收益不能直接当作账户收益。
+- 107 日分钟桥接：10:30 毛收益 0.6816% 对收盘 0.1816%，窗口项 +0.5001 个百分点（95% CI [0.1327, 0.8633]）；开盘到 10:30 毛收益的 **76.7% 在 09:31 之前完成**，延迟 5 分钟入场日均仅 0.0869%（t=0.73）。
+- 结论：限价锚定在昨收、09:30:30 撤掉未成交单、10:30 按卖出并核对真实成交价，是策略的一部分，不是可省略的实现细节。执行层收益必须用仿真账户逐笔对账验证。
+
+理论推导（可执行收益恒等式、锚定价差分解、保本成交门槛、流动性角色的信息时点约束、库存补偿、状态依赖深度弹性）见 [锚定价差理论](https://github.com/LOT-1/maoding-jiache-lilun)：70 页长稿（命题 1–23）与 24 页独立投稿稿（6 个命题、42 条参考文献）。
+
+---
+
+## 主引擎 A 段：一笔交易怎么做完
+
+**选券（等 09:25 定盘价真正落地之后）**
+
+- 池：20 日均成交额 ≥ 2000 万元；昨收 90–250 元；昨日涨幅 ≥ −5%；昨日振幅 ≤ 20%。
+- 跳空：`gap = open / prev_close − 1` 落在 **−6.0% 到 −0.2%**。
+- 基础分：`f = 0.4·z(−gap) + 0.4·z(5 日动量) + 0.2·z(20 日均额)`。
+- v21.5 风险中性化：对 `X = [log(vol20%) 及其平方, mom5 平均秩, 池内 PCA 前 3 因子载荷]` 做岭回归（λ=0.01），取残差 `r`；最终分 `e = 0.70·z(f) + 0.30·z(r)`，取前 5；缺少 `vol20` 的券自动退回基础复合分。
+- 仓位：等权 `w = min(90% / n, 45%)`（5 只各 18%、4 只各 22.5%、单只上限 45%）。
+- 下单：**限价 = 昨收**，定盘价一落地立即报单。
+
+**一个交易日（02 户，v21.6）**
+
+| 时刻 | 动作 |
 |---|---|
-| 09:22 | account process starts; loads learning-layer parameters (v20.8) |
-| 09:24:56 | baseline quote snapshot |
-| 09:25:01 → | poll until ≥60% of quotes carry a fresh `open` (the auction print); compute gap from `open` |
-| 09:26:40 | if the print never lands: fall back to Plan B at 09:31:30 |
-| 09:30:30 | cancel unfilled orders; continuous trading from 09:30 fills the limit orders near the open |
-| 10:30 | sell the whole basket |
-| 09:35–14:40 | engine B (dip grid) runs alongside |
-| 14:55 | process exits |
+| 09:03 | runner 起跑；09:08 `cb_preheat` 预热并校验转债日线缓存 |
+| 09:15 / 09:20 | 妙想盘前 regime（`preopen`）→ 自动体检 `preflight`（含缓存版本闸与预热记录） |
+| 09:22 | auction 进程启动；读取学习层参数；并入跨日遗留库存 |
+| 09:24:56 | 抓定盘前基准快照 |
+| 09:25:01 起 | 轮询到 ≥60% 标的的 `open` 相对基准发生变化（定盘价落地），用 `open` 选券、报单 |
+| 09:26:40 | 仍未落地 → Plan B（09:31:30 截止）；09:30:30 撤未成交委托 |
+| 10:30 | A 段持仓全部卖出（卖单 90 秒未成交自动重试） |
+| 09:35–14:40 | B 段触价网并行 |
+| 14:55 | 主循环退出并释放单实例锁 |
+| 14:56 | risk 巡检：状态写 `risk=True/risk_at`（早于 15:05 日报） |
+| 15:05–15:30 | 日报 → 归因 → 模块统计 → 看板 → 转债缓存 → evolution 按账户分别写次日参数 |
 
-Until v20.7 the entry price was read from the 09:24:52 order book. At that moment every quote still sits at yesterday's close, so the computed gap could never reach −0.4% and engine A silently produced **zero candidates for three consecutive sessions**. The fix: wait for the real auction print and compute the gap from `open`. The full root-cause note is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
+> 历史根因：v20.7 之前用 09:24:52 盘口价算跳空，那一刻所有报价都贴在昨收上，跳空永远到不了闸门，A 段连续三天零候选。修复是等真正的定盘价、用 `open` 计算。
 
----
+**v21.6 执行安全与账实收口（不改信号、阈值、仓位）**
 
-## v20.8: joining the daily learning loop, and the first live session
-
-- **Learning layer (v20.8).** Until now only account 01 read `research/adaptive_params.json`; 02 never consumed it. From v20.8, account 02 loads `evolution.load('02')` at start: `max_pos` caps the number of names, `max_w` scales per-name weight by the ratio `max_w / 0.18` (a ratio, not a hard cap — sparse days keep their 45% / 30% fill-up), and `module_scale['auction'] < 1` tightens further. Tightening only; no parameters, stale or corrupt file → base parameters. Current: 01 normal / 4 names / 18%; 02 normal / 5 names / 18%.
-- **Fixed the learning baseline.** `evolution.py` still carried 02's old market-making baseline (10 names / 8.5% / −1.5%) and counted 17 orphan liquidation trades as strategy P&L. The baseline now matches production (5 / 18% / −6%) and `orphan` trades are excluded.
-- **First live session (2026-12-17).** At 09:25:03 the auction print landed (164 of 242 `open` prices moved vs. the pre-auction baseline; threshold 145) → four gap-down bonds at 22.5% target each: SHSE.110084 @118.996 (−1.68%), SHSE.113066 @126.990 (−0.66%), SHSE.113652 @117.740 (−0.91%), SZSE.123216 @104.600 (−0.57%). 4 of 4 orders filled at 09:30:40, sold at 10:30, flat before 10:35. NAV 994,416 → 997,385 (+0.30%).
-- **Pre-open feed fix.** With the local Clash system proxy on, the Miaoxiang endpoint failed with a TLS EOF; `mx_mcp.py` now uses a direct Session (`trust_env=False`).
-
----
-
-## Design choices that were tested, not assumed
-
-**Why exit at 10:30.** A ladder over 100 days (314 bonds) gives a daily mean of +0.51% at 09:31, +0.93% at 10:00, +1.12% at 10:30, +1.14% at 11:00. Measured against the equal-weighted candidate pool, the incremental excess return is +0.229% (t = 2.64) for 09:31→09:45, +0.223% (3.22) to 10:00, +0.284% (3.81) to 10:30, and then +0.004% (0.08) and +0.003% (0.06). The edge is earned by 10:30; holding longer only adds variance.
-
-**Stop-losses hurt.** With the exit fixed at 10:30 across 98 days (441 trades), every stop level lowers the mean: no stop +1.152%, −2.0% stop +0.824%, −1.0% +0.616%, −0.4% +0.456%. Only a −6% disaster stop (single-name tail risk) and a 2.5% daily loss circuit breaker remain.
-
-**Market making was structurally negative.** 1.34M order-book snapshots (3-second, 5 levels) and 96 parameter sets all gave a negative per-round expectation; 197 live rounds averaged −5.39 bp per round. Engine C is switched off (`MM_ON = False`), the code is kept for reference.
+- 收盘后（14:40 后）B 段网格禁止新开仓；跳过 >30 秒陈旧行情；排除同券多模块抢单。
+- 跨日保留旧网格/做市库存与待卖标记并补记漏账；`risk` 巡检从 14:45 改到 14:56，避开主循环互斥锁。
+- `auction_check`、`runner_guard` 按 `ops/live_accounts.py` 动态巡检 01 / 02 双转债账户。
+- 静态审计 48/48、回归测试 37/37、v22.2 切换测试 38/38（2026-12-20 口径）。
 
 ---
 
-## What has been falsified
+## 实证结果
 
-Everything below was implemented and measured net-negative. Do not re-try it without new evidence.
+**1）99 日干净分钟样本（v21.5，均扣 10bp）**
 
-**Signals**
+| 指标 | 数值 |
+|---|---:|
+| 样本 | 2026-07-15 → 12-08 · 97 个有效交易日 · 4,603 候选券日 · 476 笔 top5 |
+| 日均路径净收益 | **+0.5520%**（v20.8 原始复合分 +0.5129%） |
+| 逐日 t | 3.74（v20.8：3.37） |
+| 日胜率 / 最大回撤 | 64.6% / −3.61% |
+| Sharpe / 复利 | 5.96 / +70.67% |
+| 笔均净收益 / 胜率 | +0.6263% / 59.5% |
 
-- Convertible-bond own time-series momentum (48 combinations, |t| ≤ 1.23)
-- Cross-sectional momentum / reversal (40 combinations; 37 significantly negative)
-- Order-book imbalance as direction (0.049 bp vs 4.43 bp cost)
-- Stock-bond minute-level linkage (non-overlapping t = 1.1–1.5)
-- Informed / uninformed sell-flow separation (5 cases, t < 1.6)
-- Liquidity tiers (mid tier t = 2.4, but net −3.82 bp)
-- One-sided market making (constant −5 to −6 bp, independent of spread)
-- High-open bonds (+0.3%): −29.4 bp by 10:00 (t = −11.8)
-- Board-chasing without execution constraints (executable −1.33%, t = −23)
+以上为历史样本内的**价格路径**结果，关键假设是订单能在竞价开盘价附近成交；不是账户实绩，也不是未来收益。
 
-**Execution**
+**2）八年日线生产口径复算（v30；2019-01-02 → 2026-12-18；558 只、423,983 券日、1,932 交易日；扣 10bp，收盘代理）**
 
-- 09:30:05 market fallback (+12.1 bp worse); 09:30 limit fallback (adverse selection)
-- Raising the limit to 1.002 (same return, more zero-edge shallow-gap fills)
-- Tightening the gap threshold from −0.4% to −2.5% (monotonically worse)
-- Enlarging the pool to 20/30 names (worse)
-- Over-subscription / cash truncation (does not exist: cash is frozen at order entry)
-- Moving the order time from 09:24:52 to 09:24:58 (no difference)
-- Moving the exit from 09:31 to 14:57 (12 settings, non-monotonic)
-- Holding past 10:30, including across lunch (no extra return, larger drawdown)
-- Rank-weighted sizing (Spearman ρ = −0.04; noise amplification)
-- A −0.7% entry threshold (worse once the real equal-weight formula is used)
+| 组合 | 毛收益/日 | 路径净收益/日 | t | Sharpe | 最大回撤 | 净正年份 |
+|---|---:|---:|---:|---:|---:|---:|
+| 基础复合分 top5 | 0.2618% | 0.1618% | 6.15 | 1.39 | −48.92% | 6/8 |
+| 纯深度低开 top5 | 0.3059% | 0.2059% | 7.44 | 1.84 | −48.05% | 8/8 |
+| 候选带等权 | 0.2089% | — | — | — | — | — |
 
-**Overlays**
+- 全样本深度 rank IC 0.0288（t=2.89）；2,000 次随机选券安慰剂均值 0.2135%（sd 0.0161%，p=0.001）。
+- 生产口径修正：v29 用开盘价过滤 90–250 元，v30 改为与生产 `_universe` 一致的昨收 `pre_close` 过滤。
+- 收益高度右偏：476 笔中前 10% 贡献正收益 53.1%，后 5% 占负收益 39.1%。
 
-- Stop-loss ladders: every level lowers the daily mean
-- Sell legs with a time-out, wider spreads, queue-jumping: none rescues market making
-- Grid engine B's claimed +62 bp does not reproduce: best cell +10.8 bp (t = 0.57), i.e. roughly zero before costs
+**3）权重与退出几何（同 99 日样本）**
 
----
+- 权重 × RRST：0.60/0.30/0.10 关闭 RRST 为 0.5256%，接入生产 RRST 后降至 0.4733%；生产 0.40/0.40/0.20 为 0.5520%；0.50/0.30/0.20 为 0.5535%（与生产配对 t=0.04，不显著，仅列影子候选）。
+- 退出时点：固定 10:30 最优（0.5520%，回撤 −3.61%）；09:31 为 0.3938%（Sharpe 9.96，回撤 −2.09%）；0.75% 止盈 0.2838%（Sharpe 12.12，回撤 −1.21%）；移动止损全部转负。
+- 首分钟弱势退出（首分钟 < −0.5% 即卖）：0.5543%（t=4.16），回撤 −2.02%，但相对基线配对差 +0.0022pp、t=0.04，不显著，仅列影子规则。
 
-## Repository map
+**4）状态依赖与压力（理论 v2.1，八年日线 1,808 交易日）**
 
-977 files, ~22 MB.
-
-| Path | Files | What is inside |
-|---|---:|---|
-| `strategy/` | 2 | Production strategy files: `01_stock_v79.5_main.py`, `02_cb_v20.8_main.py` |
-| `ops/` | 72 | Runtime: `runner.py`, `worker.py`, `live_accounts.py`, `preflight.py`, `live_feed.py`, `hot_money.py`, account utilities |
-| `desk/` | 713 | Research, backtests, diagnostics, regression tests, and their outputs |
-| `analysis/` | 15 | Auction backtests `bt1`–`bt16` behind the v19.x research reports |
-| `docs/` | 17 | 15 research reports + [OPERATIONS.md](docs/OPERATIONS.md) + [CHANGELOG.md](docs/CHANGELOG.md) |
-| `design/` | 26 | Iteration notes from v16 to v18.7 and HTML review boards |
-| `strategies/` | 40 | Research strategies and screens (event studies, ETF rotation, limit-up studies) |
-| `cb/` | 20 | Convertible-bond ledger engine, intraday runners, research grids |
-| `paper/` | 10 | Paper-account ledger, mirror and reconciliation |
-| `research/` | 49 | Intermediate backtest outputs (text, CSV, JSON) |
-| `tools/` | 7 | `auction_snap.py`, `accept_02.py`, `mx_*` MCP clients, standalone preflight |
-| `data/` | 3 | Three derived CSVs (auction error / gap studies, ~93 KB) |
+- 压力指数每升 1 SD：纯深度低开相对候选带超额 +0.2086 个百分点（t=3.73）、基础 +0.2163（t=3.42）、rank IC +0.0402（t=2.66）、候选带均值 −0.0779（t=−1.46）。
+- 压力五分位 Q4–Q0：纯深度 +0.2922 个百分点（t=3.47）、基础 +0.1991（t=2.19）、候选带 −0.0988（t=−1.12）；纯深度年度高减低 6/8 年为正。
+- 解释：压力放大的是**深度组相对候选带的溢价（斜率）**，不必然抬升候选带平均水平。
 
 ---
 
-## Run it / reproduce it
+## 被证伪的方向（没有新证据不要重试）
 
-Requirements: Windows, Python 3.9, `pandas`, `pyarrow`, `requests`, and the Eastmoney Juejin quant terminal (for anything that talks to an account).
+**信号**
+
+- 转债自身时序动量（48 组组合，|t| ≤ 1.23）；横截面动量/反转（40 组，37 组显著为负）。
+- 盘口失衡做方向（0.049bp 对 4.43bp 成本）；股债联动分钟级（非重叠 t=1.1–1.5）。
+- 知情/非知情卖盘分离（5 种情形，t<1.6）；流动性分层（中流动性 t=2.4，净 −3.82bp）。
+- 单向做市（恒定 −5 到 −6bp，与价差宽度无关）；高开 >0.3% 的券（10:00 平均 −29.4bp，t=−11.8）。
+- 不限执行条件的打板（可执行口径 −1.33%，t=−23）；旧 01 S4（−0.6038%/笔，逐年全负）。
+
+**执行**
+
+- 09:30:05 市价兜底（+12.1bp 劣化）；09:30 限价兜底（逆向选择）。
+- 限价抬到 1.002（只多成交零期望的浅跳空券）；门槛从 −0.4% 收紧到 −2.5%（单调变差）。
+- 候选池扩到 20/30 只（变差）；超订/现金截断（机制不存在：报单即冻结现金）。
+- 报单时点 09:24:52 → 09:24:58（无差别）；出场时点 09:31 → 14:57（12 档扫描，不单调）。
+- 持过 10:30（收益不增，回撤变大）；按排名倾斜仓位（Spearman ρ=−0.04，噪声放大）；入池门槛收到 −0.7%（按真实等权公式重算是变差）。
+
+**叠加层**
+
+- 止损阶梯：每一档都拉低日均；卖腿超时、放宽价差、抢队头：都救不了做市。
+- B 段触价网声称的 +62bp 复现不出来：最好的格子 +10.8bp（t=0.57），扣成本前约等于零。
+- 延迟 5 分钟入场（v31）：日均 0.0869%，配对差 −0.4651 个百分点（t=−5.24）。
+
+---
+
+## 仓库地图
+
+> 当前公开版共 1,005 个文件、约 22.3 MB；行情原文件、日志、备份与 `__pycache__` 不入库。
+
+| 路径 | 内容 |
+|---|---|
+| `strategy/` | 策略主文件：`02_cb_v20.8_main.py`（02 现役 v21.6）、`01_cb2_second_v21.5_main.py`（01 转债二号 v21.6）、`01_stock_v79.5_main.py`（旧 01，已证伪留档） |
+| `ops/` | 运维主控：`runner.py`、`worker.py`、`live_accounts.py`、`preflight.py`、`live_feed.py`、`evolution.py`、账户与缓存工具 |
+| `desk/` | 研究、回测、诊断、回归测试、看板与产出 |
+| `research/` | 研究中间结果与 v22 锚定价差/因子/S4 证伪 JSON |
+| `docs/` | 研究报告、[OPERATIONS.md](docs/OPERATIONS.md)、[CHANGELOG.md](docs/CHANGELOG.md)、理论阶段归档 |
+| `analysis/` | v19.x 竞价回测 `bt1`–`bt16` |
+| `design/` | v16 → v18.7 设计记录与 HTML 复盘看板 |
+| `strategies/` | 事件研究、ETF 轮动、涨停与龙虎榜研究脚本 |
+| `cb/` | 转债台账引擎、日内调度、研究网格 |
+| `paper/` | 纸面账户台账、镜像与对账 |
+| `tools/` | `auction_snap.py`、`accept_02.py`、妙想 MCP 客户端、独立版 preflight |
+| `data/` | 竞价误差/跳空研究派生 CSV |
+
+---
+
+## 运行与复现
+
+环境：Windows + Python 3.9，`pandas`、`pyarrow`、`requests`；连接账户的部分需要东方财富掘金量化终端（`emgm3`）。
 
 ```bat
-:: Pre-open health check — exit code = number of failed checks; 0 means all green
+:: 开盘前体检：退出码 = FAIL 条数，0 表示全绿
 python ops\preflight.py
 
-:: Static audit and regression suite
+:: 静态审计 + 回归测试（需先在 live_accounts.py 填入自己的账户与工程路径）
 python desk\audit_all.py
 python desk\_runtests.py
-
-:: Reproduce the v20.7 headline backtest
-:: (needs cb_min_all.parquet — 2026-07-01..12-08 minute bars for 317 bonds — not included)
-python desk\verify_v207_auction.py
 ```
 
-Notes:
+**公开版脱敏说明**
 
-- Absolute paths in the scripts point to the author's machine (`C:\Users\user\...` after sanitising). Edit the constants at the top of a script before running it elsewhere.
-- The terminal token is replaced with `REDACTED_EMGM_TOKEN`; the Miaoxiang MCP key is never stored — `mx_*` reads it from the `EM_API_KEY` environment variable. Running `ops/` against a terminal requires your own token.
-- `desk\audit_all.py`: 39/39 checks; `desk\_runtests.py`: 30 test files (incl. `test_v208_adaptive.py`, 36 checks, and `test_v208_ops.py`).
-- Raw market data, logs, backups and `__pycache__` are not tracked.
-
----
-
-## Documentation
-
-- [README_zh.md](README_zh.md) — the Chinese version of this page.
-- [docs/OPERATIONS.md](docs/OPERATIONS.md) — daily schedule, checks, troubleshooting, sanitisation notes (Chinese).
-- [docs/CHANGELOG.md](docs/CHANGELOG.md) — the full version-by-version record from v18 to v20.8, with the evidence behind every fix.
-- `docs/*.md` — 15 research reports from the v19.x cycle: auction-entry root cause, exit redesign, cost measurement, falsification rounds.
-- `design/*.md` — earlier iteration notes (v16 → v18.7).
+- 柜台令牌统一为 `REDACTED_EMGM_TOKEN`；妙想 MCP 密钥只从环境变量 `EM_API_KEY` 读取，不入库。
+- 账户与工程 UUID 统一为稳定的占位 UUID（`0000000N-0000-4000-8000-00000000000N`），文件间交叉引用保持对应。
+- 本机用户目录统一为 `C:\Users\user`，研究数据目录统一为 `C:\Users\user\quant_data\...`；换机器运行前请改各脚本开头的路径常量。
+- 仓库不含真实账户号、手机号、邮箱、证件号、营业部、股东代码、API Key 或会话标识。
 
 ---
 
-## Sanitisation
+## 文档
 
-This is a cleaned copy; the author's working directory was not modified.
-
-- Terminal token → `REDACTED_EMGM_TOKEN`; Miaoxiang MCP key is not in the repo (`mx_*` reads `EM_API_KEY` from the environment).
-- Account and project UUIDs → stable pseudonymous UUIDs (`0000000N-0000-4000-8000-00000000000N`), so cross-references still line up.
-- Local user directory → `C:\Users\user`.
-- No e-mail addresses, phone numbers, ID numbers, broker branch or shareholder IDs remain.
+- [README_EN.md](README_EN.md)：英文版说明。
+- [docs/OPERATIONS.md](docs/OPERATIONS.md)：交易日时刻表、体检门禁、故障排查、脱敏说明。
+- [docs/CHANGELOG.md](docs/CHANGELOG.md)：从 v18 到 v22.2 / 理论 v2.1 的逐版记录与依据。
+- [docs/02转债_v21.6_执行安全与账实收口_20261220.md](docs/02转债_v21.6_执行安全与账实收口_20261220.md)：双账户切换与执行安全收口。
+- [docs/02转债_v1.6生产口径复算与退出几何_20261220.md](docs/02转债_v1.6生产口径复算与退出几何_20261220.md)：八年生产口径复算与退出几何。
+- [docs/掘金01_S4证伪与账户迁移_20261219.md](docs/掘金01_S4证伪与账户迁移_20261219.md)：旧 01 证伪与迁移依据。
+- [docs/03理论_v2.1状态依赖与v31v32实证_20261220.md](docs/03理论_v2.1状态依赖与v31v32实证_20261220.md)：理论 v2.1 与 v31/v32 实证摘要。
 
 ---
 
-## Disclaimer
+## 风险与免责
 
-- This is **simulation** code for research and verification. It is not investment advice.
-- All performance figures are historical backtests or paper-account results, on small samples.
-- The strategy relies on a micro-structure assumption: that a limit order at yesterday's close fills near the auction open once continuous trading begins. The first live session on 2026-12-17 supports it (4 of 4 orders filled), but one session proves little.
-- Fees matter. Under the old default commission (1‰ per side on Shenzhen convertible bonds) the edge disappears; the system assumes the negotiated rate of 0.1‰ per side.
+- 这是**仿真盘**代码，只用于研究与验证，不构成投资建议。
+- 所有收益数字来自历史回测或仿真账本，样本有限；八年日线与 99 日分钟样本均属 B 级探索性证据，尚无 A 级预注册确认性证据。
+- 策略依赖一条微观结构假设：连续竞价开始后，挂在昨收的限价单能在开盘价附近成交。仿真首日 4 笔全部成交支持这条假设，但一天样本说明不了什么；四笔平均 0.581% 的不利楔子则提示执行成本可能吃掉大部分路径收益。
+- 费率是生死线。按旧的 1‰ 单边佣金，这条边缘会被吃光；系统按谈定的 0.1‰ 单边计算。
+- 两个账户跑同一引擎，只是增加独立成交样本，不消除策略同质化与单边行情风险。

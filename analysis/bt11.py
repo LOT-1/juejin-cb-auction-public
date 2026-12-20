@@ -1,6 +1,6 @@
 import pandas as pd, numpy as np, sys
 sys.stdout.reconfigure(encoding='utf-8')
-p=r"C:\Users\user\workspace\quant_workspace\strategy_upgrade\tick\cb_tick_5d.parquet"
+p=r"C:\Users\user\quant_data\strategy_upgrade\tick\cb_tick_5d.parquet"
 df=pd.read_parquet(p)
 df['d']=df.ts.dt.date
 df['hh']=df.ts.dt.hour; df['mm']=df.ts.dt.minute; df['ss']=df.ts.dt.second

@@ -7,7 +7,7 @@ import io, sys
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 import numpy as np, pandas as pd
 
-P = r"C:\Users\user\workspace\quant_workspace\strategy_upgrade\hf\cb_min_all.parquet"
+P = r"C:\Users\user\quant_data\strategy_upgrade\hf\cb_min_all.parquet"
 FEE_BP, SLIP_BP = 2.0, 8.0
 GAP_LO, GAP_HI = -0.06, -0.004
 AMT20_MIN = 2e7

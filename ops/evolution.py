@@ -26,6 +26,13 @@ STATE_PATHS = {
     '02': os.path.join(BASE, 'logs', 'cb2_v14_state.json'),
 }
 ACCOUNT_NAMES = {'01': '**ST', '02': '***ST'}
+try:  # v22.2：切换后 01 状态文件改为 cb2b_v14_state.json，以账户清单为准
+    from live_accounts import BY_NAME as _LIVE_BY_NAME
+    for _k, _nm in ACCOUNT_NAMES.items():
+        if _nm in _LIVE_BY_NAME:
+            STATE_PATHS[_k] = _LIVE_BY_NAME[_nm]['state']
+except Exception:
+    pass
 NAV_HISTORY = os.path.join(BASE, 'logs', 'nav_history.json')
 
 PRIOR_WR = 0.50
@@ -35,7 +42,8 @@ MIN_MODULE_TRADES = 12
 MAX_MODULE_TRADES = 30
 
 BASE_CFG = {
-    '01': {'max_pos': 4, 'max_w': 0.18, 'stop_loss': -0.05, 'modules': ['A', 'B']},
+    # v22.2：01 账户迁移为 02 v21.5 克隆机，学习层基准与 02 一致
+    '01': {'max_pos': 5, 'max_w': 0.18, 'stop_loss': -0.06, 'modules': ['auction']},
     # 2026-12-17 v20.8：对齐 02 现行参数（ORDERS=5 等权 → 单票 18%、总敞口 90%、止损 -6%、
     # 模块名 auction）。旧值 10 / 0.085 / -1.5% / 'CB' 是 v19 做市时代的，早已失效。
     '02': {'max_pos': 5, 'max_w': 0.18, 'stop_loss': -0.06, 'modules': ['auction']},
@@ -190,9 +198,10 @@ def _module_scale(summary, base=1.0):
 def compute_account(tag, state, nav):
     base = BASE_CFG[tag]
     rows = _trades(state)
-    if tag == '02':
+    if tag in ('01', '02'):
         # 2026-12-17：orphan 是旧做市/遗留仓的统一清仓单（17 笔），不是 A 段信号产生的交易。
         # 算进“策略期望”会把 02 误判成 defensive（风险 0.88、单票压到 7.5%）。
+        # v22.2：02 克隆机同样按此口径。
         rows = [r for r in rows if r['module'] != 'orphan']
     overall = _summary(rows[-MAX_MODULE_TRADES:])
     modules = _module_summary(rows)

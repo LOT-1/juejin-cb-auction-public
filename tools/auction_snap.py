@@ -42,7 +42,7 @@ except Exception:
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, 'research', 'auction_snap')
 UNIV = os.path.join(
-    r'C:\Users\user\workspace\quant_workspace\strategy_upgrade',
+    r'C:\Users\user\quant_data\strategy_upgrade',
     'hf', 'cb_min_all.parquet')
 
 BATCH = 55

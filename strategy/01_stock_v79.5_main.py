@@ -125,7 +125,7 @@ from datetime import datetime
 
 from gm.api import *
 
-BASE = r'C:\Users\user\workspace\chats\2026-12-03\new-chat-16\quant_sim'
+BASE = r'C:\Users\user\quant_sim'
 if BASE not in sys.path:
     sys.path.insert(0, BASE)
 try:
@@ -143,6 +143,7 @@ _INTRADAY = {'peak_zt': 0, 'peak_seal': 0.0, 'peak_streak': 0, 'phase': '早盘'
 ACCOUNT_ID = '00000012-0000-4000-8000-000000000012'
 TAG = '**ST-v79.5'
 _LOG_DIR = os.environ.get('BF01_LOG_DIR') or os.path.join(BASE, 'logs')   # 环境变量仅供测试隔离
+FORCE_EXIT_FLAG = os.path.join(_LOG_DIR, 'cutover_01.force_exit')   # v22.2：迁移前强制清旧仓
 STATE_PATH = os.path.join(_LOG_DIR, 'dp_state_01.json')
 LOG_PATH = os.path.join(_LOG_DIR, 'dp_01.log')
 RESET_STATE = os.path.join(_LOG_DIR, 'reset_capital_state.json')
@@ -150,7 +151,7 @@ CAP = 1000000.0
 CAP_MODE = False
 _API_POS_FAIL = False   # get_position 失败时，绝不能把“查不到”当成空仓
 
-MAX_POS = 2          # A 打板只做 2 只：首板负期望，A 只留 2-3 板确认
+MAX_POS = 0          # v22.2：迁移至转债二号，旧 01 只清仓不再开新仓（S4 已被面板证伪）
 MAX_TOTAL = 6        # 五模块合计最多 6 只
 MAX_W = 0.18         # A 引擎单票上限（v79：14%→18%）
 MAX_PER_SECTOR = 2   # 同一行业最多 2 只，避免单一主线过度集中
@@ -180,7 +181,7 @@ S3_END_HM = 14 * 60 + 50
 # 在 S3 的缺口档（-3%~+3%）里，<=50% 是 +0.39%/触损 47%，>50% 是 -0.14%/56%。
 # 阈值取 0.5 是 GitHub 那套首板低开的原值，不是我们调出来的更窄阈值。
 S3_RP_MAX = 0.5
-S4_ENABLE = (os.environ.get('BF_S4') or '1').strip().lower() in ('1', 'true', 'yes', 'on')
+S4_ENABLE = (os.environ.get('BF_S4') or '0').strip().lower() in ('1', 'true', 'yes', 'on')   # v22.2：生产口径 S4 面板证伪（-0.60%/笔、八年全负），默认关
 S4_MAX_POS = 2
 S4_W = 0.10
 S4_STOP = -0.03
@@ -587,6 +588,40 @@ def _created_date(pos):
     return raw if len(raw) == 10 and raw[0] == '2' else _today()
 
 
+def _cancel_symbols(symbols):
+    """v79.5.2：只撤指定标的的未完成委托（买单过期时用），返回撤单笔数；-1=接口异常。"""
+    try:
+        from gm.api import get_unfinished_orders_mm, order_cancel
+        syms = set(symbols or [])
+        if not syms:
+            return 0
+        rows, seen = [], set()
+        for fn in (lambda: get_unfinished_orders_mm(account_id=ACCOUNT_ID) or [],
+                   lambda: get_unfinished_orders() or []):
+            try:
+                got = fn()
+            except Exception:
+                continue
+            for r in got or []:
+                cid = str(r.get('cl_ord_id') or '')
+                if not cid or cid in seen:
+                    continue
+                if str(r.get('account_id') or ACCOUNT_ID) != ACCOUNT_ID:
+                    continue
+                if str(r.get('symbol') or '') not in syms:
+                    continue
+                seen.add(cid)
+                rows.append(r)
+        if not rows:
+            return 0
+        order_cancel([{'cl_ord_id': r.get('cl_ord_id'), 'account_id': ACCOUNT_ID} for r in rows])
+        time.sleep(1.0)
+        return len(rows)
+    except Exception as exc:
+        _log('按标的撤单失败：{}'.format(exc))
+        return -1
+
+
 def _cancel_all_orders():
     """逐笔撤销账户未完成委托。
 
@@ -648,21 +683,25 @@ def _sync_state(state, pos=None):
         if _API_POS_FAIL:
             _log('柜台持仓查询失败，跳过状态对齐，避免误删本地持仓')
             return
-        if _POS_EMPTY['n'] >= 3:
-            # v79.5：账户真的空仓时这行会每 10 秒刷一次（12-16 下午刷了 1975 条，
-            # 半天日志 1116 行全是它）。改成 5 分钟一条，只报异常不刷屏。
-            if time.time() - float(_POS_EMPTY.get('log_ts') or 0) > 300:
-                _POS_EMPTY['log_ts'] = time.time()
-                try:
-                    cash = get_cash(account_id=ACCOUNT_ID) or {}
-                    avail = cash.get('available')
-                except Exception:
-                    avail = None
-                _log('柜台连续 {} 次返回空持仓，保留本地记录，不做清仓外推（净值 {:.0f} 可用 {}）'.format(
-                    _POS_EMPTY['n'], _nav(), avail))
-            return
         if _POS_EMPTY['n'] < 2:
             return
+        if _POS_EMPTY['n'] >= 3 and time.time() - float(_POS_EMPTY.get('log_ts') or 0) > 300:
+            # v79.5：账户真的空仓时这行会每 10 秒刷一次（12-16 下午刷了 1975 条，
+            # 半天日志 1116 行全是它）。改成 5 分钟一条，只报异常不刷屏。
+            _POS_EMPTY['log_ts'] = time.time()
+            try:
+                cash = get_cash(account_id=ACCOUNT_ID) or {}
+                avail = cash.get('available')
+            except Exception:
+                avail = None
+            _log('柜台连续 {} 次返回空持仓，不做清仓外推（净值 {:.0f} 可用 {}）'.format(
+                _POS_EMPTY['n'], _nav(), avail))
+        # v79.5.1 热修（12-18）：原来 n>=3 时这里直接 return —— 唯一持仓卖出成交、
+        # 柜台真的空仓时，下面的清理分支永远走不到：本地 positions 卡在 603160、
+        # _buy 被「柜台连续 N 次返回空持仓，暂停新开仓」永久拦截，
+        # 12-18 09:36 卖出后到收盘全天空转（963 次拦截，0 笔新开仓）。
+        # 现在不 return，继续往下：有已提交卖单的按卖单限价补记交易并清本地记录
+        # （_sync_state 原有逻辑）；没有卖单的仍走 3 天保留的抖动保护，不会误删。
     entries = state.setdefault('positions', {})
     pending = state.setdefault('pending', {})
     pending_sell = state.setdefault('pending_sell', {})
@@ -735,13 +774,22 @@ def _sync_state(state, pos=None):
             pending_sell.pop(sym, None)
             _log('{} 卖单 90 秒未成交，清掉 pending_sell 以便重试'.format(sym))
 
-    # 600 秒仍未成交的挂单：撤掉 pending 与 pending_meta，避免占着仓位额度。
-    for sym in list(pending):
-        if sym in pos:
-            continue
-        if now - float(pending.get(sym) or 0) > 600:
+    # v79.5.2（12-18）：600 秒仍未成交的挂单，先撤掉柜台上的那笔未完成委托，再清 pending。
+    # 原来只清本地不撤单 —— 柜台那笔还挂着继续冻资金，策略 10 分钟后以为“没挂单”又下同一只
+    # （10:23 对 002045 重复挂单，3 笔未完成委托冻结 476,381 元 = 51% 净值，敞口闸把后续全拦）；
+    # 撤单接口异常时保留 pending，让敞口模型与柜台冻结保持一致。
+    expired = [s for s in list(pending)
+               if s not in pos and now - float(pending.get(s) or 0) > 600]
+    if expired:
+        n_cancel = _cancel_symbols(expired)
+        for sym in expired:
+            if n_cancel < 0:
+                continue
             pending.pop(sym, None)
             (state.get('pending_meta') or {}).pop(sym, None)
+        _log('挂单超过 600 秒未成交，撤单 {}：{}'.format(
+            (str(n_cancel) + ' 笔') if n_cancel >= 0 else '接口失败，保留 pending 下轮再撤',
+            ' '.join(expired)))
     # pending_meta 只应存在于“挂单中”；成交/撤单/卖出后一律清掉。
     for sym in list(state.get('pending_meta') or {}):
         if sym not in pending and sym not in pos and sym not in entries:
@@ -795,6 +843,19 @@ def _buy(symbol, weight, limit_price, state=None, module='A', entry_px=None, sto
         if nav <= 0:
             _log('净值查询失败，拒绝新开仓 {}'.format(symbol))
             return False
+        # v79.5.4（12-18）：旧单挂满 600 秒后的「先撤再重挂」从下单前挪到现金校验之前 ——
+        # 原来撤单发生在 get_cash 之后：若旧单还冻着资金，avail 是撤单前的旧值，
+        # 会误判「可用资金不足」缩量/跳过；且撤单接口失败(-1)时仍照旧下单会叠出第二笔。
+        # 现在：先撤旧单（撤完 sleep 1s 冻结已释放）→ 再读现金；撤单接口失败直接放弃本轮重挂。
+        if state is not None:
+            _pt = float((state.get('pending') or {}).get(symbol) or 0)
+            if _pt and time.time() - _pt >= 600:
+                _n_old = _cancel_symbols([symbol])
+                _log('{} 旧买单挂满 600 秒，先撤 {} 笔再重挂'.format(
+                    symbol, _n_old if _n_old >= 0 else '失败'))
+                if _n_old < 0:
+                    _log('{} 旧买单撤单接口失败，本轮不重挂（保留 pending 下轮再撤）'.format(symbol))
+                    return False
         # v79.2：柜台"可用资金/冻结"硬闸。12-14 上午 01 每 10 分钟挂一笔买单，
         # 10:02 起 6 笔全是废单，拒因 "委托冻结 172556 > 可用资金 82052"。
         # 根因是 pending_meta 600 秒过期后被清掉，敞口模型看不见仍冻结在柜台的买单，
@@ -1314,6 +1375,11 @@ def _exit_prev(state, quotes=None):
         px = float(q.get('price') or 0) or _px(sym, p)
         cost = float(entry.get('entry') or p.get('vwap') or 0)
         pnl = px / cost - 1.0 if px and cost else 0.0
+        # v22.2 迁移：存在 flags\cutover_01.force_exit 时不看浮盈、不看超限，直接清旧仓
+        if os.path.exists(FORCE_EXIT_FLAG):
+            if _sell(sym, p, '迁移清仓', px=px, state=state):
+                _log('{} 迁移清仓委托已提交，等待成交回报'.format(sym))
+            continue
         # 存量超限且仍有浮盈的旧仓，不按隔日兑现一刀切；交给
         # _trim_overweight 压回 14%，既释放总暴露，也不把盈利仓卖飞。
         # 亏损仓（603169）不走这条，仍按隔日兑现/止损处理。

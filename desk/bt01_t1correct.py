@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 
-P = r"C:\Users\user\workspace\quant_workspace\strategy_upgrade\hf\panel_01.parquet"
+P = r"C:\Users\user\quant_data\strategy_upgrade\hf\panel_01.parquet"
 COLS = ["symbol", "date", "open", "close", "pc", "lim_px", "zt", "streak",
         "amt20", "vr", "yizi", "n_open"]
 df = pq.read_table(P, columns=COLS).to_pandas()

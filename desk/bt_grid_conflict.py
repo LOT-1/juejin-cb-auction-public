@@ -19,7 +19,7 @@ import pandas as pd
 
 import bt_exit_band as Z
 
-P = r'C:\Users\user\workspace\quant_workspace\strategy_upgrade\hf\cb_min_all.parquet'
+P = r'C:\Users\user\quant_data\strategy_upgrade\hf\cb_min_all.parquet'
 COST = 10.0
 CAP, W_MAX = 0.90, 0.45
 GRID_X, GRID_W, GRID_MAX, GRID_HOLD = 0.065, 0.20, 3, 10

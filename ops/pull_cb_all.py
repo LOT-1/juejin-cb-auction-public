@@ -5,6 +5,7 @@
 8 线程，断点续跑。
 """
 import os
+import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -25,8 +26,9 @@ def job(sym):
     if os.path.exists(path) and os.path.getsize(path) > 200:
         return 'skip', 0
     try:
+        # 12-18 修复：end_time 原来写死 2026-12-08，重跑也只能抓到 12-07 为止。
         h = history(sym, frequency='1d', start_time='2019-01-01',
-                    end_time='2026-12-08', df=True)
+                    end_time=time.strftime('%Y-%m-%d'), df=True)
         if h is None or len(h) == 0:
             return 'empty', 0
         h.to_csv(path, index=False, encoding='utf-8')
@@ -36,6 +38,13 @@ def job(sym):
 
 
 def main():
+    # 12-18 修复：平时直接走 refresh_cb_daily.refresh() 增量刷新（按文件尾行 eob 续抓，
+    # 不再「文件存在就 skip」把旧数据永远锁死）。只有显式 --full 或 data_cb2 为空时才全量重建。
+    if '--full' not in sys.argv and any(f.endswith('.csv') for f in os.listdir(OUT)):
+        import refresh_cb_daily
+        r = refresh_cb_daily.refresh(quiet=False, full=False)
+        print('refresh_cb_daily:', r, flush=True)
+        return
     set_token(TOKEN)
     d = get_symbols(sec_type1=1030, exchanges=['SHSE', 'SZSE'], df=True)
     d = d[[s.startswith(PREF) for s in d['symbol']]]

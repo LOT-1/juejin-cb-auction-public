@@ -128,24 +128,33 @@ def runner_alive():
 
 
 def check_auction():
-    """09:30 后跑一次 02 的竞价自检，把"今天到底发没发出去"写进日志。
+    """09:30 后跑一次各 cb2 账户的竞价自检，把"今天到底发没发出去"写进日志。
 
     竞价挂单是唯一没法本地验证的一步，柜台拒单时策略只在日志里留一行 ERR。
-    这里每天落一行状态，失败记 WARN，收盘看日志就能追上。
+    这里每天按账户落一行状态，失败记 WARN，收盘看日志就能追上。
+    v21.6：不再写死 02，按 live_accounts 里 engine='cb2' 的账户逐个检查（含 01 克隆机）。
     """
     now = datetime.now()
     if not ((9, 30) <= (now.hour, now.minute) <= (9, 59)):
         return
     try:
         import auction_check
-        if not auction_check.once_per_day():
-            return
-        result = auction_check.check()
-        auction_check.record(result)
-        if not result.get('ok'):
-            log('02 竞价自检 {}：{}'.format(result.get('status'), result.get('note')))
+        for acct in auction_check.accounts():
+            key = acct.get('key') or acct.get('name') or 'cb2'
+            if not auction_check.once_per_day(key=key):
+                continue
+            name = acct.get('name') or key
+            result = auction_check.check(
+                acct.get('state') or auction_check.STATE,
+                acct.get('audit') or auction_check.AUDIT,
+                account=name)
+            result['account_key'] = key
+            auction_check.record(result)
+            if not result.get('ok'):
+                log('{} 竞价自检 {}：{}'.format(
+                    name, result.get('status'), result.get('note')))
     except Exception as exc:
-        log('02 竞价自检失败：{}'.format(exc))
+        log('竞价自检失败：{}'.format(exc))
 
 
 def main():

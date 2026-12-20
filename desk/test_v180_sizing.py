@@ -137,7 +137,9 @@ def main():
     check('每只 18%', abs(mod.ORDER_W - 0.18) < 1e-12, mod.ORDER_W)
     check('总敞口 90%', abs(mod.MAX_EXPOSURE - 0.90) < 1e-12, mod.MAX_EXPOSURE)
     check('闸门下沿 -6%', abs(mod.GAP_LO + 0.060) < 1e-12, mod.GAP_LO)
-    check('闸门上沿 -0.4%', abs(mod.GAP_HI + 0.004) < 1e-12, mod.GAP_HI)
+    check('闸门上沿 -0.2%（v20.9）', abs(mod.GAP_HI + 0.002) < 1e-12, mod.GAP_HI)
+    if getattr(mod, 'AUC_MODE', False):
+        check('竞价软闸门 -0.2%（v20.9）', abs(mod.AUC_SOFT + 0.002) < 1e-12, mod.AUC_SOFT)
     check('买价缓冲 0.5%', abs(mod.BUY_BUFFER - 0.005) < 1e-12, mod.BUY_BUFFER)
     if getattr(mod, 'AUC_MODE', False):
         check('09:24:56 定盘前基准快照（v20.7）', mod.SEND_AT == 9 * 3600 + 24 * 60 + 56, mod.SEND_AT)
@@ -166,7 +168,7 @@ def main():
 
     print('\n【2】闸门')
     uni, quotes = build({'SHSE.110001': -0.0300, 'SHSE.110002': -0.0100,
-                         'SHSE.110003': -0.0039, 'SHSE.110004': -0.0700,
+                         'SHSE.110003': -0.0015, 'SHSE.110004': -0.0700,
                          'SHSE.110005': -0.0600, 'SHSE.110006': -0.0060})
     mode, plan, ind = mod._plan(uni, quotes, 6, 0.15)
     picked = [p[0] for p in plan]
@@ -175,10 +177,10 @@ def main():
     check('-1% 入选', 'SHSE.110002' in picked)
     if getattr(mod, 'AUC_MODE', False):
         # v19.2 竞价口径：-0.2% 以深都进候选，真正挡它的是限价（昨收x0.996=99.6 < 99.61）
-        # v20.1：AUC_SOFT 由 -0.2% 收到 -0.4%，与回测闸门对齐；-0.39% 属"白干档"（+0.55bp）
-        check('-0.39% 被挡（v20.1 软闸门 -0.4%）', 'SHSE.110003' not in picked, picked)
+        # v20.9（12-18）：AUC_SOFT 由 -0.4% 放宽回 -0.2%（100 日重测：日均 +1.230% vs +1.124%，t 2.42）
+        check('-0.15% 被挡（v20.9 软闸门 -0.2%）', 'SHSE.110003' not in picked, picked)
     else:
-        check('-0.39% 被挡（浅于上沿）', 'SHSE.110003' not in picked, picked)
+        check('-0.15% 被挡（浅于上沿）', 'SHSE.110003' not in picked, picked)
     check('-7% 被挡（深于下沿）', 'SHSE.110004' not in picked, picked)
     check('-6.00% 入选（边界含）', 'SHSE.110005' in picked, picked)
     check('-0.60% 入选（边界含）', 'SHSE.110006' in picked, picked)

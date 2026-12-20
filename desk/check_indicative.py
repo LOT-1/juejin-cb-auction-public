@@ -7,7 +7,7 @@ import pandas as pd
 sys.stdout.reconfigure(encoding='utf-8')
 
 AUDIT = r'C:\Users\user\掘金\logs\cb_auction_audit.jsonl'
-DAILY = r'C:\Users\user\workspace\quant_workspace\strategy_upgrade\cbfund\daily_hist.parquet'
+DAILY = r'C:\Users\user\quant_data\strategy_upgrade\cbfund\daily_hist.parquet'
 
 rows = [json.loads(l) for l in io.open(AUDIT, encoding='utf-8') if l.strip()]
 q = [r for r in rows if r.get('kind') == 'quote']

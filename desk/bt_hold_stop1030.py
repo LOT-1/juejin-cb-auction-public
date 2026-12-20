@@ -12,7 +12,7 @@ import pandas as pd
 import bt_exit_band as Z
 import bt_exit_verify as V
 
-P = r'C:\Users\user\workspace\quant_workspace\strategy_upgrade\hf\cb_min_all.parquet'
+P = r'C:\Users\user\quant_data\strategy_upgrade\hf\cb_min_all.parquet'
 FEE_BP, SLIP_BP = 2.0, 8.0
 CAP, W_MAX = 0.90, 0.45
 

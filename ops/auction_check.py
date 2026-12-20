@@ -40,24 +40,56 @@ def _rows(path, day):
     return out
 
 
-def check(state_path=STATE, audit_path=AUDIT, day=None):
+def accounts():
+    """当前 live_accounts 里所有 cb2 引擎账户的状态/审计路径。
+
+    v21.6：切换后 01 克隆机(ns=b)使用 cb2b_v14_state.json / cb_auction_audit_b.jsonl，
+    原来写死只查 02，克隆机竞价拒单/未启动完全没人盯。这里从 live_accounts 动态派生，
+    保持与策略命名空间规则一致；读不到清单时退回 02 单账户，兼容旧测试/单跑。
+    """
+    out = []
+    try:
+        import live_accounts
+        for a in (getattr(live_accounts, 'ACCOUNTS', None) or []):
+            if a.get('engine') != 'cb2':
+                continue
+            key = str(a.get('key') or a.get('name') or '')
+            ns = a.get('ns')
+            state = a.get('state') or os.path.join(
+                BASE, 'logs', 'cb2{}_v14_state.json'.format(ns or ''))
+            audit = a.get('audit') or os.path.join(
+                BASE, 'logs', 'cb_auction_audit{}.jsonl'.format(('_' + ns) if ns else ''))
+            out.append({'key': key, 'name': a.get('name') or key,
+                        'state': state, 'audit': audit})
+    except Exception:
+        out = []
+    if not out:
+        out = [{'key': '02', 'name': '***ST', 'state': STATE, 'audit': AUDIT}]
+    return out
+
+
+def check(state_path=STATE, audit_path=AUDIT, day=None, account=None):
     day = day or datetime.now().strftime('%Y-%m-%d')
+    label = account or '02'
     try:
         with open(state_path, 'r', encoding='utf-8') as fh:
             state = json.load(fh)
     except Exception:
         return {'day': day, 'status': 'NO_STATE', 'ok': False,
-                'note': '状态文件读不到，02 今天可能没启动'}
+                'account': label, 'note': '状态文件读不到，{} 今天可能没启动'.format(label)}
     au = state.get('auction') or {}
     if str(au.get('date') or '') != day:
         return {'day': day, 'status': 'NO_AUCTION', 'ok': False,
-                'note': '今天没有竞价记录，runner 09:22 可能没拉起 02'}
+                'account': label,
+                'note': '今天没有竞价记录，runner 09:22 可能没拉起 {}'.format(label)}
     if au.get('skipped') == 'off':
-        return {'day': day, 'status': 'SKIP_OFF', 'ok': True, 'note': '关闭开关在场，主动不做'}
+        return {'day': day, 'status': 'SKIP_OFF', 'ok': True, 'account': label,
+                'note': '关闭开关在场，主动不做'}
     if au.get('skipped') == 'nav0':
-        return {'day': day, 'status': 'FAIL_NAV', 'ok': False, 'note': '净值读不到，今日未发单'}
+        return {'day': day, 'status': 'FAIL_NAV', 'ok': False, 'account': label,
+                'note': '净值读不到，今日未发单'}
     if not au.get('done'):
-        return {'day': day, 'status': 'INCOMPLETE', 'ok': False,
+        return {'day': day, 'status': 'INCOMPLETE', 'ok': False, 'account': label,
                 'note': '竞价未收尾（进程可能中断），需检查未撤委托'}
     orders = au.get('orders') or {}
     rets = {s: str((o or {}).get('ret') or '') for s, o in orders.items()}
@@ -68,7 +100,7 @@ def check(state_path=STATE, audit_path=AUDIT, day=None):
     filled = sum(1 for r in fills if (r.get('fill_vol') or 0) > 0)
     base = {'day': day, 'mode': au.get('mode'), 'orders': len(orders), 'accepted': ok_n,
             'rejected': err_n, 'no_ret': pending, 'filled': filled,
-            'cancel_left': au.get('cancel_left')}
+            'cancel_left': au.get('cancel_left'), 'account': label}
     if not orders:
         base.update({'status': 'NO_ORDERS', 'ok': True, 'note': '没有符合条件的标的，空仓是正常结果'})
         return base
@@ -98,10 +130,12 @@ def record(result):
         pass
 
 
-def once_per_day(day=None, marker_dir=None):
+def once_per_day(day=None, marker_dir=None, key=None):
     day = day or datetime.now().strftime('%Y-%m-%d')
     marker_dir = marker_dir or os.path.join(BASE, 'logs')
     path = os.path.join(marker_dir, '.auction_checked_' + day)
+    if key:
+        path += '_' + str(key)
     if os.path.exists(path):
         return False
     try:
@@ -119,7 +153,18 @@ def main():
     ap.add_argument('--audit', default=AUDIT)
     ap.add_argument('--day', default=None)
     ap.add_argument('--no-record', action='store_true')
+    ap.add_argument('--all', action='store_true', help='检查 live_accounts 里全部 cb2 账户')
     args = ap.parse_args()
+    if args.all:
+        results = []
+        for a in accounts():
+            r = check(a['state'], a['audit'], args.day, account=a.get('name'))
+            r['account_key'] = a.get('key')
+            if not args.no_record:
+                record(r)
+            results.append(r)
+        print(json.dumps(results, ensure_ascii=False))
+        return 0 if all(r.get('ok') for r in results) else 1
     result = check(args.state, args.audit, args.day)
     if not args.no_record:
         record(result)

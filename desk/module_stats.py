@@ -6,10 +6,17 @@ from datetime import datetime
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(BASE, 'desk', '模块胜率.html')
-STATES = [
-    ('**ST', os.path.join(BASE, 'logs', 'dp_state_01.json')),
-    ('***ST', os.path.join(BASE, 'logs', 'cb2_v14_state.json')),
-]
+import sys
+if BASE not in sys.path:
+    sys.path.insert(0, BASE)
+try:
+    from live_accounts import ACCOUNTS as _LIVE
+    STATES = [(a['name'], a['state']) for a in _LIVE]
+except Exception:
+    STATES = [
+        ('**ST', os.path.join(BASE, 'logs', 'dp_state_01.json')),
+        ('***ST', os.path.join(BASE, 'logs', 'cb2_v14_state.json')),
+    ]
 
 
 def load(path):
@@ -24,7 +31,7 @@ def label(module):
     names = {
         'A': '打板接力', 'B': '炸板低吸',
         'S3': '首板回调', 'S4': '弱转强', 'S5': '龙头首阴',
-        'auction': '竞价低开', '回踩': '盘中回踩',
+        'auction': '竞价低开', '回踩': '盘中回踩', 'grid': '网格', 'orphan': '遗留清仓',
     }
     if module in names:
         return names[module]

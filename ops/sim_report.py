@@ -24,10 +24,8 @@ from live_accounts import ACCOUNTS as _LIVE
 
 HEARTBEAT = {a['name']: a['heartbeat'] for a in _LIVE}
 # v5 起策略不再常驻，改为到点跑一次就退，所以看"今天哪个动作做完了"比看心跳准
-STATE = {
-    '**ST': os.path.join(BASE, 'logs', 'dp_state_01.json'),
-    '***ST': os.path.join(BASE, 'logs', 'cb2_v14_state.json'),
-}
+# 状态文件唯一从 live_accounts 取：切换账户策略后这里自动跟随，不写死旧路径
+STATE = {a['name']: a['state'] for a in _LIVE}
 LOG_FILES = {a['name']: a['log'] for a in _LIVE}
 # v6 起策略发完单会回读持仓核对，把结果写进这里。日志里的"成交"字样不可靠
 # ——进程 stop() 太快，框架的成交回调根本来不及投递。
@@ -480,10 +478,17 @@ def main():
         if st.get('risk'):
             items.append('巡检')
         if not items:
-            return ('warn', '今日无动作')
+            return ('bad' if (is_workday and minutes_now > 14 * 60 + 50) else 'warn',
+                    '今日无动作')
         tone = 'bad' if (st.get('partial') and not st.get('algo')) else 'ok'
-        over = is_workday and minutes_now > 14 * 60 + 50 and not st.get('risk')
-        return ('bad' if over else tone, '、'.join(items))
+        over = is_workday and minutes_now > 14 * 60 + 50
+        if over and not st.get('risk'):
+            items.append('未巡检')
+        if over and not st.get('algo'):
+            items.append('未完成调仓')
+        if over and (not st.get('risk') or not st.get('algo')):
+            tone = 'bad'
+        return ('bad' if tone == 'bad' else 'ok', '、'.join(items))
 
     # 健康条
     W('<div class="card"><div class="health">')

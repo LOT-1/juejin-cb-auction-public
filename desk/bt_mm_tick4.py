@@ -16,7 +16,7 @@ from __future__ import print_function
 import numpy as np
 import pandas as pd
 
-P = r'C:\Users\user\workspace\quant_workspace\strategy_upgrade\tick\cb_tick_5d.parquet'
+P = r'C:\Users\user\quant_data\strategy_upgrade\tick\cb_tick_5d.parquet'
 FEE_BP = 1.0
 TICK = 0.001          # 转债最小变动价位（元）
 

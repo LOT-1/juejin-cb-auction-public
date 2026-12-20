@@ -78,6 +78,13 @@ set_token(rc.TOKEN)
 
 try:
     _ensure_terminal()
+    # 12-18 起：重建前先把 data_cb2 增量刷新到最新。data_cb2 是 live_feed.cb_universe 的
+    # 唯一数据源，停更后池子会被筛空（12-18 事故）；refresh 失败不阻断重建（universe 侧还有兜底）。
+    try:
+        import refresh_cb_daily
+        print("cb refresh: {}".format(refresh_cb_daily.refresh(quiet=True)), flush=True)
+    except Exception as exc:
+        print("cb refresh failed: {}".format(exc), flush=True)
     spec = importlib.util.spec_from_file_location(
         "cb_main_cache", os.path.join(PROJECT, "main.py"))
     mod = importlib.util.module_from_spec(spec)
@@ -90,11 +97,21 @@ try:
     print("cb cache {} rows={} data_date={} after_close={}".format(
         cache.get("date"), len(rows), cache.get("data_date"), cache.get("after_close")))
     today = time.strftime("%Y-%m-%d")
-    if str(cache.get("data_date") or "") != today:
-        # 收盘后重建拿到的最后一根 K 线必须是今天；不是说明数据源还没更新/拉错了
-        print("cb cache WARN: data_date {} != today {}".format(
-            cache.get("data_date"), today))
+    # 12-18：原口径要求 data_date == today，但可转债日线是盘后延迟发布的
+    # （12-17 15:25 连续 3 次只拿到 12-16 的数据 → exit 3 → runner 记「连续 3 次失败，今天放弃」）。
+    # 现在改为：data_date 是今天或上一交易日都算成功；次日 09:22 的 _daily_cache 会自动重建到最新。
+    prev = None
+    try:
+        import datetime as _dt
+        prev = str(mod._prev_trading_day(_dt.date.today()))
+    except Exception:
+        prev = None
+    dd = str(cache.get("data_date") or "")
+    if dd != today and dd != prev:
+        print("cb cache WARN: data_date {} 既非今天 {} 也非上一交易日 {}".format(dd, today, prev))
         os._exit(3)
+    if dd != today:
+        print("cb cache NOTE: 数据源盘后尚未更新到 {}，缓存为上一交易日 {}（次日 09:22 自动重建）".format(today, dd))
 except SystemExit:
     raise
 except Exception:

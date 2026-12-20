@@ -1,6 +1,12 @@
 # coding=utf-8
 """Z4：分层出场 + 下沿扫描（真实分仓公式、n=5、复合分选券）
 
+!! 2026-12-18 口径警示（v21.0）：本文件 build() 的 ret1 / mom5 / amt20 是「当日」口径
+   （close.pct_change()、rolling().mean() 都含当日收盘/全天成交额 → 未来函数，
+   corr(ret1, 当日开盘→收盘涨幅)=0.94）。凡是用这三列做的选券打分、门槛、权重结论全部偏高、
+   作废。无未来函数的构建器改用同目录 bt_clean.py（特征 shift(1)，并含 range_prev 过滤）；
+   本文件只剩 gap / prev / 出场价差这些「开盘即知」的列还能用。
+
 假设：P1 分档显示深度低开 10:00 卖更肥（+70.16 vs +44.73bp），浅档 10:00 更差。
       若两者能各自取所长——深档拿到 10:00、浅档 09:31 就走——组合级能否提升？
 同时扫 GAP_LO（-4% / -6% / -8%），这一档从来没在组合级验过。
@@ -10,7 +16,7 @@ from __future__ import print_function
 import numpy as np
 import pandas as pd
 
-P = r'C:\Users\user\workspace\quant_workspace\strategy_upgrade\hf\cb_min_all.parquet'
+P = r'C:\Users\user\quant_data\strategy_upgrade\hf\cb_min_all.parquet'
 FEE_BP = 2.0
 SLIP_BP = 8.0
 CAP, W_MAX = 0.90, 0.45

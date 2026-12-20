@@ -5,7 +5,7 @@ import os
 import numpy as np
 import pandas as pd
 
-BASE = r"C:\Users\user\workspace\quant_workspace\strategy_upgrade"
+BASE = r"C:\Users\user\quant_data\strategy_upgrade"
 MINU = os.path.join(BASE, r"hf\cb_min_all.parquet")
 
 EXITS = [945, 1000, 1015, 1030, 1045, 1100, 1115, 1124, 1130]

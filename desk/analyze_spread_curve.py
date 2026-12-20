@@ -4,7 +4,7 @@ import os
 
 import pandas as pd
 
-BASE = r"C:\Users\user\workspace\quant_workspace\strategy_upgrade"
+BASE = r"C:\Users\user\quant_data\strategy_upgrade"
 TICK = os.path.join(BASE, r"tick\cb_tick_5d.parquet")
 MINU = os.path.join(BASE, r"hf\cb_min_all.parquet")
 

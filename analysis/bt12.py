@@ -4,7 +4,7 @@ r=pd.read_csv(r"C:\Users\user\掘金\research\auction_ref_probe.csv")
 r['code']=r.sym.str.replace(r'^(SHSE|SZSE)\.','',regex=True)
 r['d']=pd.to_datetime(r.d).dt.date
 
-dh=pd.read_parquet(r"C:\Users\user\workspace\quant_workspace\strategy_upgrade\cbfund\daily_hist.parquet",columns=['date','sym','pre_close'])
+dh=pd.read_parquet(r"C:\Users\user\quant_data\strategy_upgrade\cbfund\daily_hist.parquet",columns=['date','sym','pre_close'])
 dh['code']=dh.sym.astype(str).str.extract(r'(\d{6})')[0]
 dh['d']=pd.to_datetime(dh.date).dt.date
 dh=dh.dropna(subset=['code','pre_close']).drop_duplicates(['code','d'])

@@ -2,7 +2,7 @@
 import pandas as pd, numpy as np, sys
 sys.stdout.reconfigure(encoding='utf-8')
 np.random.seed(11)
-B=r"C:\Users\user\workspace\quant_workspace\strategy_upgrade"
+B=r"C:\Users\user\quant_data\strategy_upgrade"
 COST=1.0; CAPEX=0.90
 d=pd.read_parquet(B+r"\cbfund\daily_hist.parquet",columns=['date','open','close','pre_close','sym'])
 d['date']=pd.to_datetime(d['date']); d['sym']=d['sym'].astype(str)

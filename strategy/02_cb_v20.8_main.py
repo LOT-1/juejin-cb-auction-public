@@ -1,5 +1,57 @@
 # coding=utf-8
-"""02 可转债 v20.8 · 09:25 定盘后用真实开盘价选券，限价=昨收，10:30 卖出；接入学习层
+"""02 可转债 v21.5 · 09:25 定盘后用真实开盘价选券，限价=昨收，10:30 卖出；接入学习层
+
+v21.5（2026-12-19 夜）：RRST（arXiv 2612.17441）启发的打分风险中性化。只改排序，不改门槛、
+    只数、仓位、出场。旧复合分 f = 0.4·z(-gap)+0.4·z(mom5)+0.2·z(amt20) 在候选池内做岭回归
+    残差化（Z_t = 标准化 log vol20 及其平方、动量排名；B_t = 过去 40 日收益的池内 PCA 前 3
+    因子载荷），再 e = 0.70·z(f) + 0.30·z(resid) 排序。依据 desk/bt_rrst_style.py（bt_clean
+    99 日干净口径、op→10:30、10bp 成本）：日均 +0.513% → +0.552%，t 3.37→3.74，回撤
+    -4.44%→-3.61%，胜率 59.6%→64.6%，RankIC 0.0799→0.1056（ICIR 0.26→0.34）；10 日块
+    自助 2000 次配对差：日均 +0.039%（正占比 94.5%）、RankIC +0.0257（100%）。同日全样本
+    其它出场（09:31/10:00/收盘）与前半/后半分段方向一致。RRST 的双头分档选券（收益/波动
+    缩放头 + 胜率头，前 3/后 2）在本池 87 个可评分日实测 −0.30%/日，已否决，不接入。
+    数据面：_daily_cache 拉取 48 根日线（v21.4 为 30），新增 vol20 与 fac（3 维 PCA 载荷），
+    缓存 version 15→16；字段缺失（旧缓存/测试桩）时自动退回旧复合分，行为与 v20.8 一致。
+
+v21.3（2026-12-19 晚）：出场对账补漏（不改信号、不改参数）。复核 12-17 台账发现
+    当天竞价 4 只（110084 / 113066 / 113652 / 123216，fill_px 见 cb_auction_audit.jsonl）
+    10:30 全部卖出，trades 里却只有 113652 一笔——另外三笔在代码里被丢了，根因两处：
+    ① _sync 的「卖单 90 秒未成交，稍后重试」：90 秒一到就把 pending_sell 清掉，可那张卖单
+       还挂在柜台上；后来成交、持仓消失时 _sync 认不出这是出场（mark 没有 submitted），
+       不记账，entries 一直留到次日 09:22 被 _fresh_state 静默过滤掉。
+       现在：_open_cids(sym) 非空 → 保留 pending_sell 继续等（日志每券 5 分钟一条，
+       「继续等待不重复挂」）；只有柜台已无该委托，才清标记让 _exit_cycle 重挂。
+    ② _sync 在「柜台连续 N 次返回空持仓」分支直接 return：一轮里 _positions() 被调
+       3~4 次（_exit_cycle/_grid_cycle/_sync/主循环），n 从 1 直接跳到 >=3，等 _sync
+       拿到空仓时就是 n>=3 那条提前返回——持仓全部卖光的日子，出场清算整段被跳过。
+       现在：确认空仓后照常往下走（pos 为空时第一个循环空转，第二个循环按 pending_sell
+       记录出场并清账），刷屏日志闸不变。
+    ③ 兜底：_fresh_state 换日时，昨日持仓若已不在柜台且挂着卖单 → 按卖单限价补记一笔
+       （日期写上一交易日）；没卖单记录的留一行「丢弃跨日遗留」日志，不再静默消失。
+    ④ _sync 出场记账的 _counter_sell_fill 传 mark['cid']，与 v21.2 网格口径一致。
+    12-17 缺失的三笔按 cb_auction_audit.jsonl 的 fill_px（in: 117.883 / 126.863 / 104.596）
+    与当日 10:30 卖单限价（out: 119.364 / 126.719 / 104.641）回填进 trades。
+
+v21.2（2026-12-19 深夜）：v21.1 深查补漏（仍不改信号、不改参数），三处边界：
+    ① “买单未成交”判定前先撤单：v21.1 到期直接释放额度，但那张限价买单还挂在柜台上，
+       之后成交就成了没人管的孤儿仓（收盘后成交还会过夜）→ 先用 _open_cids 查、_cancel_sell
+       撤干净并回读持仓确认没成交，才释放 g['n'] 与 tries；撤单没确认就下一轮再试；
+    ② 同一只券一天两轮（GRID_RETRY=2，或 A 段与网格撞券）：_counter_buy_fill / _counter_sell_fill
+       增加可选 cid，get_orders 行带 cl_ord_id 时按单聚合，避免两轮混价；_grid_settle 传入 cid；
+    ③ 网格入场跳过 state['positions'] 里已有的券（A 段/隔夜仓在管的券不碰，避免两套账抢一只券）；
+       14:55 主循环退出前再跑一次 _grid_reconcile，清掉还挂着的网格买单（撤单 + 释放额度）。
+
+v21.1（2026-12-19 夜）：网格账实对齐（不改信号、不改参数）。12-18 午后第一笔网格单
+    （SZSE.127053，1050 张，189.26 限价买 / 191.88 限价卖，柜台实际 +3,081 元）暴露三个记账洞：
+    ① 旧 _grid_cycle 在 _sell() 返回 True（刚报单）就把 grid['pos'] 删掉——卖单成交后
+       _sync 看到柜台还有这只券，只能报「非本策略持仓，只读不处置」，状态里 pending_sell 也留着；
+    ② 网格平仓不进 trades（_poll_fills 只认 state['positions']），当日交易台账少一笔；
+    ③ _sync 空仓时「柜台连续 N 次返回空持仓，保留本地记录」每 5 分钟刷一条（本地根本没持仓）。
+    现在：卖单发出后持仓留在 grid['pos']（记 sent/exit_px/reason），柜台确认持仓消失才
+    _grid_settle() 落一笔 module='grid' 的 trades（取到柜台成交价用成交价，否则按卖单限价
+    + 0.1‰/边佣金估算，与全系统「无回报·按限价估算」同口径），并清 pending_sell；
+    到期仍不在持仓、又没发过卖单的 → 判定买单未成交，释放 g['n'] 与 tries；
+    _sync 先 _grid_reconcile() 再走原逻辑；本地无持仓时不再空读刷屏；_sell 把 cl_ord_id 记进 pending_sell。
 
 v20.8（2026-12-17 晨）：接上每日学习闭环。此前只有 01 读 evolution.load()，02 从来没消费过
    adaptive_params.json（"只学不用"）。今日起 02 启动时读 evolution.load('02')：
@@ -443,7 +495,7 @@ from datetime import datetime
 
 from gm.api import *
 
-BASE = r'C:\Users\user\workspace\chats\2026-12-03\new-chat-16\quant_sim'
+BASE = r'C:\Users\user\quant_sim'
 if BASE not in sys.path:
     sys.path.insert(0, BASE)
 
@@ -486,7 +538,8 @@ AMT20_MIN = 2e7            # 20 日平均成交额不低于 2000 万
 PRICE_MIN = 90.0
 PRICE_MAX = 250.0          # v16.0：160→250，见文件头"价格上限"一段
 GAP_LO = -0.060            # v17.0：下沿 -4%→-6%，深的跳空反弹更猛且未见过拟合
-GAP_HI = -0.004            # v19.0：上沿 -0.6%→-0.4%。含浅跳空后日均笔数多一档，扣真实价差仍 t=2.87。
+GAP_HI = -0.002            # v20.9（12-18 热修）：上沿 -0.4%→-0.2%。依据见 AUC_SOFT 那条（bt_clean 无未来口径）。
+#                           （v19.0 曾把上沿从 -0.6% 收到 -0.4%：含浅跳空后日均笔数多一档，扣真实价差仍 t=2.87。）
 RET1_FLOOR = -0.05         # v18.3：昨日涨跌低于 -5% 一律不接（接飞刀档，单笔 -41bp）
 # v17.0 依据（109 日、317 只、竞价成交、09:31 出、8bp）：
 # 把跳空按深度分档，当日（竞价→09:31）收益是完美单调的：
@@ -533,7 +586,16 @@ DAY_LOSS_LIMIT = 0.025     # 当日净值回撤 2.5% 熔断（v16.0 最差日 -1
 # v18.0 时点：09:25:05 起等竞价开盘价落地 → 09:29:5x 报单 → 09:30:00 成交 → 09:31 卖
 AUC_MODE = True                      # v19.2：回到集合竞价进场。09:30:05 那条路结构性买不到跳空券（限价=竞价价+30bp，卖一在+48bp）
 # （v20.7 已删除 AUC_AT=09:24:52：实测该时点 244/244 只盘口中价==昨收，gap 恒≈0，A 段空转三天）
-AUC_SOFT = -0.004                    # v20.1：-0.2%→-0.4%，与回测闸门对齐。
+AUC_SOFT = -0.002                    # v20.9（12-18 热修）：-0.4% → -0.2%。
+#   依据 desk/bt_clean.py（99 日，2026-07-15~12-08，无未来函数：ret1/mom5/amt20 截至昨日，
+#   含 range_prev 过滤、复合分前 5、w=min(90%/n,45%)、10:30 出、10bp 成本）：
+#     上沿 -0.4%：日均 +0.528%/日，t 3.41，回撤 -5.35%，候选 25.7 只/日，下单 4.45/日，满5只 78/99 天
+#     上沿 -0.2%：日均 +0.513%/日，t 3.37，回撤 -4.44%，候选 46.5 只/日，下单 4.81/日，满5只 92/99 天
+#     逐日差 -0.015%/日（t=-0.34）→ 期望持平；回撤更小、成单更满、平静日不再 0 候选
+#   12-18 实盘：全市场开盘最深 -0.36%，-0.4% 闸下 0 候选，-0.2% 闸下 5 只 —— 平静日闸门过紧。
+#   注：12-18 午间复核发现旧回测构建器 bt_exit_band.build() 的 ret1/mom5/amt20 是「当日」口径
+#       （含未来函数，corr(ret1, 当日开→收)=0.94），此前引用的 +1.12%/+1.23%、t 6.9/7.3 那组作废；
+#       实盘 _daily_cache 取的是截至昨日的日线（c[-1]/c[-2]），无此问题。评估选券/门槛只用 bt_clean。
 # 旧值让 0~-0.4% 那档也进候选，而该档单笔只有 +0.55bp（-0.8~-1.5% 是 +16bp），
 # 纯低开深度排序时它们排在最后、无害；接上复合分后会被动量分抬上来挤掉好券。
 # v19.3：09:24:50 中价对最终竞价价的系统性漂移。5 日 tick、21 个被选中券日实测：
@@ -618,6 +680,7 @@ GRID_END = 14 * 60 + 40      #   注意：v20.4 起 A 段持仓到 10:30，09:35
                              #   注释里写的 +62bp——见 bt_grid_diag*.py。
 GRID_RETRY = 2              # 同一只券一天最多试 2 次
 GRID_SECONDS = 15           # 轮询间隔（秒）
+STALE_QUOTE_SEC = 30        # v21.6：网格入场快照延迟超过 30 秒视为陈旧，不按旧价挂单
 # ---- v19.6 做市（MM）：用户明确选择"持续交易"，用受控亏损换全天成交 ----
 # 决策依据（用户 12-14 明确选 C，已知会亏）：tick 级 5 日实测（desk/bt_mm_tick.py
 # 与 bt_mm_tick2.py，1.34M 条 3 秒快照、5 档盘口、84 组参数）：
@@ -722,9 +785,19 @@ _EMPTY_LOG = {'ts': 0.0}     # v19.4：空仓日志的闸，上次落日志的�
 # v19.7：做市/网格持仓对 _sync 来说都是"非本策略持仓"，0.3 秒一轮、14 只就是
 # 每分钟近 3000 行日志，把真正的异常埋掉，也白耗 IO。按券 5 分钟记一次。
 _NOTE_LOG = {}
+# v21.3：卖单还挂在柜台时「继续等待」提示的日志闸（每券 5 分钟一条）。
+_SELL_HOLD_LOG = {}
 CACHE_SIZE = 340           # 扫描池。v16.0：260→340。放宽价格上限后，>160 的债
 #                           在 20 日均额排名里最差到第 328 名，260 会漏掉一部分。
 #                           340 覆盖全部 87 只 >160 的合格债（实测最差排名 328）。
+# ---- v21.5 RRST 启发的打分风险中性化（见文件头；依据 desk/bt_rrst_style.py）----
+RRST_ON = True             # False → 退回 v20.8 的 0.4/0.4/0.2 纯复合分
+RRST_GAMMA = 0.30          # e = (1-γ)·z(f) + γ·z(resid)；0=原始分，1=完全残差化
+RRST_LH = 40               # 因子载荷窗口：过去 40 个交易日日收益（只到昨日）
+RRST_K = 3                 # 截面主因子数（池内 PCA 载荷）
+RRST_LAMBDA = 0.01         # 岭回归惩罚
+DAILY_VERSION = 16         # v21.5：日线缓存新增 vol20 / fac
+DAILY_BARS = 48            # 日线拉取根数（v21.4 为 30；留够 40 日收益窗口+余量）
 SMALL_ORDER = 20000.0     # 单笔低于 2 万，5 元最低佣金往返就超过 5 个基点
 _API_POS_FAIL = False
 _POS_EMPTY = {'n': 0, 'since': 0.0}
@@ -920,6 +993,12 @@ def _positions():
 
 
 def _snapshot(syms):
+    # v21.4：空列表直接返回空。live_feed.cb_snapshot([]) 里 `symbols or cb_universe()`
+    # 会把空池悄悄换成默认 120 只：日线滞后（uni 为空）时竞价会误判"定盘已落地"、
+    # 空转一轮 09:25~09:30 的轮询，还会多打 120 只的快照请求。
+    syms = list(syms or [])
+    if not syms:
+        return {}
     import live_feed
     return live_feed.cb_snapshot(syms)
 
@@ -932,28 +1011,112 @@ def _fresh_state():
     # 换日不清在手持仓：卖单没成交被迫过夜的转债，次日还要按 -2.5% 继续管；
     # 清掉 entries 等于把它变成"非本策略持仓"，再也没人卖。
     live = _positions()
-    keep = {k: v for k, v in (state.get('positions') or {}).items() if k in live}
+    if not live and not _API_POS_FAIL:
+        # v21.3：单次空读不算数——确认 3 次（与 _POS_EMPTY 口径一致）再认定"昨日持仓已不在
+        # 柜台"；接口报错/抖动时原样保留 entries，不补记也不丢弃。
+        for _i in range(2):
+            time.sleep(0.2)
+            live = _positions()
+            if live or _API_POS_FAIL:
+                break
+    _pos_ok = (not _API_POS_FAIL) and (bool(live) or _POS_EMPTY['n'] >= 3)
+    old_pos = state.get('positions') or {}
+    old_pend = state.get('pending_sell') or {}
+    trades = list((state or {}).get('trades') or [])
+    keep = {}
+    keep_pend = {}
+    for _k, _v in old_pos.items():
+        if _k in live or not _pos_ok:
+            keep[_k] = _v
+            if _k in old_pend:
+                keep_pend[_k] = dict(old_pend[_k])
+            continue
+        # v21.3：昨天还挂着卖单、今天柜台已没有这只券 → 昨天卖出成交但没来得及记账。
+        # 以前这里直接过滤掉（12-17 的 110084 / 113066 / 123216 三笔就这样消失）。
+        # 现在按卖单限价补一笔，日期用状态里的旧交易日；没卖单记录的就留一行日志，不再静默丢。
+        _mk = old_pend.get(_k) or {}
+        _entry_px = float((_v or {}).get('entry') or 0)
+        _px = float(_mk.get('px') or 0)
+        if _mk.get('submitted') and _px > 0 and _entry_px > 0:
+            trades.append({
+                'date': str(state.get('date') or today), 'symbol': _k,
+                'module': (_v or {}).get('kind', 'auction'), 'entry': _entry_px,
+                'exit': _px, 'ret': _px / _entry_px - 1.0,
+                'reason': '{}（跨日补记·按卖单限价估算）'.format(_mk.get('reason') or '卖出'),
+                'commission': 0.0,
+            })
+            _log('v21.3 跨日补记 {}：昨日卖单未回报，按卖单限价 {:.3f} 记入交易'.format(_k, _px))
+        elif _entry_px > 0:
+            _log('v21.3 丢弃跨日遗留 {}：柜台无持仓且无卖单记录（entry={:.3f}）'.format(_k, _entry_px))
     # v19.6：做市库存必须跨进程重启保留。否则重启后 mm['pos'] 丢失，
     # 买到的那几只券既不在 entries 也不在 grid['pos']，_exit_cycle 不会卖，成了孤儿。
     mm_keep = dict((state or {}).get('mm') or {})
-    # v20.6：跨日时 mm['pos'] / grid['pos'] 里的未平库存是真持仓，不能随模块字典一起被
-    # _mm_state 换日清空（12-16 收盘就剩 SHSE.118020、SZSE.127103 两只做市库存）。
-    # 换日时把它们并进 positions，标 exit_now：开盘第一轮 _exit_cycle 就按买一价卖掉。
+    # v20.6 / v21.6：跨日时 positions / mm['pos'] / grid['pos'] 里的未平库存都是真持仓，
+    # 不能随模块字典一起换日清空。统一并入 positions（标 exit_now，开盘即出）；若昨日卖单
+    # 仍在柜台挂着，保留 pending_sell，等 _sync 确认成交后再按原模块记账。柜台无持仓且
+    # 接口正常时，同样给 grid/mm 的旧卖单补记交易，避免跨日一笔账悄悄消失。
     old = state or {}
+    handled = set(old_pos.keys())
     for _sec_key in ('mm', 'grid'):
         _op = ((old.get(_sec_key) or {}).get('pos') or {})
-        for sym in _op:
-            if sym in live and sym not in keep:
-                px = _quote_num(live[sym].get('vwap')) or _quote_num((_op.get(sym) or {}).get('px')) or 0.0
+        for sym, e in _op.items():
+            if sym in handled:
+                continue
+            handled.add(sym)
+            _label = '做市' if _sec_key == 'mm' else '网格'
+            if sym in live:
+                px = (_quote_num(live[sym].get('vwap'))
+                      or _quote_num((e or {}).get('px'))
+                      or _quote_num((e or {}).get('entry')) or 0.0)
                 if px > 0:
                     keep[sym] = {'kind': 'orphan', 'entry': px, 'stop': STOP_LOSS, 'peak': px,
                                  'exit_now': True, 'w': 0.0,
-                                 'note': '跨日{}库存'.format('做市' if _sec_key == 'mm' else '网格')}
+                                 'note': '跨日{}库存'.format(_label)}
+                    if sym in old_pend:
+                        keep_pend[sym] = dict(old_pend[sym])
                     _log('v20.6 跨日{}库存 {} 并入持仓，开盘即出（成本 {:.3f}）'.format(
-                        '做市' if _sec_key == 'mm' else '网格', sym, px))
+                        _label, sym, px))
+            elif not _pos_ok:
+                # 柜台接口失败时不能把本地已知的旧库存静默丢掉：转成 orphan 继续管理，
+                # 下一轮 _positions 恢复后再决定卖/销账。
+                px = _quote_num((e or {}).get('px')) or _quote_num((e or {}).get('entry')) or 0.0
+                if px > 0:
+                    keep[sym] = {'kind': 'orphan', 'entry': px, 'stop': STOP_LOSS, 'peak': px,
+                                 'exit_now': True, 'w': 0.0,
+                                 'note': '跨日{}库存（柜台未确认）'.format(_label)}
+                    if sym in old_pend:
+                        keep_pend[sym] = dict(old_pend[sym])
+                    _log('v21.6 跨日{}库存 {} 柜台未确认，暂按 orphan 保留'.format(_label, sym))
+            else:
+                mk = old_pend.get(sym) or {}
+                entry_px = (_quote_num((e or {}).get('entry'))
+                            or _quote_num((e or {}).get('px')) or 0.0)
+                px = float(mk.get('px') or 0)
+                if mk.get('submitted') and px > 0 and entry_px > 0:
+                    trades.append({
+                        'date': str(old.get('date') or today), 'symbol': sym,
+                        'module': _sec_key, 'entry': entry_px,
+                        'exit': px, 'ret': px / entry_px - 1.0,
+                        'reason': '{}（跨日补记·按卖单限价估算）'.format(mk.get('reason') or '卖出'),
+                        'commission': 0.0,
+                    })
+                    _log('v21.6 跨日补记{} {}：昨日卖单未回报，按卖单限价 {:.3f} 记入交易'.format(
+                        _label, sym, px))
+                elif entry_px > 0:
+                    _log('v21.6 丢弃跨日遗留{} {}：柜台无持仓且无卖单记录（entry={:.3f}）'.format(
+                        _label, sym, entry_px))
+    del trades[:-500]
+    if keep_pend:
+        _log('v21.6 跨日保留 {} 只旧卖单标记：{}'.format(
+            len(keep_pend), ','.join(sorted(keep_pend.keys()))))
+    # v21.6：旧做市库存已经统一并入 positions（orphan/exit_now），不再留在 mm['pos']；
+    # 否则同一只券同时挂在两套账下，且网格候选会被旧 mm.pos 永久排除。
+    if isinstance(mm_keep, dict) and mm_keep.get('pos'):
+        mm_keep = dict(mm_keep)
+        mm_keep['pos'] = {}
     return {
-        'date': today, 'positions': keep, 'pending_sell': {}, 'halt': False,
-        'day_start_nav': _nav(), 'trades': (state or {}).get('trades') or [],
+        'date': today, 'positions': keep, 'pending_sell': keep_pend, 'halt': False,
+        'day_start_nav': _nav(), 'trades': trades,
         'entry_meta': {}, 'auction': {}, 'mm': mm_keep,
     }
 
@@ -1002,26 +1165,88 @@ def _prev_trading_day(day):
     return day - timedelta(days=1)
 
 
+_DAILY_STALE = {'ts': 0.0, 'log': 0.0, 'dd': ''}   # v21.4 陈旧日线的冷却状态
+DAILY_RETRY_SEC = 240                             # v21.4 数据滞后后 4 分钟内不再重拉 340 只
+
+
+def _pca_loadings(ret_of, Lh=None, k=None):
+    """v21.5：池内截面收益的主因子载荷 B（N×k），对应 RRST 的「窗口统计因子暴露」。
+
+    ret_of: {sym: {date_str: daily_ret}}，只含已收盘 K 线（早盘时最后一根为昨日）。
+    取全池最近 Lh 个交易日的收益矩阵 W（Lh×N，缺失记 NaN）：
+      ① 剔除窗口内有效天数不足 80% 的券（不足 20 只则放弃）；
+      ② 每个交易日截面上：去均值、除样本标准差（ddof=1），缺失补 0 → Wm；
+      ③ Gram G = Wm·Wmᵀ / N（Lh×Lh），取最大 k 个特征值对应的特征向量 ψ；
+      ④ B = Wmᵀ·ψ（N×k），按特征值从大到小记为 B0..B{k-1}。
+    没有 numpy / 数据不足 → 返回 {}（调用方退回旧复合分）。只用窗口内数据，无未来。
+    """
+    Lh = RRST_LH if Lh is None else int(Lh)
+    k = RRST_K if k is None else int(k)
+    try:
+        import numpy as np
+    except Exception:
+        return {}
+    try:
+        all_dates = sorted(set(d for m in ret_of.values() for d in m.keys()))
+        if len(all_dates) < 10 or len(ret_of) < 20:
+            return {}
+        win = all_dates[-Lh:]
+        if len(win) < 10:
+            return {}
+        keep, cols = [], []
+        for sym in sorted(ret_of.keys()):
+            m = ret_of[sym]
+            col = [m.get(d) for d in win]
+            valid = sum(1 for x in col if x is not None)
+            if valid >= 0.8 * len(win):
+                keep.append(sym)
+                cols.append(col)
+        if len(keep) < 20:
+            return {}
+        W = np.array([[np.nan if x is None else float(x) for x in col] for col in cols],
+                     dtype=float).T                                   # Lh×N
+        mu = np.nanmean(W, axis=0)
+        sd = np.nanstd(W, axis=0, ddof=1)
+        sd = np.where((sd > 1e-12) & np.isfinite(sd), sd, np.nan)
+        Wm = np.nan_to_num((W - mu) / sd, nan=0.0, posinf=0.0, neginf=0.0)
+        G = Wm @ Wm.T / float(Wm.shape[1])
+        _w, v = np.linalg.eigh(G)
+        psi = v[:, -k:][:, ::-1]
+        B = Wm.T @ psi
+        return {sym: [float(B[i, j]) for j in range(k)] for i, sym in enumerate(keep)}
+    except Exception:
+        return {}
+
+
 def _daily_cache(force=False):
     """转债日线指标。有效性按"最后一根 K 线的日期"判断，不按哪一天写的。
 
     15:25 收盘后重建的那份，data_date 是当天；第二天 09:22 判断
     "上一交易日 == data_date" 就命中，不必在竞价前重拉 160 只债。
     旧版按 date == 今天 判断，收盘后的缓存第二天必然失效，等于每天重拉。
+
+    v21.4：数据源还没发布上一交易日时（比如 12-18 早上 data_cb2 停在 12-17），
+    重拉出来的 rows 的 pre_close 是更早一天的收盘，拿它算今天的跳空会把
+    前一天的涨跌错当成今天的跳空，选出来的全是错券。现在这种情况直接返回空、
+    记冷却，绝不把陈旧 pre_close 交给竞价/网格；数据到位后的下一次调用自动恢复。
     """
     cache = _load(CACHE_PATH)
     want = str(_prev_trading_day(_now().date()))
     if (not force and cache.get('rows')
             and str(cache.get('data_date') or '') == want
-            and int(cache.get('version') or 0) >= 15):
+            and int(cache.get('version') or 0) >= DAILY_VERSION):
         return cache['rows']
+    # v21.4：刚试过一轮仍是陈旧数据 → 冷却期内直接返回空，不再 15 秒一轮地重拉 340 只
+    if (not force) and _DAILY_STALE['ts'] > 0 and time.time() - _DAILY_STALE['ts'] < DAILY_RETRY_SEC:
+        return {}
     import live_feed
     rows = {}
+    ret_of = {}          # v21.5：{sym: {date: daily_ret}}，供 _pca_loadings 算 fac
     first_err = None
     for sym in live_feed.cb_universe(CACHE_SIZE):
         _fast_beat()
         try:
-            d = history_n(symbol=sym, frequency='1d', count=30,
+            d = history_n(symbol=sym, frequency='1d', count=DAILY_BARS,
                           fields='open,close,high,low,volume,amount,eob', df=True)
         except Exception as exc:
             # 2026-12-16 夜：今天 15:25 收盘重建时终端已退出，history_n 全部抛
@@ -1044,18 +1269,56 @@ def _daily_cache(force=False):
         l = d['low'].astype(float).values
         if l[-1] <= 0 or c[-1] <= 0:
             continue
+        # v21.5：vol20 与逐日收益表（均只用已收盘 K 线；今日未走完的 bar 在上面已丢掉）
+        _dates = [str(x) for x in d['eob'].tolist()]
+        _rets, _rmap = [], {}
+        for _j in range(1, len(c)):
+            if c[_j - 1] > 0 and c[_j] > 0:
+                _r = float(c[_j] / c[_j - 1] - 1.0)
+                _rets.append(_r)
+                _rmap[_dates[_j]] = _r
+        if len(_rets) >= 10:
+            _w = _rets[-20:]
+            _m = sum(_w) / len(_w)
+            vol20 = (sum((x - _m) ** 2 for x in _w) / (len(_w) - 1)) ** 0.5
+        elif _rets:
+            vol20 = max(abs(_rets[-1]), 0.002)
+        else:
+            vol20 = 0.0
         rows[sym] = {
             'pre_close': float(c[-1]),
             'amt20': float(a[-20:].mean()),
             'range_prev': float(h[-1] / l[-1] - 1.0),
             'mom5': float(c[-1] / c[-6] - 1.0) if len(c) >= 6 and c[-6] > 0 else 0.0,
             'ret1': float(c[-1] / c[-2] - 1.0) if len(c) >= 2 and c[-2] > 0 else 0.0,
+            'vol20': float(vol20),
             'data_date': str(d['eob'].iloc[-1]),
         }
+        if _rmap:
+            ret_of[sym] = _rmap
     if rows:
         data_date = max(str(r.get('data_date') or '') for r in rows.values())
+        # v21.4：数据源还没到上一交易日（data_cb2 停在前天）→ 这批算出来的 pre_close
+        # 是旧收盘，拿来算今天的跳空会把前一天的涨跌错当成今天的跳空。不写缓存、
+        # 返回空、进冷却；数据到位后的下一次调用自动重建恢复。
+        if data_date < want:
+            _DAILY_STALE['ts'] = time.time()
+            _DAILY_STALE['dd'] = data_date
+            if time.time() - _DAILY_STALE['log'] > DAILY_RETRY_SEC:
+                _DAILY_STALE['log'] = time.time()
+                _log('v21.4 日线数据滞后：最新只到 {}，应为上一交易日 {}；暂不重建（冷却 {} 秒，数据到位自动恢复）'.format(
+                    data_date, want, DAILY_RETRY_SEC))
+            return {}
+        _DAILY_STALE['ts'] = 0.0
+        _DAILY_STALE['dd'] = data_date
+        # v21.5：池内截面因子载荷（只用截至 data_date 的收益；失败/不足则 fac 缺省，退回旧分）
+        _facs = _pca_loadings(ret_of)
+        if _facs:
+            for _s, _b in _facs.items():
+                if _s in rows:
+                    rows[_s]['fac'] = [round(float(x), 8) for x in _b]
         _write_json(CACHE_PATH, {
-            'date': _today(), 'version': 15, 'rows': rows,
+            'date': _today(), 'version': DAILY_VERSION, 'rows': rows,
             'data_date': data_date,
             'after_close': _sec() >= 15 * 3600 + 5 * 60,
             'built_at': _now().strftime('%Y-%m-%d %H:%M:%S'),
@@ -1109,7 +1372,10 @@ def _universe(daily):
                 continue
             uni[sym] = {'pre_close': pc, 'amt20': float(r.get('amt20') or 0),
                         'mom5': float(r.get('mom5') or 0.0),
-                        'ret1': float(r.get('ret1') or 0.0)}
+                        'ret1': float(r.get('ret1') or 0.0),
+                        # v21.5：打分中性化所需（旧缓存无这两项 → 0/[]，自动退回旧复合分）
+                        'vol20': float(r.get('vol20') or 0.0),
+                        'fac': list(r.get('fac') or []) if isinstance(r.get('fac'), (list, tuple)) else []}
         except Exception:
             continue
     return uni
@@ -1156,8 +1422,129 @@ def _sizing(nav):
     return n, w, MAX_EXPOSURE
 
 
+def _zrow_sample(a):
+    """v21.5：样本标准差（ddof=1）截面标准化；零方差返回全 0。"""
+    n = len(a)
+    if n < 2:
+        return [0.0] * n
+    m = sum(a) / float(n)
+    var = sum((x - m) ** 2 for x in a) / float(n - 1)
+    if var <= 1e-24:
+        return [0.0] * n
+    sd = var ** 0.5
+    return [(x - m) / sd for x in a]
+
+
+def _avg_ranks(vals):
+    """v21.5：与 pandas.Series.rank(method='average') 一致的 1..n 平均秩。"""
+    n = len(vals)
+    order = sorted(range(n), key=lambda i: vals[i])
+    out = [0.0] * n
+    i = 0
+    while i < n:
+        j = i
+        while j + 1 < n and vals[order[j + 1]] == vals[order[i]]:
+            j += 1
+        r = (i + j) / 2.0 + 1.0
+        for t in range(i, j + 1):
+            out[order[t]] = r
+        i = j + 1
+    return out
+
+
+def _ridge_solve(Xc, y, lam):
+    """v21.5：小矩阵岭回归 (XcᵀXc + λI)β = Xcᵀy，高斯消元（部分主元）。奇异返回 None。"""
+    n = len(Xc)
+    p = len(Xc[0]) if n else 0
+    A = [[0.0] * p for _ in range(p)]
+    b = [0.0] * p
+    for r in range(n):
+        xr = Xc[r]
+        yr = y[r]
+        for a in range(p):
+            xa = xr[a]
+            b[a] += xa * yr
+            for c in range(a, p):
+                A[a][c] += xa * xr[c]
+    M = []
+    for a in range(p):
+        for c in range(a):
+            A[a][c] = A[c][a]
+        A[a][a] += lam
+        M.append(A[a][:] + [b[a]])
+    for col in range(p):
+        piv = col
+        for r in range(col + 1, p):
+            if abs(M[r][col]) > abs(M[piv][col]):
+                piv = r
+        if abs(M[piv][col]) < 1e-15:
+            return None
+        if piv != col:
+            M[col], M[piv] = M[piv], M[col]
+        pv = M[col][col]
+        for r in range(col + 1, p):
+            fac = M[r][col] / pv
+            if fac:
+                for c in range(col, p + 1):
+                    M[r][c] -= fac * M[col][c]
+    beta = [0.0] * p
+    for r in range(p - 1, -1, -1):
+        s = M[r][p] - sum(M[r][c] * beta[c] for c in range(r + 1, p))
+        beta[r] = s / M[r][r]
+    return beta
+
+
+def _rrst_neutral(f, rows, uni):
+    """v21.5：RRST 式打分残差化。把复合分 f 对当日候选池的风险暴露做岭回归取残差。
+
+    暴露 X（池内截面标准化）：log(vol20%) 及其平方、mom5 平均秩、fac 的 B0..B{k-1}。
+    输出 e = (1-γ)·z(f) + γ·z(resid)，z 为样本标准差（ddof=1）。缺 vol20/fac 的
+    （旧缓存、测试桩、新股）自动退回原 f；任何异常也退回原 f，不会让选券空转。
+    """
+    if not RRST_ON or len(f) < 2:
+        return list(f)
+    n = len(f)
+    vols = [float((uni.get(s) or {}).get('vol20') or 0.0) for s, _ in rows]
+    valid = sorted(v for v in vols if v > 0)
+    if not valid:
+        return list(f)                          # 没有任何波动率数据 → 退回旧复合分
+    med = valid[len(valid) // 2]
+    vols = [v if v > 0 else med for v in vols]
+    # 与回测一致：vol20 以百分数进入 log，下限 0.05（=日波动 5bp）
+    zlv = _zrow_sample([math.log(max(v * 100.0, 0.05)) for v in vols])
+    cols = [zlv, [x * x for x in zlv]]
+    moms = [float((uni.get(s) or {}).get('mom5') or 0.0) for s, _ in rows]
+    cols.append(_zrow_sample(_avg_ranks(moms)))
+    facs, has_any = [], False
+    for s, _ in rows:
+        b = (uni.get(s) or {}).get('fac')
+        if isinstance(b, (list, tuple)) and len(b) >= 1:
+            has_any = True
+            facs.append([float(b[j]) if j < len(b) and b[j] is not None else 0.0
+                         for j in range(RRST_K)])
+        else:
+            facs.append([0.0] * RRST_K)
+    if has_any:
+        for j in range(RRST_K):
+            cols.append(_zrow_sample([facs[r][j] for r in range(n)]))
+    p = len(cols)
+    means = [sum(cols[a]) / float(n) for a in range(p)]
+    Xc = [[cols[a][r] - means[a] for a in range(p)] for r in range(n)]
+    fv = [float(x) for x in f]
+    beta = _ridge_solve(Xc, fv, RRST_LAMBDA)
+    if beta is None:
+        return list(f)
+    res = [fv[r] - sum(Xc[r][a] * beta[a] for a in range(p)) for r in range(n)]
+    zf, zr = _zrow_sample(fv), _zrow_sample(res)
+    g = RRST_GAMMA
+    out = [(1.0 - g) * zf[r] + g * zr[r] for r in range(n)]
+    if not any(abs(x) > 1e-15 for x in out):
+        return list(f)
+    return out
+
+
 def _rank_cands(rows, uni):
-    """0.4*z(-低开) + 0.4*z(5日动量) + 0.2*z(20日均额)，同日截面标准化。
+    """0.4*z(-低开) + 0.4*z(5日动量) + 0.2*z(20日均额)，再做 RRST 式风险中性化。
 
     rows: [(sym, gap)]，gap 为竞价指示价相对昨收。
 
@@ -1170,6 +1557,9 @@ def _rank_cands(rows, uni):
        振幅因子做同样处理则全部为负。
     诚实标注：主口径配对 t 只有 1.45，权重曲面是噪声（0.2—0.3 五个格都跑赢，
     加到 0.4 就崩），所以只给 0.2 的倾斜，不当主因子。
+
+    v21.5：上面复合分 f 先经 _rrst_neutral 剔除波动率/因子载荷/动量秩的暴露，
+    再按 e 降序。没有 vol20/fac（旧缓存、测试桩）时返回值与 v20.8 完全一致。
     本函数不抛异常，任何异常回退为按低开深度排序。
     """
     try:
@@ -1185,7 +1575,12 @@ def _rank_cands(rows, uni):
             return [(x - m) / sd if sd > 1e-12 else 0.0 for x in a]
 
         zg, zm, za = zs(gaps), zs(moms), zs(amts)
-        out = [(rows[i][0], 0.4 * zg[i] + 0.4 * zm[i] + 0.2 * za[i]) for i in range(len(rows))]
+        f = [0.4 * zg[i] + 0.4 * zm[i] + 0.2 * za[i] for i in range(len(rows))]
+        try:
+            sc = _rrst_neutral(f, rows, uni)
+        except Exception:
+            sc = f
+        out = [(rows[i][0], sc[i]) for i in range(len(rows))]
         out.sort(key=lambda x: -x[1])
         return out
     except Exception:
@@ -1744,14 +2139,15 @@ def _auction_phase():
         len(orders), filled, left))
 
 
-def _record_trade(state, symbol, entry, exit_px, reason, commission=0.0):
+def _record_trade(state, symbol, entry, exit_px, reason, commission=0.0, day=None):
+    """v21.3：day 可选——跨日补记上一交易日的成交时用状态里的旧日期，不写今天。"""
     try:
         cost = float(entry.get('entry') or 0)
         if cost <= 0 or not exit_px:
             return
         trades = state.setdefault('trades', [])
         trades.append({
-            'date': _today(), 'symbol': symbol, 'module': entry.get('kind', 'auction'),
+            'date': day or _today(), 'symbol': symbol, 'module': entry.get('kind', 'auction'),
             'entry': cost, 'exit': float(exit_px), 'ret': float(exit_px) / cost - 1.0,
             'reason': reason, 'commission': round(float(commission or 0.0), 2),
         })
@@ -1764,12 +2160,14 @@ def _record_trade(state, symbol, entry, exit_px, reason, commission=0.0):
 _ORD_CACHE = {'t': 0.0, 'rows': None}
 
 
-def _counter_sell_fill(sym):
+def _counter_sell_fill(sym, cid=None):
     """柜台当日该券卖单的真实成交均价与实收佣金；没有成交返回 (0, 0)。
 
     v19.4：12-14 两笔卖出拿不到成交回报，旧逻辑按卖单限价记账，分别低估
     23.6bp / 25.1bp（113703 记 141.389、柜台实际 141.716）。get_orders 的
     filled_vwap 是真值，不能再拿限价猜。
+    v21.2：可选 cid（我方的 cl_ord_id）。行里带 cl_ord_id 且能匹配时只认这一笔，
+    同券一天两轮不再混价；匹配不到则退回按券汇总的旧口径。
     """
     now = time.time()
     if _ORD_CACHE['rows'] is None or now - float(_ORD_CACHE['t'] or 0) > 5.0:
@@ -1778,12 +2176,56 @@ def _counter_sell_fill(sym):
         except Exception:
             _ORD_CACHE['rows'] = []
         _ORD_CACHE['t'] = now
+    rows = _ORD_CACHE['rows'] or []
+    if cid:
+        hit = [o for o in rows if str(o.get('cl_ord_id') or '') == str(cid)]
+        if hit:
+            rows = hit
     vol = amt = fee = 0.0
-    for o in _ORD_CACHE['rows'] or []:
+    for o in rows:
         try:
             if str(o.get('symbol') or '') != sym:
                 continue
             if int(o.get('side') or 0) != OrderSide_Sell:
+                continue
+            v = float(o.get('filled_volume') or 0)
+            p = float(o.get('filled_vwap') or 0)
+            if v <= 0 or p <= 0:
+                continue
+            vol += v
+            amt += v * p
+            fee += float(o.get('filled_commission') or 0)
+        except Exception:
+            continue
+    if vol <= 0:
+        return 0.0, 0.0
+    return amt / vol, fee
+
+
+def _counter_buy_fill(sym, cid=None):
+    """v21.1：柜台当日该券买单的真实成交均价与实付佣金；拿不到返回 (0, 0)。
+
+    与 _counter_sell_fill 同源（get_orders）。本环境普通接口常常恒空，拿不到时
+    调用方按委托限价估算——网格记账用。v21.2：可选 cid，同券两轮按单聚合。
+    """
+    now = time.time()
+    if _ORD_CACHE['rows'] is None or now - float(_ORD_CACHE['t'] or 0) > 5.0:
+        try:
+            _ORD_CACHE['rows'] = get_orders() or []
+        except Exception:
+            _ORD_CACHE['rows'] = []
+        _ORD_CACHE['t'] = now
+    rows = _ORD_CACHE['rows'] or []
+    if cid:
+        hit = [o for o in rows if str(o.get('cl_ord_id') or '') == str(cid)]
+        if hit:
+            rows = hit
+    vol = amt = fee = 0.0
+    for o in rows:
+        try:
+            if str(o.get('symbol') or '') != sym:
+                continue
+            if int(o.get('side') or 0) != OrderSide_Buy:
                 continue
             v = float(o.get('filled_volume') or 0)
             p = float(o.get('filled_vwap') or 0)
@@ -1858,14 +2300,24 @@ def _sync(state):
     if _API_POS_FAIL:
         _log('柜台持仓查询失败，跳过状态对齐')
         return
+    # v21.1：先做网格账实对齐——网格持仓在卖单成交确认前一直留在 grid['pos'] 里，
+    # 这里看到它从柜台消失就记账；确认没成交的买单则释放额度。
+    try:
+        _grid_reconcile(state, pos, bool(pos) or _POS_EMPTY['n'] >= 3)
+    except Exception as exc:
+        _log('v21.1 网格对账异常：{}'.format(exc))
     if not pos and _POS_EMPTY['n'] < 2:
         # 单次空读不作数，等下一轮确认再判断"持仓消失"。
         return
-    if not pos and _POS_EMPTY['n'] >= 3:
+    if not pos:
         # 净值远大于可用资金，说明钱在持仓里、柜台却报了空仓——接口抖动。
         # v19.4：首条 + 之后每 5 分钟一条。原来每 5 秒一条，一天 1.7 万行，
         # 真正的异常会被埋掉。按时间闸，不按计数（n 一轮会加 2~3）。
-        if time.time() - float(_EMPTY_LOG['ts'] or 0) > 300:
+        # v21.1：本地本来就没有持仓（positions/grid/mm 全空）时，空读＝真空仓，不再刷屏。
+        if not (state.get('positions') or (state.get('grid') or {}).get('pos')
+                or ((state.get('mm') or {}).get('pos') or {})):
+            return
+        if _POS_EMPTY['n'] >= 3 and time.time() - float(_EMPTY_LOG['ts'] or 0) > 300:
             _EMPTY_LOG['ts'] = time.time()
             try:
                 cash = get_cash(account_id=ACCOUNT_ID) or {}
@@ -1874,7 +2326,11 @@ def _sync(state):
                 avail = None
             _log('柜台连续 {} 次返回空持仓，保留本地记录（净值 {:.0f} 可用 {}）'.format(
                 _POS_EMPTY['n'], _nav(), avail))
-        return
+        # v21.3：这里绝不能 return。空读确认＝柜台真的空仓，正好该给出场持仓销账。
+        # 12-17 四笔竞价仓 10:30 后全部成交、两次 _sync 之间持仓归零（一轮里 _positions
+        # 被调 3~4 次，n 从 1 直接跳到 >=3），旧代码在这个 return 上把出场清算整段跳过
+        # → 110084 / 113066 / 123216 三笔出场永远没进 trades，本地 entries 留到次日被丢掉。
+        # 下面 pos 为空时第一个循环自然空转，第二个循环按 pending_sell 把出场记账清账。
     entries = state.setdefault('positions', {})
     pending_sell = state.setdefault('pending_sell', {})
     orders = (state.get('auction') or {}).get('orders') or {}
@@ -1915,7 +2371,7 @@ def _sync(state):
         if time.time() - float(mark.get('ts') or 0) < 20:
             continue
         px = float(mark.get('px') or 0)
-        fill_px, fill_fee = _counter_sell_fill(sym)
+        fill_px, fill_fee = _counter_sell_fill(sym, mark.get('cid'))
         if fill_px > 0:
             _record_trade(state, sym, entries[sym], fill_px,
                           '{}（柜台成交价）'.format(mark.get('reason') or '卖出'),
@@ -1931,9 +2387,28 @@ def _sync(state):
         pending_sell.pop(sym, None)
         changed = True
     for sym in list(pending_sell.keys()):
-        if sym in pos and time.time() - float(pending_sell[sym].get('ts') or 0) > 90:
+        mark = pending_sell.get(sym) or {}
+        age = time.time() - float(mark.get('ts') or 0)
+        if age <= 90:
+            continue
+        if sym in pos:
+            # v21.3：只要柜台还有这只券的未结委托，pending_sell 就不能清。
+            # 旧版 90 秒一到就 pop，卖单随后成交、持仓消失时 _sync 认不出这是出场
+            # （mark 里没有 submitted 了），不记账；entries 留到次日被 _fresh_state 丢掉。
+            # 12-17 的 110084 / 113066 / 123216 就是这么丢的。
+            if _open_cids(sym):
+                if time.time() - float(_SELL_HOLD_LOG.get(sym) or 0) > 300:
+                    _SELL_HOLD_LOG[sym] = time.time()
+                    _log('{} 卖单已挂 {:.0f} 秒未成交（柜台仍有委托），继续等待不重复挂'.format(sym, age))
+                continue
             pending_sell.pop(sym, None)
-            _log('{} 卖单 90 秒未成交，稍后重试'.format(sym))
+            _log('{} 卖单未成交且柜台已无该委托，清旧标记稍后重挂'.format(sym))
+            changed = True
+            continue
+        # 已经不持仓、也不归 entries / grid / mm 认领的脏标记
+        if sym not in entries and sym not in ((state.get('grid') or {}).get('pos') or {}) \
+                and sym not in ((state.get('mm') or {}).get('pos') or {}):
+            pending_sell.pop(sym, None)
             changed = True
     if changed:
         _save(state)
@@ -1971,14 +2446,15 @@ def _sell(symbol, pos, reason, px, state):
     if price <= 0:
         return False
     try:
-        order_volume(symbol=symbol, volume=vol, side=OrderSide_Sell,
-                     order_type=OrderType_Limit, position_effect=PositionEffect_Close,
-                     price=price, account=ACCOUNT_ID)
+        ret = order_volume(symbol=symbol, volume=vol, side=OrderSide_Sell,
+                           order_type=OrderType_Limit, position_effect=PositionEffect_Close,
+                           price=price, account=ACCOUNT_ID)
     except Exception as exc:
         _log('卖出 {} 失败: {}'.format(symbol, exc))
         return False
     state.setdefault('pending_sell', {})[symbol] = {
-        'ts': now, 'px': price, 'reason': reason, 'submitted': True, 'vol': vol}
+        'ts': now, 'px': price, 'reason': reason, 'submitted': True, 'vol': vol,
+        'cid': _ord_cid(ret)}
     _save(state)
     _log('卖出 {} {:.0f} 张 参考价 {:.3f} 限价 {:.3f}（{}）'.format(symbol, vol, px, price, reason))
     return True
@@ -2064,6 +2540,87 @@ def _exit_cycle(state):
             _sell(sym, p, '止损 {:.2%}'.format(pnl), px, state)
 
 
+def _grid_settle(state, g, sym, e):
+    """v21.1：网格卖单成交确认后的记账 + 清账（唯一出口）。
+
+    12-18 的教训：旧代码在下单那一刻就把 grid['pos'] 删掉，卖出既没进 trades，
+    pending_sell 也留在状态里；_sync 下一轮看到柜台还有这只券就报“非本策略持仓”。
+    现在持仓留在 grid['pos'] 直到柜台确认消失；这里按柜台成交价（取不到就按卖单
+    限价，和全系统“无回报·按限价估算”同口径）补一笔 module='grid' 的账。
+    """
+    mark = (state.get('pending_sell') or {}).get(sym) or {}
+    reason = str(e.get('reason') or mark.get('reason') or '网格卖出')
+    sell_px, sell_fee = _counter_sell_fill(sym, mark.get('cid'))
+    buy_px, buy_fee = _counter_buy_fill(sym, e.get('cid'))
+    entry = buy_px if buy_px > 0 else float(e.get('entry') or e.get('px') or 0)
+    exit_px = (sell_px if sell_px > 0 else
+               float(mark.get('px') or e.get('exit_px') or 0))
+    vol = float(e.get('vol') or mark.get('vol') or 0)
+    if not sell_fee and vol > 0 and exit_px > 0:
+        sell_fee = round(vol * exit_px * 0.0001, 2)     # 未取到柜台佣金时按 0.1‰/边估算
+    if not buy_fee and vol > 0 and entry > 0:
+        buy_fee = round(vol * entry * 0.0001, 2)
+    if entry > 0 and exit_px > 0:
+        _record_trade(state, sym, {'entry': entry, 'kind': 'grid'}, exit_px,
+                      reason + ('（柜台成交价）' if sell_px > 0 else '（无回报·按限价估算）'),
+                      commission=round(sell_fee + buy_fee, 2))
+        _log('v21.1 网格记账 {} 买 {:.3f} 卖 {:.3f} 收益 {:+.2%} 佣金 {:.2f}（{}）'.format(
+            sym, entry, exit_px, exit_px / entry - 1.0, sell_fee + buy_fee, reason))
+    else:
+        _log('v21.1 网格平仓 {}：拿不到买卖价，未记账（entry={:.3f} exit={:.3f}）'.format(
+            sym, entry, exit_px))
+    (g.get('pos') or {}).pop(sym, None)
+    (state.get('pending_sell') or {}).pop(sym, None)
+    _save(state)
+
+
+def _grid_reconcile(state, pos, pos_ok):
+    """v21.1：网格账实对齐（_grid_cycle 与 _sync 每轮都调）。
+
+    - 已发出卖单（e['sent'] 或 pending_sell 在案）且持仓确认消失 → _grid_settle 记账；
+    - 没发过卖单、到了持仓时限仍不在持仓里 → 买单没成交/已废，释放额度与试单次数；
+    - 持仓还在 → 什么都不做（等 _grid_cycle 的到点/止损逻辑去卖）。
+    pos_ok=False（接口失败 / 空读不足 3 次）时不做“持仓消失”判定。
+    """
+    g = state.get('grid') or {}
+    if g.get('date') != _today():
+        return False
+    ents = g.get('pos') or {}
+    if not ents:
+        return False
+    pend = state.get('pending_sell') or {}
+    changed = False
+    for sym, e in list(ents.items()):
+        if sym in (pos or {}):
+            continue
+        if not pos_ok:
+            continue
+        if e.get('sent') or (sym in pend):
+            _grid_settle(state, g, sym, e)
+            changed = True
+        elif _hm() - float(e.get('t') or 0) >= GRID_HOLD_MIN or _hm() >= GRID_END:
+            # v21.2：判定“买单没成交”前先撤掉柜台还挂着的买单。不撤就释放额度，
+            # 挂单后面成交了没人卖（收盘后成交更是隔夜孤儿仓），还白占着资金。
+            if _open_cids(sym):
+                if not _cancel_sell(sym):
+                    continue                # 撤单未确认，下一轮回读再判
+                pos_after = _positions()
+                if _API_POS_FAIL or sym in (pos_after or {}):
+                    continue                # 查不到持仓或撤单前已成交：下一轮按持仓去卖
+            ents.pop(sym, None)
+            g['n'] = max(0, int(g.get('n') or 0) - 1)
+            tr = g.setdefault('tries', {})
+            if int(tr.get(sym, 0)) > 0:
+                tr[sym] = int(tr[sym]) - 1
+            _log('v21.1 网格买单未成交（{}），释放额度并返还试单次数'.format(sym))
+            _save(state)
+            changed = True
+    return changed
+
+
+_GRID_STALE_LOG = {'ts': 0.0}
+
+
 def _grid_cycle(state):
     """v18.1 全天触价网：盘中任意时刻跌破 昨收 x (1-GRID_X) 就接一手，持 10 分钟。
 
@@ -2077,41 +2634,70 @@ def _grid_cycle(state):
     """
     g = state.get('grid') or {}
     if g.get('date') != _today():
+        if _hm() >= GRID_END:
+            return
         g = {'date': _today(), 'tries': {}, 'pos': {}, 'n': 0}
         state['grid'] = g
     ents = g.get('pos') or {}
+    # v21.6：收盘线后只做“旧仓清理/对账”，绝不再新建网格仓位。旧代码把 GRID_END
+    # 只写在已有 ents 的出场分支里，14:40 后空仓进程仍会扫全池挂买单，成交后无人值守。
+    if _hm() >= GRID_END and not ents:
+        return
+
+    # --- 出场：10 分钟到点、-6% 止损、收盘前强平（v21.1：卖出后等柜台确认才销账） ---
+    if ents:
+        try:
+            pos_now = _positions()
+        except Exception:
+            pos_now = {}
+        pos_ok = (not _API_POS_FAIL) and (bool(pos_now) or _POS_EMPTY['n'] >= 3)
+        _grid_reconcile(state, pos_now, pos_ok)
+        ents = g.get('pos') or {}
+        if ents:
+            try:
+                q = _snapshot(list(ents.keys()))
+            except Exception as exc:
+                _log('v18.1 网格快照失败（出场）：{}'.format(exc))
+                q = {}
+            for sym, e in list(ents.items()):
+                p = pos_now.get(sym)
+                if not p:
+                    continue
+                px = _quote_num((q.get(sym) or {}).get('price'))
+                if px <= 0:
+                    continue
+                held = _hm() - float(e.get('t') or 0)
+                ref = float(e.get('px') or 0)
+                pnl = px / ref - 1.0 if ref > 0 else 0.0
+                if held >= GRID_HOLD_MIN or pnl <= STOP_LOSS or _hm() >= GRID_END:
+                    reason = '网格 {:d}分 {:+.2%}'.format(int(held), pnl)
+                    if _sell(sym, p, reason, px, state):
+                        mk = (state.get('pending_sell') or {}).get(sym) or {}
+                        e['sent'] = 1
+                        e['reason'] = reason
+                        e['exit_px'] = float(mk.get('px') or 0)
+                        _save(state)
+
+    # v21.6：到 GRID_END 后出场已经处理完，直接返回；后面全部是开新仓逻辑。
+    if _hm() >= GRID_END:
+        return
+
     uni = state.get('uni') or {}
     if not uni:
         # 09:35 单独启动（09:22 进程已退出）时的兜底：自己重建池子
         try:
             uni = _universe(_daily_cache())
-            state['uni'] = uni
-            _save(state)
-            _log('v18.1 网格自建池子 {} 只'.format(len(uni)))
         except Exception as exc:
             _log('v18.1 网格建池失败：{}'.format(exc))
             return
-
-    # --- 出场：10 分钟到点、-6% 止损、收盘前强平 ---
-    if ents:
-        try:
-            q = _snapshot(list(ents.keys()))
-        except Exception as exc:
-            _log('v18.1 网格快照失败（出场）：{}'.format(exc))
-            q = {}
-        for sym, e in list(ents.items()):
-            px = _quote_num((q.get(sym) or {}).get('price'))
-            if px <= 0:
-                continue
-            held = _hm() - float(e.get('t') or 0)
-            ref = float(e.get('px') or 0)
-            pnl = px / ref - 1.0 if ref > 0 else 0.0
-            if held >= GRID_HOLD_MIN or pnl <= STOP_LOSS or _hm() >= GRID_END:
-                p = _positions().get(sym)
-                if p:
-                    _sell(sym, p, '网格 {:d}分 {:+.2%}'.format(int(held), pnl), px, state)
-                ents.pop(sym, None)
-                _save(state)
+        if uni:
+            state['uni'] = uni
+            _save(state)
+            _log('v18.1 网格自建池子 {} 只'.format(len(uni)))
+        elif not ents:
+            # v21.4：日线还没到上一交易日（_daily_cache 自己带冷却和日志），
+            # 不落盘空池、也不每 15 秒刷一行"池子 0 只"；数据到位后的下一轮自动建池。
+            return
 
     # --- 熔断与额度 ---
     nav = _nav()
@@ -2136,8 +2722,12 @@ def _grid_cycle(state):
         if not str(sym).startswith(('SHSE.110', 'SHSE.111', 'SHSE.113',
                                     'SZSE.123', 'SZSE.127', 'SZSE.128')):
             continue
-        if sym in ents:
-            continue
+        mm_pos = ((state.get('mm') or {}).get('pos') or {})
+        pend_buy = state.get('pending') or {}
+        if (sym in ents or sym in (state.get('positions') or {})
+                or sym in (state.get('pending_sell') or {})
+                or sym in mm_pos or sym in pend_buy):
+            continue          # v21.2/v21.6：A 段/做市/在途委托在管的券不碰，避免两套账抢同一只券
         if int(g['tries'].get(sym, 0)) >= GRID_RETRY:
             continue
         cands.append(sym)
@@ -2149,17 +2739,34 @@ def _grid_cycle(state):
         _log('v18.1 网格快照失败（入场）：{}'.format(exc))
         return
     hits = []
+    stale_n = 0
+    try:
+        import live_feed as _lf
+    except Exception:
+        _lf = None
     for sym in cands:
+        quote = q.get(sym) or {}
+        if _lf is not None:
+            try:
+                age = _lf.quote_age(quote)
+            except Exception:
+                age = None
+            if age is not None and age > STALE_QUOTE_SEC:
+                stale_n += 1
+                continue
         pc = float((uni.get(sym) or {}).get('pre_close') or 0)
-        px = _quote_num((q.get(sym) or {}).get('price'))
+        px = _quote_num(quote.get('price'))
         if pc <= 0 or px <= 0:
             continue
         # v19.5：开盘就深低开的券是 A 段的菜，10:30 前还压在手上，这里不再接第二次
-        op = _quote_num((q.get(sym) or {}).get('open'))
+        op = _quote_num(quote.get('open'))
         if op > 0 and op <= pc * (1.0 + GRID_GAP_FLOOR):
             continue
         if px <= pc * (1.0 - GRID_X):
             hits.append((sym, px, pc))
+    if stale_n and time.time() - float(_GRID_STALE_LOG.get('ts') or 0) > 60:
+        _GRID_STALE_LOG['ts'] = time.time()
+        _log('v21.6 网格入场跳过 {} 只陈旧行情（>{}秒）'.format(stale_n, STALE_QUOTE_SEC))
     if not hits:
         return
     hits.sort(key=lambda x: x[1] / x[2])
@@ -2195,7 +2802,7 @@ def _grid_cycle(state):
         except Exception as exc:
             _log('v18.1 网格下单失败 {}：{}'.format(sym, exc))
             continue
-        ents[sym] = {'t': _hm(), 'px': limit, 'vol': vol,
+        ents[sym] = {'t': _hm(), 'px': limit, 'vol': vol, 'cid': _ord_cid(ret),
                      'pre_close': pc, 'at': _now().strftime('%H:%M:%S')}
         g['pos'] = ents
         g['n'] = int(g.get('n') or 0) + 1
@@ -2855,6 +3462,7 @@ def _manage_exits():
         except Exception as exc:
             _log('v18.4 做市校准失败（用默认参数）：{}'.format(exc))
     grid_live = bool(GRID_ON) and _hm() < GRID_END
+    grid_manage = bool(GRID_ON)      # v21.6：14:40 后仍要调用 _grid_cycle 清理旧网格仓
     while _hm() < LOOP_END:
         _fast_beat()
         if _in_session():
@@ -2868,7 +3476,7 @@ def _manage_exits():
                 _exit_cycle(state)
             except Exception as exc:
                 _log('v20.6 出场检查异常（已隔离）：{}'.format(exc))
-            if grid_live and _hm() >= GRID_START:
+            if grid_manage and _hm() >= GRID_START:
                 try:
                     _grid_cycle(state)
                 except Exception as exc:
@@ -2889,10 +3497,13 @@ def _manage_exits():
                 _log('v20.6 状态对齐异常（已隔离）：{}'.format(exc))
         # v18.4：只要做市还开着，就不能因为“手上没货”提前退场——
         # 否则 11:29 清完 A 段就退出，做市根本没机会跑。
+        _grid_ents = ((state.get('grid') or {}).get('pos') or {})
         if (not grid_live and not MM_ON and not SR_ON and not _positions()
-                and not state.get('positions')):
+                and not state.get('positions') and not _grid_ents
+                and not state.get('pending_sell')):
             break
-        if not _positions() and _hm() >= DONE_HM and not grid_live:
+        if (not _positions() and _hm() >= DONE_HM and not grid_live
+                and not _grid_ents and not state.get('pending_sell')):
             break
         # v18.5：做市窗口内按 0.3 秒轮询。实测 6 只券一次 current 13ms，
         # 0.3 秒留了 23 倍余量；没做市的时候仍按原来的 5/15 秒，不白烧 CPU。
@@ -2908,6 +3519,14 @@ def _manage_exits():
     # runner 的 09:35 / 10:30 / 13:10 三个窗口因此全被判"今天做过了"而跳过，
     # 下午的触价网一次都没跑。空跑不记完成，留给下一个窗口再试。
     if _hm() >= DONE_HM:
+        # v21.2：收盘前再做一次网格对账——还挂着没成交的网格买单撤掉、释放额度，
+        # 免得 14:55 进程退出后挂单在 15:00 前成交，变成没人管的孤儿仓。
+        try:
+            _pos_end = _positions()
+            _grid_reconcile(state, _pos_end,
+                            (not _API_POS_FAIL) and (bool(_pos_end) or _POS_EMPTY['n'] >= 3))
+        except Exception as exc:
+            _log('v21.2 收盘前网格对账异常：{}'.format(exc))
         state['algo'] = True
         state['algo_at'] = _now().strftime('%H:%M')
         _save(state)
@@ -3022,6 +3641,19 @@ def init(context):
     globals()['_INSTANCE_HANDLE'] = handle
     mode = (os.environ.get('BF_MODE') or 'algo').strip().lower()
     if mode == 'risk':
+        # v21.6：14:56 的收盘巡检必须留下 risk 标记：runner 的 due_task 用它判断今天
+        # 已经巡检过，sim_report 14:50 后也会用红灯提示“未巡检”。之前这里只打印日志，
+        # 加上 14:45 撞主策略单实例锁，导致 02 每天收盘都被日报误标红且重复拉起。
+        try:
+            _pos_risk = _positions()
+            _st_risk = _load(STATE_PATH) or {}
+            if _st_risk.get('date') == _today():
+                _st_risk['risk'] = True
+                _st_risk['risk_at'] = _now().strftime('%H:%M:%S')
+                _st_risk['risk_positions'] = len(_pos_risk)
+                _save(_st_risk)
+        except Exception as exc:
+            _log('v21.6 风控巡检落盘失败：{}'.format(exc))
         _log('v14 风控巡检：持仓{}只，本策略不留隔夜仓，退出'.format(len(_positions())))
         stop()
         return

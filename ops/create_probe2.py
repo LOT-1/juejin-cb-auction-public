@@ -12,7 +12,7 @@ COMBOS = [
     ('juejin', 'gm-broker-1'),
     ('goldminer', 'gm-broker-1'),
     ('emgm', 'gm-broker-1'),
-    ('eastmoney-bus-simu', '32165569-b80f-48ba-a7b3-ffffdee66ld2'),
+    ('eastmoney-bus-simu', '00000021-0000-4000-8000-000000000021'),
 ]
 
 

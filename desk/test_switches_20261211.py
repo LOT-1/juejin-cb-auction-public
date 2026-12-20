@@ -2,10 +2,12 @@
 """锁住已判死的引擎开关。
 
 S3、S5 都有同口径的负期望证据，关掉不是随手一改，而是结论。
-但开关是环境变量默认值，一次合并、一次复制粘贴就可能被回滚回去。
+v22.2：生产口径 S4（昨日炸板、今日 +0.5%~4%）在 8.6M 行面板上逐笔 −0.60%、
+2019–2026 逐年全负（账实 4 笔 −0.73%），也降为默认关；旧 01 账户只清仓不再开新仓。
 这个测试把它钉死：默认必须关，且被关时不得下单。
 
-同时确认 S4（+1.42%、八年全正）仍然是开的，别把该留的一起关掉。
+S4 旧注释写的「+1.42%、八年全正」是另一套「炸板后今日封板」口径的回测，
+不是生产 _entry_s4 的口径，不能用它给生产版背书。
 """
 from __future__ import print_function
 
@@ -104,7 +106,8 @@ def main():
     chk(mod.S3_ENABLE is False, 'S3_ENABLE 默认应为 False')
     chk(mod.S5_ENABLE is False, 'S5_ENABLE 默认应为 False')
     chk(mod.B_ENABLE is False, 'B_ENABLE 默认应为 False')
-    chk(mod.S4_ENABLE is True, 'S4_ENABLE 默认应为 True（+1.42%、八年全正）')
+    chk(mod.S4_ENABLE is False, 'S4_ENABLE 默认应为 False（生产口径面板证伪：-0.60%/笔）')
+    chk(mod.MAX_POS == 0, 'MAX_POS 应为 0（旧 01 迁移前只清仓不开新仓）')
 
     # 关掉之后，_entry_s5 必须一张单都不下
     calls = []
@@ -122,7 +125,7 @@ def main():
     chk(len(calls) == 0, '_entry_s5 已关闭却下了 %d 单' % len(calls))
 
     print('S3=%s S5=%s S4=%s B=%s' % (mod.S3_ENABLE, mod.S5_ENABLE, mod.S4_ENABLE, mod.B_ENABLE))
-    print('合计 通过 %d 失败 %d' % (5 - len(fails), len(fails)))
+    print('合计 通过 %d 失败 %d' % (6 - len(fails), len(fails)))
     for f in fails:
         print('  FAIL', f)
     shutil.rmtree(root, ignore_errors=True)

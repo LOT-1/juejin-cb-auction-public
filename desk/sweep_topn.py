@@ -4,7 +4,7 @@ import os
 
 import pandas as pd
 
-BASE = r"C:\Users\user\workspace\quant_workspace\strategy_upgrade"
+BASE = r"C:\Users\user\quant_data\strategy_upgrade"
 MINU = os.path.join(BASE, r"hf\cb_min_all.parquet")
 COST = 0.00116 + 0.00051 + 2 * 0.00005
 

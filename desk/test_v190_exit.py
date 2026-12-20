@@ -114,7 +114,7 @@ def main():
     check('EXIT_HM 早于 DONE_HM', mod.EXIT_HM < mod.DONE_HM)
 
     print('\n【2】选券口径')
-    check('GAP_HI = -0.4%', abs(mod.GAP_HI + 0.004) < 1e-12, mod.GAP_HI)
+    check('GAP_HI = -0.2%（v20.9）', abs(mod.GAP_HI + 0.002) < 1e-12, mod.GAP_HI)
     check('GAP_LO = -6%', abs(mod.GAP_LO + 0.060) < 1e-12, mod.GAP_LO)
     check('ORDERS = 5（v20.2）', mod.ORDERS == 5, mod.ORDERS)
     check('MAX_EXPOSURE = 0.90', abs(mod.MAX_EXPOSURE - 0.90) < 1e-12, mod.MAX_EXPOSURE)

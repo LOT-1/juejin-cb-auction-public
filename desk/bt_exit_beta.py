@@ -16,7 +16,7 @@ import pandas as pd
 
 import bt_exit_band as Z
 
-P = r'C:\Users\user\workspace\quant_workspace\strategy_upgrade\hf\cb_min_all.parquet'
+P = r'C:\Users\user\quant_data\strategy_upgrade\hf\cb_min_all.parquet'
 TAGS = ['931', '945', '1000', '1030', '1100', '1125']
 
 

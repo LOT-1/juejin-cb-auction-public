@@ -1,0 +1,204 @@
+# Juejin Convertible-Bond Auction · Dual Paper-Trading Desk
+
+**A two-account paper-trading system on Eastmoney's Juejin quant terminal, built around one surviving early-session edge — the convertible-bond opening-auction gap — and a long record of the ones that did not survive.**
+
+[中文](README.md) · [Operations manual (Chinese)](docs/OPERATIONS.md) · [Changelog](docs/CHANGELOG.md) · [Theory repo: Anchor-Spread Theory](https://github.com/LOT-1/maoding-jiache-lilun)
+
+Every order goes to a simulated account. Nothing in this repository touches real money. It is a research and reproduction archive, not investment advice and not a return promise.
+
+---
+
+## At a glance (2026-12-20)
+
+| Account | Book | Current engine | Version / TAG | State file |
+|---|---|---|---|---|
+| 02 · `***ST` | Convertible bonds No. 1 · ¥1M simulated | v21.6 CB auction (Engine A main + Engine B dip grid) | code v21.6 / TAG `***ST-v20.8` | `logs/cb2_v14_state.json` |
+| 01 · `**ST` | Convertible bonds No. 2 · ¥1M simulated (v22.2 migration) | Independent clone of the same source; separate ledger, log and heartbeat | code v21.6 / TAG `**ST-v21.5` | `logs/cb2b_v14_state.json` |
+
+> **v22.2 migration:** the old 01 A-share offence book (v79.5, main engine S4) was re-tested on the production basis over 8,642,798 panel rows (2019–2026): n=2,478, net mean −0.6038%/trade, win rate 28.3%, day-clustered t=−12.78, negative in every year from 2019 to 2026; four paper trades averaged −0.7273%. Old 01 therefore stops opening positions and is switched to a second CB auction account at 10:10 / 13:20 on 2026-12-21 after liquidation. Until then it only liquidates under the old manifest.
+
+**Strategy family**
+
+- **Engine A (main, shared by 01 / 02):** after the 09:25 auction print lands, select gap-down convertible bonds from the real `open`, buy with limit = previous close, be flat by 10:30.
+- **Engine B (dip grid, parallel):** 09:35–14:40, only buys when price falls below previous close −6.5%, skips bonds that opened ≤ −0.4%; 20% per trade, max 3 trades, 10-minute hold.
+- **Engine C (market making, retired):** `MM_ON = False` since v20.7. 197 live paper rounds lost ¥233.81 in total (−5.39bp/round); 96 parameter sets on 3-second order books all had negative per-round expectation. Code kept for reference.
+
+---
+
+## Core boundary: price-path return ≠ account return
+
+- Clean 99-day minute sample (2026-07-15 → 12-08; 97 valid days, 4,603 candidate bond-days, 476 top-5 trades), entered at the first-minute bar open, exited at 10:30, 10bp cost: daily net path return **+0.5520%** (t=3.74, Sharpe 5.96, max drawdown −3.61%, daily win rate 64.6%), **+0.6263%** per trade.
+- In the 2026-12-17 live paper session, however, four gap-down orders filled at prices averaging **0.581% above the open** (range 0.201%–0.798%); two gap-up orders filled below the open. The 0.6263% path mean is close to being consumed by the execution wedge before any other cost.
+- 107-day minute bridge: 10:30 gross 0.6816% vs close 0.1816%, window term +0.5001pp (95% CI [0.1327, 0.8633]). **76.7%** of open-to-10:30 gross return is earned before 09:31; entering five minutes late yields only 0.0869%/day (t=0.73).
+- Implication: anchoring the limit at previous close, cancelling unfilled orders at 09:30:30, exiting at 10:30 and reconciling actual fills are part of the strategy, not implementation details.
+
+The theory behind this boundary — executable-return identity, anchor-spread decomposition, break-even fill threshold, liquidity-role information-timing constraint, inventory compensation and state-dependent depth elasticity — is in [Anchor-Spread Theory](https://github.com/LOT-1/maoding-jiache-lilun): a 70-page long paper (Propositions 1–23) and a standalone 24-page submission article (6 propositions, 42 references).
+
+---
+
+## Engine A: one trade end to end
+
+**Selection (after the real 09:25 auction print lands)**
+
+- Universe: 20-day average turnover ≥ ¥20M; previous close ¥90–250; previous-day return ≥ −5%; previous-day range ≤ 20%.
+- Gap: `gap = open / prev_close − 1` in **[−6.0%, −0.2%]**.
+- Base score: `f = 0.4·z(−gap) + 0.4·z(5-day momentum) + 0.2·z(20-day turnover)`.
+- v21.5 risk neutralisation: ridge regression (λ=0.01) of `f` on `X = [log(vol20%) and its square, mom5 average rank, top-3 within-pool PCA loadings]`, take residual `r`; final score `e = 0.70·z(f) + 0.30·z(r)`, top 5; bonds missing `vol20` fall back to the base score.
+- Sizing: equal weight `w = min(90% / n, 45%)` (18% each for 5 names, 22.5% each for 4, single-name cap 45%).
+- Order: **limit = previous close**, sent as soon as the auction print lands.
+
+**A day in account 02 (v21.6)**
+
+| Time | Event |
+|---|---|
+| 09:03 | runner starts; 09:08 `cb_preheat` preheats and validates the CB daily cache |
+| 09:15 / 09:20 | Miaoxiang pre-open regime → `preflight` (cache version gate and preheat record) |
+| 09:22 | auction process starts; loads learning-layer parameters; merges overnight inventory |
+| 09:24:56 | baseline quote snapshot |
+| 09:25:01 → | poll until ≥60% of symbols show a fresh `open` vs baseline (auction print), then select and order from `open` |
+| 09:26:40 | if still not landed: Plan B (deadline 09:31:30); 09:30:30 cancel unfilled orders |
+| 10:30 | sell the whole Engine A basket (sell orders retry after 90s if unfilled) |
+| 09:35–14:40 | Engine B dip grid runs in parallel |
+| 14:55 | main loop exits and releases the single-instance lock |
+| 14:56 | risk check writes `risk=True/risk_at` (before the 15:05 report) |
+| 15:05–15:30 | report → attribution → module stats → dashboard → CB cache → per-account evolution |
+
+> Historical root cause: before v20.7 the gap was computed from the 09:24:52 order book. At that moment every quote still sits at yesterday's close, so the gap could never pass the gate and Engine A produced zero candidates for three consecutive sessions. The fix was to wait for the real auction print and compute from `open`.
+
+**v21.6 execution safety and ledger reconciliation (no signal, threshold or sizing change)**
+
+- No new grid entries after 14:40; skip stale quotes older than 30 seconds; prevent multiple modules from competing on the same bond.
+- Carry overnight grid/market-making inventory and pending-sell marks across days and backfill missed ledger entries; risk check moved from 14:45 to 14:56 to avoid the main-loop lock.
+- `auction_check` and `runner_guard` inspect both 01 / 02 CB accounts dynamically from `ops/live_accounts.py`.
+- Static audit 48/48, regression tests 37/37, v22.2 cutover tests 38/38 (as of 2026-12-20).
+
+---
+
+## Evidence
+
+**1) Clean 99-day minute sample (v21.5, 10bp cost included)**
+
+| Metric | Value |
+|---|---:|
+| Sample | 2026-07-15 → 12-08 · 97 valid days · 4,603 candidate bond-days · 476 top-5 trades |
+| Daily net path return | **+0.5520%** (v20.8 base score: +0.5129%) |
+| Daily t-stat | 3.74 (v20.8: 3.37) |
+| Daily win rate / max drawdown | 64.6% / −3.61% |
+| Sharpe / compounded return | 5.96 / +70.67% |
+| Per-trade net return / win rate | +0.6263% / 59.5% |
+
+These are in-sample **price-path** results; they assume fills near the auction open, not account results and not a forecast.
+
+**2) Eight-year production-basis daily recomputation (v30; 2019-01-02 → 2026-12-18; 558 bonds, 423,983 bond-days, 1,932 trading days; 10bp cost, close-anchored proxy)**
+
+| Portfolio | Gross/day | Net path/day | t | Sharpe | Max DD | Positive years |
+|---|---:|---:|---:|---:|---:|---:|
+| Base composite top 5 | 0.2618% | 0.1618% | 6.15 | 1.39 | −48.92% | 6/8 |
+| Pure deep-gap top 5 | 0.3059% | 0.2059% | 7.44 | 1.84 | −48.05% | 8/8 |
+| Candidate-band equal weight | 0.2089% | — | — | — | — | — |
+
+- Full-sample depth rank IC 0.0288 (t=2.89); 2,000 random-selection placebos average 0.2135% (sd 0.0161%, p=0.001).
+- Production-basis fix: v29 filtered ¥90–250 using the open; v30 uses `pre_close`, matching production `_universe`.
+- Returns are right-skewed: the top 10% of the 476 trades contribute 53.1% of positive P&L; the bottom 5% account for 39.1% of negative P&L.
+
+**3) Weights and exit geometry (same 99-day sample)**
+
+- Weights × RRST: 0.60/0.30/0.10 without RRST 0.5256%, with production RRST 0.4733%; production 0.40/0.40/0.20 0.5520%; 0.50/0.30/0.20 0.5535% (paired t=0.04, not significant, shadow candidate only).
+- Exit timing: fixed 10:30 is best (0.5520%, drawdown −3.61%); 09:31 0.3938% (Sharpe 9.96, drawdown −2.09%); 0.75% take-profit 0.2838% (Sharpe 12.12, drawdown −1.21%); trailing stops all negative.
+- First-minute weak-exit rule (sell if first minute < −0.5%): 0.5543% (t=4.16), drawdown −2.02%, but paired difference +0.0022pp, t=0.04 — shadow rule only.
+
+**4) State dependence and stress (theory v2.1, 1,808 eight-year trading days)**
+
+- Per 1 SD rise in the stress index: pure deep-gap excess over candidate band +0.2086pp (t=3.73), base +0.2163pp (t=3.42), rank IC +0.0402 (t=2.66), candidate-band mean −0.0779pp (t=−1.46).
+- Q4–Q0 stress quintile: pure deep-gap +0.2922pp (t=3.47), base +0.1991pp (t=2.19), candidate band −0.0988pp (t=−1.12); annual high-minus-low positive in 6/8 years for pure depth.
+- Interpretation: stress raises the **slope** (depth-group premium relative to the candidate band), not necessarily the **level** of the candidate band.
+
+---
+
+## What has been falsified (do not retry without new evidence)
+
+**Signals**
+
+- CB own time-series momentum (48 combinations, |t| ≤ 1.23); cross-sectional momentum/reversal (40 combinations, 37 significantly negative).
+- Order-book imbalance as direction (0.049bp vs 4.43bp cost); stock-bond minute linkage (non-overlapping t=1.1–1.5).
+- Informed/uninformed sell-flow separation (5 cases, t<1.6); liquidity tiers (mid-liquidity t=2.4, net −3.82bp).
+- One-sided market making (constant −5 to −6bp, independent of spread); high-open >0.3% bonds (10:00 mean −29.4bp, t=−11.8).
+- Unconditional limit-up chasing (−1.33%, t=−23); old 01 S4 (−0.6038%/trade, negative every year).
+
+**Execution**
+
+- 09:30:05 market-order fallback (+12.1bp worse); 09:30 limit fallback (adverse selection).
+- Limit raised to 1.002 (only adds zero-expectation shallow-gap fills); threshold tightened from −0.4% to −2.5% (monotonically worse).
+- Pool expanded to 20/30 names (worse); overbooking/cash truncation (mechanism does not exist: orders freeze cash).
+- Order time 09:24:52 → 09:24:58 (no difference); exit time 09:31 → 14:57 (12-step scan, non-monotonic).
+- Holding past 10:30 (no more return, larger drawdown); rank-tilted sizing (Spearman ρ=−0.04, noise amplification); entry threshold −0.7% (worse under the true equal-weight formula).
+
+**Overlays**
+
+- Stop-loss ladder: every level lowers the daily mean; sell-leg timeout, wider spread, queue priority: none rescues market making.
+- Engine B grid's claimed +62bp does not reproduce: best cell +10.8bp (t=0.57), roughly zero before cost.
+- Five-minute delayed entry (v31): 0.0869%/day, paired difference −0.4651pp (t=−5.24).
+
+---
+
+## Repository map
+
+> The public snapshot contains 1,005 files, about 22.3 MB; raw market data, logs, backups and `__pycache__` are excluded.
+
+| Path | Contents |
+|---|---|
+| `strategy/` | Main strategy files: `02_cb_v20.8_main.py` (02 live v21.6), `01_cb2_second_v21.5_main.py` (01 CB No. 2 v21.6), `01_stock_v79.5_main.py` (old 01, falsified, kept for record) |
+| `ops/` | Runner, worker, `live_accounts.py`, preflight, live feed, evolution, account and cache tools |
+| `desk/` | Research, backtests, diagnostics, regression tests, dashboards and outputs |
+| `research/` | Intermediate results and v22 anchor-spread / factor / S4 falsification JSON |
+| `docs/` | Research reports, [OPERATIONS.md](docs/OPERATIONS.md), [CHANGELOG.md](docs/CHANGELOG.md), theory-stage archive |
+| `analysis/` | v19.x auction backtests `bt1`–`bt16` |
+| `design/` | v16 → v18.7 design notes and HTML review dashboards |
+| `strategies/` | Event studies, ETF rotation, limit-up and dragon-tiger research scripts |
+| `cb/` | CB ledger engine, intraday scheduler, research grid |
+| `paper/` | Paper-account ledger, mirror and reconciliation |
+| `tools/` | `auction_snap.py`, `accept_02.py`, Miaoxiang MCP client, standalone preflight |
+| `data/` | Derived CSV for auction-error / gap studies |
+
+---
+
+## Run and reproduce
+
+Environment: Windows + Python 3.9, `pandas`, `pyarrow`, `requests`; account-facing parts require the Eastmoney Juejin quant terminal (`emgm3`).
+
+```bat
+:: Pre-open check: exit code = number of FAILs, 0 means all green
+python ops\preflight.py
+
+:: Static audit + regression tests (fill in your own account/project paths first)
+python desk\audit_all.py
+python desk\_runtests.py
+```
+
+**Public sanitisation**
+
+- Terminal token is replaced by `REDACTED_EMGM_TOKEN`; the Miaoxiang MCP key is read only from the `EM_API_KEY` environment variable and never stored.
+- Account and project UUIDs are replaced by stable placeholder UUIDs (`0000000N-0000-4000-8000-00000000000N`) with cross-references preserved.
+- Local user paths use `C:\Users\user` and research data paths use `C:\Users\user\quant_data\...`; adjust the path constants at the top of each script before running elsewhere.
+- No real account numbers, phone numbers, emails, ID numbers, brokerage seats, shareholder codes, API keys or session identifiers are included.
+
+---
+
+## Documents
+
+- [README.md](README.md): Chinese main README.
+- [docs/OPERATIONS.md](docs/OPERATIONS.md): daily timetable, preflight gates, troubleshooting, sanitisation notes.
+- [docs/CHANGELOG.md](docs/CHANGELOG.md): version-by-version record from v18 to v22.2 / theory v2.1.
+- [docs/02转债_v1.6生产口径复算与退出几何_20261220.md](docs/02转债_v1.6生产口径复算与退出几何_20261220.md): eight-year production-basis recomputation and exit geometry.
+- [docs/掘金01_S4证伪与账户迁移_20261219.md](docs/掘金01_S4证伪与账户迁移_20261219.md): old 01 falsification and migration.
+- [docs/03理论_v2.1状态依赖与v31v32实证_20261220.md](docs/03理论_v2.1状态依赖与v31v32实证_20261220.md): theory v2.1 and v31/v32 evidence.
+
+---
+
+## Risk and disclaimer
+
+- This is **paper-trading** code for research and validation. It is not investment advice.
+- All returns come from historical backtests or paper ledgers with limited samples; both the eight-year daily panel and the 99-day minute sample are Grade-B exploratory evidence. No Grade-A pre-registered confirmatory evidence exists.
+- The strategy depends on a microstructure assumption: a limit order at previous close fills near the auction open once continuous trading starts. Four fills on the first paper session support it, but one day proves little; the 0.581% average adverse wedge across four gap-down orders warns that execution cost can consume most of the path return.
+- Fees are existential. At the old 1‰ one-way commission the edge is gone; the system assumes the negotiated 0.1‰ one-way rate.
+- Both accounts run the same engine, which adds independent fill samples but does not remove strategy homogeneity or one-directional market risk.

@@ -1,9 +1,9 @@
 import pandas as pd, numpy as np, sys
 sys.stdout.reconfigure(encoding='utf-8')
-df=pd.read_parquet(r"C:\Users\user\workspace\quant_workspace\strategy_upgrade\tick\cb_tick_5d.parquet")
+df=pd.read_parquet(r"C:\Users\user\quant_data\strategy_upgrade\tick\cb_tick_5d.parquet")
 df['d']=df.ts.dt.date; df['sec']=df.ts.dt.hour*3600+df.ts.dt.minute*60+df.ts.dt.second
 T=lambda h,m,s=0: h*3600+m*60+s
-dh=pd.read_parquet(r"C:\Users\user\workspace\quant_workspace\strategy_upgrade\cbfund\daily_hist.parquet",columns=['date','sym','pre_close'])
+dh=pd.read_parquet(r"C:\Users\user\quant_data\strategy_upgrade\cbfund\daily_hist.parquet",columns=['date','sym','pre_close'])
 dh['code']=dh.sym.astype(str).str.extract(r'(\d{6})')[0]; dh['d']=pd.to_datetime(dh.date).dt.date
 dh=dh.dropna(subset=['code','pre_close']).drop_duplicates(['code','d'])
 rows=[]

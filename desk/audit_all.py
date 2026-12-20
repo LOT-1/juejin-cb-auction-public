@@ -7,8 +7,22 @@ import os
 import sys
 
 ROOT = r"C:\Users\user\掘金"
-MAIN02 = r"C:\Users\user\.emgm3\projects\00000001-0000-4000-8000-000000000001\main.py"
-MAIN01 = r"C:\Users\user\.emgm3\projects\00000002-0000-4000-8000-000000000002\main.py"
+_LA_PATH = os.path.join(ROOT, "live_accounts.py")
+_LA_NS = {"__file__": _LA_PATH, "__name__": "audit_live_accounts"}
+try:
+    exec(compile(io.open(_LA_PATH, encoding="utf-8").read(), _LA_PATH, "exec"), _LA_NS)  # noqa: S102
+except Exception:
+    _LA_NS = {}
+_LA_ACCOUNTS = _LA_NS.get("ACCOUNTS") or []
+_LA_BY_KEY = {str(a.get("key")): a for a in _LA_ACCOUNTS}
+_MAIN01_DEFAULT = r"C:\Users\user\.emgm3\projects\00000002-0000-4000-8000-000000000002\main.py"
+_MAIN02_DEFAULT = r"C:\Users\user\.emgm3\projects\00000001-0000-4000-8000-000000000001\main.py"
+MAIN01 = os.path.join((_LA_BY_KEY.get("01") or {}).get("project", ""), "main.py") \
+    if (_LA_BY_KEY.get("01") or {}).get("project") else _MAIN01_DEFAULT
+MAIN02 = os.path.join((_LA_BY_KEY.get("02") or {}).get("project", ""), "main.py") \
+    if (_LA_BY_KEY.get("02") or {}).get("project") else _MAIN02_DEFAULT
+_TAG01_EXPECT = (_LA_BY_KEY.get("01") or {}).get("tag", "**ST-v79.5")
+_TAG02_EXPECT = (_LA_BY_KEY.get("02") or {}).get("tag", "***ST-v20.8")
 
 rows = []
 
@@ -41,7 +55,7 @@ def consts(path):
 # ---------- 02 转债盘 ----------
 try:
     c2, t2, s2 = consts(MAIN02)
-    ck(c2.get("TAG") == "***ST-v20.8", "02 TAG", str(c2.get("TAG")))
+    ck(c2.get("TAG") == _TAG02_EXPECT, "02 TAG", str(c2.get("TAG")))
     exp = {
         # v20.7：09:24:56 抓竞价基准快照 → 09:25:01 起轮询定盘 open → 最迟 09:26:40 落 Plan B
         "SEND_AT": 9 * 3600 + 24 * 60 + 56,
@@ -87,13 +101,13 @@ try:
         # v20.2：只数开关是 ORDERS（_sizing 的 n=min(...,ORDERS)），6→5
         "ORDERS": 5,
         "MAX_W_SINGLE": 0.45,
-        "AUC_SOFT": -0.004,
+        "AUC_SOFT": -0.002,   # v20.9（12-18）：-0.4% → -0.2%
     }
     bad = [k for k, v in exp.items() if c2.get(k) != v]
     ck(not bad, "02 时刻常量", "全部匹配" if not bad else "不符: " + ",".join(bad))
     ck(c2.get("SR_ON") is False and c2.get("SR_LIVE") is False,
        "02 SR 开关", "SR_ON=%s SR_LIVE=%s" % (c2.get("SR_ON"), c2.get("SR_LIVE")))
-    ck(c2.get("GAP_HI") == -0.004, "02 跳空上沿", str(c2.get("GAP_HI")))
+    ck(c2.get("GAP_HI") == -0.002, "02 跳空上沿(v20.9: -0.2%)", str(c2.get("GAP_HI")))
     ck(c2.get("MM_ON") is False and c2.get("MM_DAY_STOP") == -250.0
        and c2.get("MM_SELL_TTL") == 60 and c2.get("MM_PACE_SEC") == 6,
        "02 做市关停(v20.7)+预算参数保留", "MM_ON=%s DAY_STOP=%s SELL_TTL=%s PACE=%s" % (
@@ -168,13 +182,107 @@ try:
         "ADAPT_BASE_W = 0.18", "if _wr < 1.0:", "w = w * _wr", "v20.8 学习层"))
     ck(has_adapt, "02 v20.8 学习层接入（只收紧）",
        "全部接线在位" if has_adapt else "缺学习层接线")
+    # v21.3：出场对账补漏（12-17 四笔竞价仓 10:30 全卖、trades 只记 1 笔的根因）。
+    # 锁四处接线：① 90 秒等待委托仍在柜台时不清 pending_sell；② 确认空仓后不再提前 return；
+    # ③ _fresh_state 跨日补记（按限价、写上一交易日）；④ _record_trade 支持 day、出场记账传 cid。
+    has_v213 = all(k in s2 for k in (
+        "_SELL_HOLD_LOG", "继续等待不重复挂", "清旧标记稍后重挂",
+        "v21.3 跨日补记",
+        "def _record_trade(state, symbol, entry, exit_px, reason, commission=0.0, day=None):",
+        "_counter_sell_fill(sym, mark.get('cid'))"))
+    _sync_seg = ""
+    for _n in ast.walk(t2):
+        if isinstance(_n, ast.FunctionDef) and _n.name == "_sync":
+            _sync_seg = ast.get_source_segment(s2, _n) or ""
+            break
+    _empty_no_ret = ("保留本地记录" in _sync_seg and "这里绝不能 return" in _sync_seg)
+    ck(has_v213 and _empty_no_ret, "02 v21.3 出场对账（空仓清算+等待不清标记）",
+       "全部接线在位" if (has_v213 and _empty_no_ret) else "缺 v21.3 接线")
+    # v21.4：早盘数据时序——陈旧日线守卫（不拿滞后 pre_close 交易、冷却重试）+ 网格空池静默
+    _dc_seg = ""
+    for _n in ast.walk(t2):
+        if isinstance(_n, ast.FunctionDef) and _n.name == "_daily_cache":
+            _dc_seg = ast.get_source_segment(s2, _n) or ""
+            break
+    _snap_seg = ""
+    for _n in ast.walk(t2):
+        if isinstance(_n, ast.FunctionDef) and _n.name == "_snapshot":
+            _snap_seg = ast.get_source_segment(s2, _n) or ""
+            break
+    has_v214 = all(k in s2 for k in (
+        "_DAILY_STALE = {'ts': 0.0, 'log': 0.0, 'dd': ''}", "DAILY_RETRY_SEC = 240",
+        "v21.4 日线数据滞后", "elif not ents:", "v21.4：日线还没到上一交易日"))
+    _dc_guard = all(k in _dc_seg for k in (
+        "if data_date < want:", "_DAILY_STALE['ts'] = time.time()",
+        "_DAILY_STALE['dd'] = data_date", "return {}", "if (not force) and _DAILY_STALE['ts'] > 0"))
+    _snap_guard = ("if not syms:" in _snap_seg and "return {}" in _snap_seg
+                   and "v21.4" in _snap_seg)
+    ck(has_v214 and _dc_guard and _snap_guard, "02 v21.4 陈旧日线守卫+空池短路",
+       "守卫在位" if (has_v214 and _dc_guard and _snap_guard) else "缺 v21.4 守卫")
+    # v21.5：RRST 启发打分风险中性化。锁死：常量、纯 Python 打分（脊回归/样本 z/秩）、
+    # _daily_cache 拉 48 根并写 vol20+fac（version 16）、_universe 透传、_plan 经 _rank_cands 接线。
+    _rank_seg = ""
+    for _n in ast.walk(t2):
+        if isinstance(_n, ast.FunctionDef) and _n.name == "_rank_cands":
+            _rank_seg = ast.get_source_segment(s2, _n) or ""
+            break
+    has_v215 = all(k in s2 for k in (
+        "RRST_ON = True", "RRST_GAMMA = 0.30", "RRST_LH = 40", "RRST_K = 3",
+        "RRST_LAMBDA = 0.01", "DAILY_VERSION = 16", "DAILY_BARS = 48",
+        "def _pca_loadings", "def _zrow_sample", "def _avg_ranks",
+        "def _ridge_solve", "def _rrst_neutral", "def _rank_cands"))
+    _rank_wired = ("_rrst_neutral(f, rows, uni)" in _rank_seg
+                   and "_rank_cands(rows, uni)" in s2)
+    _dc_v215 = all(k in _dc_seg for k in (
+        "ret_of = {}", "count=DAILY_BARS", "'vol20': float(vol20)",
+        "_facs = _pca_loadings(ret_of)", "'version': DAILY_VERSION"))
+    _univ_v215 = ("'vol20': float(r.get('vol20') or 0.0)" in s2
+                  and "'fac': list(r.get('fac') or [])" in s2)
+    ck(has_v215 and _rank_wired and _dc_v215 and _univ_v215,
+       "02 v21.5 RRST打分中性化（vol20+fac+残差化）",
+       "常量/函数=%s 接线=%s 缓存=%s 透传=%s" % (has_v215, _rank_wired, _dc_v215, _univ_v215))
+    # v21.5 研究证据：干净口径回测脚本在位（采纳残差化 + 否决双头分档 + 块自助）
+    _btp = os.path.join(ROOT, "desk", "bt_rrst_style.py")
+    _bts = read(_btp) if os.path.isfile(_btp) else ""
+    _bt_ok = all(k in _bts for k in (
+        "def run_variant", "def two_head_rejected", "def paired", "γ=0.30 Lh=40 k=3 ★",
+        "B_BOOT = 2000", "_pca_loadings_np", "mirror_rank_cands"))
+    ck(_bt_ok, "v21.5 回测脚本在位", ("%d 字节" % len(_bts)) if _bt_ok else "缺 bt_rrst_style.py 关键段")
+    # v21.6：执行安全与跨日账实——网格收盘线、陈旧行情、在管券排除、跨日保留 pending、
+    # 14:56 巡检写 risk 标记、_manage_exits 14:40 后仍清网格旧仓。
+    _fresh_seg = ""
+    _grid_seg = ""
+    _mi_seg = ""
+    _init_seg = ""
+    for _n in ast.walk(t2):
+        if isinstance(_n, ast.FunctionDef) and _n.name == "_fresh_state":
+            _fresh_seg = ast.get_source_segment(s2, _n) or ""
+        elif isinstance(_n, ast.FunctionDef) and _n.name == "_grid_cycle":
+            _grid_seg = ast.get_source_segment(s2, _n) or ""
+        elif isinstance(_n, ast.FunctionDef) and _n.name == "_manage_exits":
+            _mi_seg = ast.get_source_segment(s2, _n) or ""
+        elif isinstance(_n, ast.FunctionDef) and _n.name == "init":
+            _init_seg = ast.get_source_segment(s2, _n) or ""
+    _v216_ok = all(k in s2 for k in (
+        "STALE_QUOTE_SEC = 30", "v21.6 网格入场跳过", "v21.6 跨日补记",
+        "v21.6 跨日保留", "keep_pend", "grid_manage = bool(GRID_ON)"))
+    _v216_guard = (
+        "if _hm() >= GRID_END and not ents:" in _grid_seg
+        and "if _hm() >= GRID_END:" in _grid_seg
+        and "age > STALE_QUOTE_SEC" in _grid_seg
+        and "state.get('pending_sell') or {}" in _grid_seg
+        and "grid_manage and _hm() >= GRID_START" in _mi_seg
+        and "keep_pend" in _fresh_seg and "跨日补记" in _fresh_seg
+        and "risk_positions" in _init_seg and "'risk'] = True" in _init_seg)
+    ck(_v216_ok and _v216_guard, "02 v21.6 网格收盘线+陈旧守卫+跨日账+巡检标记",
+       "接线全部在位" if (_v216_ok and _v216_guard) else "缺 v21.6 接线")
 except Exception as exc:  # noqa: BLE001
     ck(False, "02 代码解析", repr(exc))
 
-# ---------- 01 股票盘：只核版本闸，不动内容 ----------
+# ---------- 01 账户：版本闸跟随 live_accounts（v22.2 切换后为转债克隆机） ----------
 try:
     c1, _, _ = consts(MAIN01)
-    ck(c1.get("TAG") == "**ST-v79.5", "01 TAG", str(c1.get("TAG")))
+    ck(c1.get("TAG") == _TAG01_EXPECT, "01 TAG", str(c1.get("TAG")))
 except Exception as exc:  # noqa: BLE001
     ck(False, "01 代码解析", repr(exc))
 
@@ -190,7 +298,7 @@ try:
         accs = list(accs.values())
     ck(len(accs) == 2, "账户数量", "%d 个" % len(accs))
     tags = {str(a.get("tag")) for a in accs}
-    ck(tags == {"**ST-v79.5", "***ST-v20.8"}, "账户版本闸", " / ".join(sorted(tags)))
+    ck(tags == {_TAG01_EXPECT, _TAG02_EXPECT}, "账户版本闸", " / ".join(sorted(tags)))
     req = ["name", "key", "id", "sid", "tag", "project", "state", "heartbeat", "log"]
     miss = [k for k in req if any(k not in a for a in accs)]
     ck(not miss, "账户字段完整", "齐全" if not miss else "缺 " + ",".join(miss))
@@ -212,6 +320,11 @@ try:
     ck("gbk" in rs, "子进程解码", "gbk/replace" if "gbk" in rs else "仍可能 utf-8 崩")
     ck("ensure_terminal" in rs, "终端自愈入口", "存在")
     ck("MAX_ATTEMPTS" in cr, "重试上限", str(cr.get("MAX_ATTEMPTS")))
+    # v21.4：09:08 盘前预热（cb_preheat），排在 preopen 之后、preflight 之前
+    _dj = rs[rs.find("DAILY_JOBS = ["):rs.find("JOB_GRACE_MINUTES")]
+    ck('(9, 8, "cb_preheat", [PREHEAT])' in _dj and "PREHEAT = os.path.join(BASE" in rs
+       and -1 < _dj.find('"cb_preheat"') < _dj.find('"preflight"') < _dj.find('"cb_cache"'),
+       "runner v21.4 09:08 cb_preheat 预热任务", "cb_preheat→preopen(09:15)→preflight 顺序在位")
     # v6.1：心跳新鲜就不再按时刻表重复拉起；互斥退出不算异常
     ck("def mutex_busy" in rs and "_hb = heartbeat_age(name)" in rs
        and "mutex_busy(task, state.get(\"started\") or 0)" in rs,
@@ -222,8 +335,40 @@ try:
            for x in (a.get("timetable") or [])]
     ck((13, 0, "algo") in _tt and (13, 10, "algo") in _tt,
        "02 午后拉起归 runner（13:00/13:10）", str(_tt))
+    # v21.6：risk 巡检挪到 14:56（14:55 主循环退出后，避开单实例互斥锁）
+    _timetable = [tuple(x) for x in (cr.get("TIMETABLE") or [])]
+    _template = read(os.path.join(ROOT, "live_accounts_cb2.py"))
+    ck((14, 56, "risk") in _timetable and (14, 45, "risk") not in _timetable
+       and (14, 56, "risk") in _tt and (14, 45, "risk") not in _tt
+       and "(14, 45, 'risk')" not in _template,
+       "runner v21.6 收盘巡检 14:56", "默认=%s 02=%s" % (_timetable, _tt))
 except Exception as exc:  # noqa: BLE001
     ck(False, "runner 解析", repr(exc))
+
+# ---------- auction_check / runner_guard（v21.6 双账户动态） ----------
+try:
+    _ac = read(os.path.join(ROOT, "auction_check.py"))
+    _rg = read(os.path.join(ROOT, "runner_guard.py"))
+    _ac_ok = all(k in _ac for k in (
+        "def accounts():", "getattr(live_accounts, 'ACCOUNTS', None)",
+        "def once_per_day(day=None, marker_dir=None, key=None):"))
+    _rg_ok = ("for acct in auction_check.accounts()" in _rg
+              and "auction_check.once_per_day(key=key)" in _rg)
+    ck(_ac_ok and _rg_ok, "auction_check v21.6 双账户动态自检",
+       "动态账户=%s 逐账户 marker=%s" % (_ac_ok, _rg_ok))
+except Exception as exc:  # noqa: BLE001
+    ck(False, "auction_check 解析", repr(exc))
+
+# ---------- cb_preheat（v21.4 盘前预热）----------
+try:
+    _php = os.path.join(ROOT, "cb_preheat.py")
+    _ps2 = read(_php)
+    ast.parse(_ps2)
+    ck(all(k in _ps2 for k in ("refresh_cb_daily.refresh(quiet=True)", "mod._daily_cache(force=True)",
+                               "_ensure_terminal", "NOTE 数据源尚未发布", "CB2_LOG_DIR")),
+       "cb_preheat 盘前预热脚本", "刷新+重建+校验在位")
+except Exception as exc:  # noqa: BLE001
+    ck(False, "cb_preheat 解析", repr(exc))
 
 # ---------- preflight ----------
 try:
@@ -231,13 +376,15 @@ try:
     ps = read(pp)
     ast.parse(ps)
     ck("gbk" in ps, "preflight 解码", "gbk/replace")
-    ck("TAG" in ps and "tag=" in ps, "preflight 动态版本闸", "存在")
+    ck("TAG" in ps and "live_accounts" in ps, "preflight 动态版本闸", "存在")
 except Exception as exc:  # noqa: BLE001
     ck(False, "preflight 解析", repr(exc))
 
-# ---------- 状态文件 ----------
-for f, label in [("cb2_v14_state.json", "02"), ("dp_state_01.json", "01")]:
-    p = os.path.join(ROOT, "logs", f)
+# ---------- 状态文件（v22.2：路径从 live_accounts 取，01 切换后自动查 cb2b 状态） ----------
+_states = [(a.get("state"), a.get("key") or a.get("name")) for a in _LA_ACCOUNTS] or [
+    (os.path.join(ROOT, "logs", "dp_state_01.json"), "01"),
+    (os.path.join(ROOT, "logs", "cb2_v14_state.json"), "02")]
+for p, label in _states:
     try:
         d = json.load(io.open(p, encoding="utf-8"))
         ck(True, "%s 状态可读" % label,

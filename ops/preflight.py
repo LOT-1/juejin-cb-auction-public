@@ -144,8 +144,8 @@ def check_data():
 
 
 def check_syntax():
-    for name, _, sid in ACCOUNTS:
-        path = os.path.join(PROJECTS, sid, "main.py")
+    for name, _, _ in ACCOUNTS:
+        path = os.path.join(_BY_NAME[name]["project"], "main.py")
         if not os.path.exists(path):
             say("FAIL", "策略 %s" % name, "找不到 %s" % path)
             continue
@@ -284,7 +284,9 @@ def check_calendar():
     else:
         say("OK", "交易日历", "%04d-%02d 缓存 %d 个交易日" % (today.year, today.month, len(days)))
     if cal.is_trading_day(today):
-        say("OK", "今日安排", "今天是交易日：02 于 09:22 竞价挂单、01 于 09:35 起跑")
+        plan = "、".join("%s %s" % (a["name"], "09:22 竞价" if a.get("timetable") else "09:35 起跑")
+                       for a in _LIVE)
+        say("OK", "今日安排", "今天是交易日：" + plan)
     else:
         say("OK", "今日安排", "今天休市，下一个交易日 %s" % cal.next_trading_day(today))
 
@@ -328,61 +330,8 @@ def check_capacity(navs):
             say("OK", "容量 %s" % name, "全部标的一笔 40%% 都不超日成交额 30%")
 
 
-def check_live_config():
-    """检查真正在跑的两套策略，不是只检查旧的 ETF 池。"""
-    # 版本号不再写死：从 main.py 里读 TAG，再去 live_accounts.py 核对版本闸。
-    # 老写法把 "***ST-v16.0" 焊在这里，实际早就是 v18.7，等于这条检查常年报假警。
-    try:
-        with open(os.path.join(BASE, "live_accounts.py"), "r", encoding="utf-8") as fh:
-            la_text = fh.read()
-    except Exception:
-        la_text = ""
-    specs = [
-        ("01 **ST", r"C:\Users\user\.emgm3\projects\00000002-0000-4000-8000-000000000002\main.py",
-         ["FAST_SECONDS = 10", "TEMP_SECONDS = 15", "ENTRY_SECONDS = 15",
-          "STALE_QUOTE_SEC = 30", "fast_beat", "_intraday_guard",
-          "evolution", "_wide_board", "state['halt'] = True",
-          "_POS_EMPTY", "gm_single_", "S3_ENABLE"]),
-        ("02 ***ST", r"C:\Users\user\.emgm3\projects\00000001-0000-4000-8000-000000000001\main.py",
-         ["SEND_AT", "CANCEL_AT", "_cancel_ours", "MAX_EXPOSURE",
-          "DAY_LOSS_LIMIT", "cb_auction_audit", "gm_single_",
-          "_floor_px", "_poll_fills", "_unfinished", "_prev_trading_day",
-          "data_date", "_lot_volume", "_sizing", "order_volume",
-          "_rank_cands", "mom5", "CACHE_SIZE = 340",
-          "PRICE_MAX = 250.0", "TILT = (1.25", "_tilt_weights",
-          "today = _today()",
-          # v20.7：做市关停（MM_ON=False，197 轮恒负）；A 段改为定盘后取 open 选券；
-          # 异动反转必须是观察模式
-          "MM_ON = False", "AUC_SNAP_AT", "AUC_LANDED_DEADLINE",
-          "AUC_LANDED_RATIO", "MM_TICK_SEC = 0.30", "_mm_cycle",
-          "_sr_cycle", "SR_GAIN_BP = 400.0", "SR_ONLY_SH = True",
-          "SR_LIVE = False", "SR_END = 11 * 60 + 20", "PLAN_B_AT",
-          "evolution", "_adaptive", "ADAPT_CACHE"]),   # v20.8：02 也读学习层
-    ]
-    for label, path, needles in specs:
-        try:
-            with open(path, "r", encoding="utf-8") as fh:
-                text = fh.read()
-        except Exception as exc:
-            say("FAIL", "策略文件 %s" % label, "读不到 %s：%s" % (path, exc))
-            continue
-        hit = re.search(r"^TAG = '([^']+)'", text, re.M)
-        tag = hit.group(1) if hit else None
-        if not tag:
-            say("FAIL", "策略配置 %s" % label, "main.py 里找不到 TAG")
-            continue
-        if la_text and ("tag='%s'" % tag) not in la_text:
-            say("FAIL", "策略配置 %s" % label,
-                "版本闸不符：main.py=%s，live_accounts 里没有这个 tag，worker 会拒绝启动" % tag)
-            continue
-        missing = [n for n in needles if n not in text]
-        if missing:
-            say("WARN", "策略配置 %s" % label,
-                "缺常量 %s（版本闸 %s 已对上）" % (", ".join(missing), tag))
-        else:
-            say("OK", "策略配置 %s" % label, "版本闸 %s 一致，关键常量都在" % tag)
-    # v19.1 数值闸：常量在不在之外，还要守数值。2026-12-11 的 8 笔单全部在
-    # 09:23:30 发出、09:25:01 被柜台撤掉（状态 5、成交 0），发送时点必须 >= 09:30:00。
+def _numeric_gate(label, path):
+    """转债主引擎数值闸：同一套引擎跑两个账户时逐个账户检查。"""
     try:
         import ast as _ast
 
@@ -401,8 +350,7 @@ def check_live_config():
                     return a / b
             raise ValueError("non-const")
 
-        with open(r"C:\Users\user\.emgm3\projects\00000001-0000-4000-8000-000000000001\main.py",
-                  "r", encoding="utf-8") as fh:
+        with open(path, "r", encoding="utf-8") as fh:
             _src = fh.read()
         _c2 = {}
         for _n in _ast.parse(_src).body:
@@ -416,14 +364,9 @@ def check_live_config():
         _bad = []
         if "SEND_AT" not in _c2:
             _bad.append("SEND_AT 未找到")
-        # 期望值只有三处需要同步：main.py、audit_all.py 的 exp、这里。
-        # v20.4 起：出场 10:30、只数 5。改版本时这三处必须一起动，否则本闸会
-        # 每天开盘前误报（v20.2/v20.3/v20.4 都漏过，直到 12-15 才被发现）。
         _EXIT_EXP = 10 * 60 + 30
         _ORDERS_EXP = 5
         _tag = (re.search(r"^TAG\s*=\s*['\"]([^'\"]+)", _src, re.M) or [None, "?"])[1]
-        # v20.7：竞价口径 SEND_AT=09:24:56（抓定盘前基准快照），09:25:01 起轮询定盘 open，
-        # 定盘价落地后再报单。09:24:52 的旧口径已废（该时点盘口中价恒贴昨收，gap 恒≈0）。
         _auc = _c2.get("SEND_AT") == 9 * 3600 + 24 * 60 + 56
         if not _auc and _c2["SEND_AT"] < 9 * 3600 + 30 * 60:
             _bad.append("SEND_AT=%d 落在集合竞价内，会被柜台撤单" % _c2["SEND_AT"])
@@ -439,14 +382,75 @@ def check_live_config():
         if not _auc and abs(float(_c2.get("OPEN_CAP", -1)) - 0.003) > 1e-9:
             _bad.append("OPEN_CAP 不是 0.003（限价失去开盘锚）")
         if _bad:
-            say("WARN", "02 数值闸", "%s：" % _tag + "；".join(_bad))
+            say("WARN", label, "%s：" % _tag + "；".join(_bad))
         else:
-            say("OK", "02 数值闸",
+            say("OK", label,
                 ("%s / 竞价进场 09:24:56→09:25:01 定盘 / 限价=昨收x1.000 / 撤单 09:30:30 / 出场 %02d:%02d / %d 只"
                  % (_tag, _EXIT_EXP // 60, _EXIT_EXP % 60, _ORDERS_EXP))
                 + (" 全部在位" if _auc else " / 开盘锚 0.3% 全部在位"))
     except Exception as exc:
-        say("WARN", "02 数值闸", "读不到 02 main.py：" + str(exc))
+        say("WARN", label, "读不到策略文件：" + str(exc))
+
+
+def check_live_config():
+    """检查真正在跑的现役策略，账户/工程路径/TAG 全部从 live_accounts 取。"""
+    old01_needles = [
+        "FAST_SECONDS = 10", "TEMP_SECONDS = 15", "ENTRY_SECONDS = 15",
+        "STALE_QUOTE_SEC = 30", "fast_beat", "_intraday_guard",
+        "evolution", "_wide_board", "state['halt'] = True",
+        "_POS_EMPTY", "gm_single_", "S3_ENABLE"]
+    cb2_needles = [
+        "SEND_AT", "CANCEL_AT", "_cancel_ours", "MAX_EXPOSURE",
+        "DAY_LOSS_LIMIT", "cb_auction_audit", "gm_single_",
+        "_floor_px", "_poll_fills", "_unfinished", "_prev_trading_day",
+        "data_date", "_lot_volume", "_sizing", "order_volume",
+        "_rank_cands", "mom5", "CACHE_SIZE = 340",
+        "PRICE_MAX = 250.0", "TILT = (1.25", "_tilt_weights",
+        "today = _today()",
+        "MM_ON = False", "AUC_SNAP_AT", "AUC_LANDED_DEADLINE",
+        "AUC_LANDED_RATIO", "MM_TICK_SEC = 0.30", "_mm_cycle",
+        "_sr_cycle", "SR_GAIN_BP = 400.0", "SR_ONLY_SH = True",
+        "SR_LIVE = False", "SR_END = 11 * 60 + 20", "PLAN_B_AT",
+        "evolution", "_adaptive", "ADAPT_CACHE"]
+
+    def _engine(a):
+        if a.get("engine"):
+            return a["engine"]
+        # 旧清单没有 engine 字段：带竞价时刻表的视为转债主引擎
+        return "cb2" if a.get("timetable") else "01"
+
+    cb2_paths = []
+    for a in _LIVE:
+        label = "%s %s" % (a.get("key", "?"), a["name"])
+        path = os.path.join(a["project"], "main.py")
+        engine = _engine(a)
+        needles = cb2_needles if engine == "cb2" else old01_needles
+        if engine == "cb2":
+            cb2_paths.append((label, path))
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                text = fh.read()
+        except Exception as exc:
+            say("FAIL", "策略文件 %s" % label, "读不到 %s：%s" % (path, exc))
+            continue
+        hit = re.search(r"^TAG = '([^']+)'", text, re.M)
+        tag = hit.group(1) if hit else None
+        if not tag:
+            say("FAIL", "策略配置 %s" % label, "main.py 里找不到 TAG")
+            continue
+        if a.get("tag") and tag != a["tag"]:
+            say("FAIL", "策略配置 %s" % label,
+                "版本闸不符：main.py=%s，live_accounts=%s，worker 会拒绝启动" % (tag, a["tag"]))
+            continue
+        missing = [n for n in needles if n not in text]
+        if missing:
+            say("WARN", "策略配置 %s" % label,
+                "缺常量 %s（版本闸 %s 已对上）" % (", ".join(missing), tag))
+        else:
+            say("OK", "策略配置 %s" % label, "版本闸 %s 一致，关键常量都在" % tag)
+
+    for label, path in cb2_paths:
+        _numeric_gate("%s 数值闸" % label.split()[0], path)
 
     try:
         with open(os.path.join(BASE, "runner.py"), "r", encoding="utf-8") as fh:
@@ -463,7 +467,7 @@ def check_live_config():
 
 
 def check_cb_cache():
-    """02 的日线缓存是否覆盖到上一交易日；不覆盖会在 09:22 竞价前重建。"""
+    """02 的日线缓存是否覆盖到上一交易日；v22 起同时校验版本与 RRST 字段覆盖。"""
     path = os.path.join(LOG_DIR, "cb2_daily_v9.json")
     try:
         with open(path, "r", encoding="utf-8") as fh:
@@ -471,7 +475,13 @@ def check_cb_cache():
     except Exception as exc:
         say("WARN", "02日线缓存", "读不到：%s" % exc)
         return
+    if not isinstance(data, dict):
+        say("WARN", "02日线缓存", "格式异常：顶层不是 JSON 对象")
+        return
     rows = data.get("rows") or {}
+    if not isinstance(rows, dict):
+        say("WARN", "02日线缓存", "格式异常：rows 不是对象")
+        rows = {}
     today = datetime.now().date()
     want = set()
     try:
@@ -481,12 +491,66 @@ def check_cb_cache():
             want.add(today.strftime("%Y-%m-%d"))
     except Exception:
         pass
+    want_ver = 16
+    try:
+        _a02 = _BY_NAME.get("***ST")
+        main_path = (os.path.join(_a02["project"], "main.py") if _a02
+                     else os.path.join(PROJECTS, "00000001-0000-4000-8000-000000000001", "main.py"))
+        with open(main_path, "r", encoding="utf-8", errors="ignore") as fh:
+            m = re.search(r"^DAILY_VERSION\s*=\s*(\d+)", fh.read(), re.M)
+            if m:
+                want_ver = int(m.group(1))
+    except Exception:
+        pass
+    try:
+        version = int(data.get("version") or 0)
+    except Exception:
+        version = 0
     data_date = data.get("data_date") or data.get("date")
-    if rows and data_date in want and int(data.get("version") or 0) >= 12:
-        say("OK", "02日线缓存", "覆盖到 %s，%d 只，09:22 直接加载" % (data_date, len(rows)))
+
+    def _pos(v):
+        try:
+            return float(v or 0) > 0
+        except Exception:
+            return False
+
+    vol_ok = sum(1 for r in rows.values()
+                 if isinstance(r, dict) and _pos(r.get("vol20")))
+    fac_ok = sum(1 for r in rows.values()
+                 if isinstance(r, dict) and isinstance(r.get("fac"), (list, tuple))
+                 and len(r.get("fac")) >= 1)
+    # 09:08 预热脚本写的状态，盘前让失败原因直接出现在体检表里
+    status_path = os.path.join(LOG_DIR, "cb_preheat_status.json")
+    try:
+        with open(status_path, "r", encoding="utf-8") as fh:
+            st = json.load(fh)
+        if isinstance(st, dict) and str(st.get("ts") or "").startswith(today.strftime("%Y-%m-%d")):
+            if st.get("ok"):
+                say("OK", "02预热记录", "09:08 预热完成：%s 只，版本 %s，vol20 %s，fac %s，%.0f 秒" % (
+                    st.get("rows"), st.get("version"), st.get("vol20_ok"),
+                    st.get("fac_ok"), float(st.get("elapsed") or 0)))
+            elif st.get("stage") == "stale_source":
+                say("WARN", "02预热记录", "数据源尚未发布到 %s（最新 %s），交给策略陈旧守卫" % (
+                    st.get("want"), st.get("data_date")))
+            else:
+                say("WARN", "02预热记录", "09:08 预热未完成：%s（%s）" % (
+                    st.get("stage"), st.get("detail")))
+    except Exception:
+        pass
+    if rows and data_date in want and version >= want_ver:
+        if vol_ok >= max(1, int(len(rows) * 0.8)) and fac_ok >= max(1, int(len(rows) * 0.5)):
+            say("OK", "02日线缓存", "覆盖到 %s，%d 只，版本 %d，vol20 %d/%d，fac %d，09:22 直接加载"
+                % (data_date, len(rows), version, vol_ok, len(rows), fac_ok))
+        else:
+            say("WARN", "02日线缓存", "数据日 %s 版本 %d，但字段覆盖不足：vol20 %d/%d，fac %d/%d；"
+                "缺失券会退回旧复合分" % (data_date, version, vol_ok, len(rows), fac_ok, len(rows)))
         return
-    say("WARN", "02日线缓存", "数据日 %s / %d 只，09:22 会重建（约 1-2 分钟）"
-        % (data.get("data_date") or data.get("date"), len(rows)))
+    if rows and data_date in want and version < want_ver:
+        say("WARN", "02日线缓存", "旧版缓存 version=%d < %d：09:22 会回退旧复合分，需重建"
+            % (version, want_ver))
+        return
+    say("WARN", "02日线缓存", "数据日 %s / %d 只 / 版本 %d，09:22 会重建（约 1-2 分钟）"
+        % (data.get("data_date") or data.get("date"), len(rows), version))
 
 
 def check_params_file():

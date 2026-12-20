@@ -117,6 +117,7 @@ def setup(mod, prices, held=None, n_done=0, tries=None, halt=False, hm=10 * 60, 
     mod._SENT = []
     mod._SOLD = []
     mod._HM = hm
+    mod._POS_EMPTY.update({'n': 0, 'since': 0.0})
 
     def _snap(syms):
         out = {}
@@ -141,8 +142,12 @@ def setup(mod, prices, held=None, n_done=0, tries=None, halt=False, hm=10 * 60, 
         return {'cl_ord_id': 'X'}
 
     def fake_sell(sym, p, reason, px, state):
+        # v21.1：与真实 _sell 同口径 —— 记 pending_sell 并返回 True；持仓从 _HELD 消失
         mod._SOLD.append((sym, reason))
+        state.setdefault('pending_sell', {})[sym] = {
+            'ts': 1797574154.0, 'px': px, 'reason': reason, 'submitted': True, 'vol': 1000}
         mod._HELD.pop(sym, None)
+        return True
 
     mod.order_volume = fake_order
     mod._sell = fake_sell
@@ -233,7 +238,15 @@ def main():
     mod._HELD = {'SHSE.110001': {'volume': 1000}}
     mod._grid_cycle(st)
     check('满 10 分钟卖出', len(mod._SOLD) == 1, mod._SOLD)
-    check('卖后移出持仓表', 'SHSE.110001' not in st['grid']['pos'], st['grid']['pos'])
+    check('卖单发出后先不销账（v21.1：等柜台确认）',
+          'SHSE.110001' in st['grid']['pos'] and st['grid']['pos']['SHSE.110001'].get('sent') == 1,
+          st['grid']['pos'])
+    # v21.1：模拟柜台确认持仓消失后的下一轮 → 销账 + 记一笔 module=grid 的 trades
+    mod._POS_EMPTY['n'] = 3
+    mod._grid_cycle(st)
+    check('确认消失后移出持仓表', 'SHSE.110001' not in st['grid']['pos'], st['grid']['pos'])
+    tr = [t for t in (st.get('trades') or []) if t.get('module') == 'grid']
+    check('网格平仓记入 trades（module=grid）', len(tr) == 1 and abs(tr[0]['ret'] - 0.005) < 1e-6, tr)
 
     hm = 10 * 60 + 5
     st = setup(mod, {'SHSE.110001': 93.5}, held={'SHSE.110001': {}}, hm=hm)

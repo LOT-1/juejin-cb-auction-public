@@ -13,7 +13,7 @@ from __future__ import print_function
 import numpy as np
 import pandas as pd
 
-P = r'C:\Users\user\workspace\quant_workspace\strategy_upgrade\hf\cb_min_all.parquet'
+P = r'C:\Users\user\quant_data\strategy_upgrade\hf\cb_min_all.parquet'
 FEE_BP = 2.0
 HOLDS = [(931, '09:31'), (935, '09:35'), (945, '09:45'), (1000, '10:00'),
          (1030, '10:30'), (1100, '11:00'), (1130, '11:30'), (1330, '13:30'),

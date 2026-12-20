@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 
-P = r"C:\Users\user\workspace\quant_workspace\strategy_upgrade\hf\cb_min_all.parquet"
+P = r"C:\Users\user\quant_data\strategy_upgrade\hf\cb_min_all.parquet"
 df = pq.read_table(P, columns=["sym", "date", "mi", "c", "vol", "amt"]).to_pandas()
 df["date"] = df["date"].astype(str)
 print("行数 %s  券 %d  日 %d" % (format(len(df), ","), df["sym"].nunique(), df["date"].nunique()))

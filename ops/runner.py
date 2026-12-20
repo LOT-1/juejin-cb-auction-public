@@ -50,6 +50,7 @@ MODSTAT = os.path.join(BASE, "desk", "module_stats.py")
 PREFLIGHT = os.path.join(BASE, "preflight.py")
 FORENSICS = os.path.join(BASE, "desk", "first_run_forensics.py")   # 02 委托/成交取证：首跑必看
 CB_CACHE = os.path.join(BASE, "cb_cache_job.py")
+PREHEAT = os.path.join(BASE, "cb_preheat.py")      # v21.4：09:08 盘前预热转债日线
 EVOLUTION = os.path.join(BASE, "evolution.py")
 PROJECTS = r"C:\Users\user\.emgm3\projects"
 TERMINAL = r"C:\eastmoney\dfcf_high\EastMoneyGoldminer\goldminer3\emgm3.exe"
@@ -75,7 +76,7 @@ RUN_TIMEOUT = 360
 
 # 到点起一次进程、干完就退。掘金框架的 run() 靠 while running: gmi_poll() 转，
 # 终端服务一抖就返回，常驻必然留下空白期，所以不依赖它常驻。
-TIMETABLE = [(9, 35, "algo"), (13, 5, "algo"), (14, 45, "risk")]
+TIMETABLE = [(9, 35, "algo"), (13, 5, "algo"), (14, 56, "risk")]
 AUCTION_FROM = (9, 21)
 AUCTION_TO = (9, 30)
 WINDOW_MINUTES = 8
@@ -84,7 +85,10 @@ MAX_ATTEMPTS = 3
 # 作战单和日报原先挂在计划任务上，但那几个任务是管理员身份建的，
 # 改不动，而且电脑睡眠时会整点跳过。与其赌它，不如让常驻的守护直接管。
 DAILY_JOBS = [
-    (9, 5, "preopen", [os.path.join(os.path.dirname(PREFLIGHT), 'mx_preopen.py')]),  # 妙想盘前条：必须在 09:20 体检和 09:25 报单之前跑完
+    (9, 8, "cb_preheat", [PREHEAT]),     # v21.4：盘前预热 02 转债日线（refresh + 重建，09:22 竞价直接命中缓存）
+    # v21.4：开盘前拉起提前到 09:03 后，原来的 09:05 会让盘前条第一次真的在 09:05 跑；
+    # 挪到 09:15，保持它一直在 09:20 前后的实跑时点（历史全部是这个点跑的），只把 09:08 让给预热。
+    (9, 15, "preopen", [os.path.join(os.path.dirname(PREFLIGHT), 'mx_preopen.py')]),  # 妙想盘前条：必须在 09:20 体检和 09:25 报单之前跑完
     (9, 20, "preflight", [PREFLIGHT]),   # 体检先跑：账户/终端/数据有一项红，当天先别发单
     (15, 5, "report", [REPORT]),         # 收盘日报：账户、净值、健康灯
     (15, 7, "forensics", [FORENSICS]),  # 02 取证：委托状态/成交/开盘锚

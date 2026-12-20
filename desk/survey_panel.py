@@ -3,7 +3,7 @@
 import pandas as pd
 import numpy as np
 
-P = r"C:\Users\user\workspace\quant_workspace\strategy_upgrade\hf\panel_01.parquet"
+P = r"C:\Users\user\quant_data\strategy_upgrade\hf\panel_01.parquet"
 import pyarrow.parquet as pq
 
 f = pq.ParquetFile(P)
@@ -27,7 +27,7 @@ if "date" in df.columns:
     print("每日标的数中位 %d" % df.groupby("date").size().median())
 
 print("\n=== 转债日线 ===")
-C = r"C:\Users\user\workspace\quant_workspace\strategy_upgrade\cbfund\daily_hist.parquet"
+C = r"C:\Users\user\quant_data\strategy_upgrade\cbfund\daily_hist.parquet"
 c = pq.read_table(C).to_pandas()
 print("行数 %s  列 %s" % (format(len(c), ","), list(c.columns)))
 print(c.head(2).to_string())

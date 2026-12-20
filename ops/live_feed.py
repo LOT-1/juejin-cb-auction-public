@@ -154,25 +154,20 @@ def stock_snapshot(symbols):
     return out
 
 
-def cb_universe(max_n=120):
-    """从本地日线里挑仍在交易、流动性够的转债。"""
-    path = os.path.join(CACHE, 'cb_universe.json')
-    try:
-        if os.path.exists(path) and time.time() - os.path.getmtime(path) < 3600:
-            with open(path, 'r', encoding='utf-8') as fh:
-                return json.load(fh)[:max_n]
-    except Exception:
-        pass
+def _scan_cb_files():
+    """扫 data_cb2/*.csv：返回 (rows, cap)。rows=[(symbol, amt20, close, last)]。"""
     import glob
+    from datetime import timedelta
     rows = []
+    cap = None
     for fp in glob.glob(os.path.join(BASE, 'data_cb2', '*.csv')):
         try:
             d = pd.read_csv(fp, usecols=['symbol', 'close', 'amount', 'eob'])
             if len(d) < 80:
                 continue
             last = pd.to_datetime(d['eob'].iloc[-1]).date()
-            if last < date.today() - __import__('datetime').timedelta(days=10):
-                continue
+            if cap is None or last > cap:
+                cap = last
             close = float(d['close'].iloc[-1])
             amt20 = float(d['amount'].tail(20).mean())
             # 2026-12-11：上限 180→260。原先 >180 直接剔除，导致实盘池从来不含
@@ -180,16 +175,51 @@ def cb_universe(max_n=120):
             # 实际选股闸门仍在策略侧（PRICE_MIN/PRICE_MAX），这里只负责给足候选。
             if close < 80 or close > 260 or amt20 < 2e7:
                 continue
-            rows.append((str(d['symbol'].iloc[-1]), amt20, close))
+            rows.append((str(d['symbol'].iloc[-1]), amt20, close, last))
         except Exception:
             continue
-    rows.sort(key=lambda x: -x[1])
-    syms = [r[0] for r in rows]          # 缓存全量，截断放到读取侧
+    if cap is not None:
+        # 12-18：过期门槛改为相对「数据自身的最新日」——退市/长期停牌的旧文件照样剔除，
+        # 但不会再因为数据源整体滞后（data_cb2 停在 12-07）把全部 556 只筛光。
+        cut = cap - timedelta(days=10)
+        rows = [r for r in rows if r[3] >= cut]
+    return rows, cap
+
+
+def cb_universe(max_n=120):
+    """从本地日线里挑仍在交易、流动性够的转债。
+
+    12-18 事故：data_cb2 停在 12-07（pull_cb_all 的 end_time 写死且遇已有文件就 skip），
+    原口径「最后日期 < 今天-10 天就丢」在 12-18 把 556 只全筛掉 → 02 池子 0 只、全天无数据。
+    现在：① 过期门槛相对数据自身最新日（见 _scan_cb_files）；
+          ② 数据整体超过 3 个自然日没更新，先调 refresh_cb_daily 增量刷新再扫；
+          ③ 空池子不写缓存（避免把 [] 落盘后 1 小时内反复命中空池）。
+    """
+    path = os.path.join(CACHE, 'cb_universe.json')
     try:
-        with open(path, 'w', encoding='utf-8') as fh:
-            json.dump(syms, fh, ensure_ascii=False)
+        if os.path.exists(path) and time.time() - os.path.getmtime(path) < 3600:
+            with open(path, 'r', encoding='utf-8') as fh:
+                cached = json.load(fh)
+            if cached:
+                return cached[:max_n]
     except Exception:
         pass
+    rows, cap = _scan_cb_files()
+    if cap is None or (date.today() - cap).days > 3:
+        try:
+            import refresh_cb_daily
+            refresh_cb_daily.refresh(quiet=True)
+            rows, cap = _scan_cb_files()
+        except Exception:
+            pass
+    rows.sort(key=lambda x: -x[1])
+    syms = [r[0] for r in rows]          # 缓存全量，截断放到读取侧
+    if syms:
+        try:
+            with open(path, 'w', encoding='utf-8') as fh:
+                json.dump(syms, fh, ensure_ascii=False)
+        except Exception:
+            pass
     return syms[:max_n]
 
 

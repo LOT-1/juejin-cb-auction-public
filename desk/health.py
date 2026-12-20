@@ -35,21 +35,18 @@ FROZEN = {
     'STOP_LOSS': {'**ST': -0.05, '***ST': -0.015},
     'BUY_CUTOFF': {'**ST': '14:30', '***ST': '14:40'},
 }
-FROZEN_SINCE = '2026-12-08'
-NEXT_REVIEW = '2027-01-31 或 30 笔打板/低吸/转债交易'
+FROZEN_SINCE = '2026-12-19'
+NEXT_REVIEW = '30 笔新样本后或 2027-01-31'
 
-# 诚实期望值（12-09 新口径：01 2-3板日线近似；02 转债日线 T+0 近似）
+# v22.2：两账户均跑 02 v21.5 转债竞价主引擎（01 为克隆机）；用 99 日干净回测口径
 EXPECT = [
-    ('**ST', '2-3板 + 主线首板（日线近似，实盘打折）', 60.6, -30.0, 2.02),
-    ('***ST', '转债 T+0（8 只×11%）', 26.1, -3.3, 7.91),
+    ('**ST', '转债竞价二号（克隆 02 v21.5，99日样本）', 70.67, -3.61, 0.55),
+    ('***ST', '转债竞价 v21.5（99日样本）', 70.67, -3.61, 0.55),
 ]
-SINCE = '2019-01-21'
+SINCE = '2026-08-04（99 个干净样本日）'
 
 
-STATE_MAP = {
-    '**ST': os.path.join(BASE, 'logs', 'dp_state_01.json'),
-    '***ST': os.path.join(BASE, 'logs', 'cb2_v14_state.json'),
-}
+STATE_MAP = {a['name']: a['state'] for a in ACCOUNTS}
 
 
 def load_state(acct):
@@ -158,10 +155,10 @@ def build():
 
     # 期望值表
     exp_rows = ''
-    for name, pool, cagr, mdd, calmar in EXPECT:
-        cls = 'good' if calmar >= 2 else ('mid' if calmar >= 1 else 'bad')
+    for name, pool, cum, mdd, daily in EXPECT:
+        cls = 'good' if daily > 0 else ('mid' if daily >= 0 else 'bad')
         exp_rows += ('<tr><td>%s</td><td>%s</td><td>%.2f%%</td><td>%.2f%%</td>'
-                     '<td class="%s">%.2f</td></tr>') % (name, pool, cagr, mdd, cls, calmar)
+                     '<td class="%s">%+.2f%%</td></tr>') % (name, pool, cum, mdd, cls, daily)
 
     # 执行质量
     if led['slips']:
@@ -240,23 +237,23 @@ h3{font-size:13px;color:var(--dim);font-weight:500;margin:0 0 10px;letter-spacin
 %s
 <div class="grid">
   <section class="card">
-    <h3>诚实期望值（%s 起，含成本 12bp）</h3>
-    <table><thead><tr><th>账户</th><th>池</th><th>年化</th><th>最大回撤</th><th>卡玛</th></tr></thead>
+    <h3>诚实期望值（%s，含成本 12bp）</h3>
+    <table><thead><tr><th>账户</th><th>池</th><th>区间累计</th><th>最大回撤</th><th>日均</th></tr></thead>
     <tbody>%s</tbody></table>
-    <div class="rule" style="margin-top:12px">01 用 0-100 情绪分决定 2/3/4 只打板仓，主做 2-3 板、首板只留主线；低吸只有 8%%×2 试验仓。02 转债扩到 8 只×11%%，加移动止盈和盘口价差过滤。两个策略都是日线近似，封单排队/买不到没有建模。</div>
+    <div class="rule" style="margin-top:12px">v22.2 起 01 与 02 都跑转债竞价 v21.5：09:25 定盘后按真实开盘价选券，限价=昨收，5 只、单票≤45%、总敞口≤90%、10:30 卖出。上表是 99 个干净样本日的历史回测（v21.5，RRST 风险中性化），不是未来收益保证；旧 01 进攻盘因生产口径 S4 被 8.6M 行面板证伪（−0.60%/笔、八年全负）而停用。</div>
   </section>
   <section class="card">
     <h3>执行与闸门</h3>
     <div class="rule" style="margin-bottom:10px">%s</div>
     <div class="rule" style="margin-bottom:10px" class="%s">%s</div>
-    <div class="rule">冻结口径：MAX_POS / MAX_W / STOP_LOSS / BUY_CUTOFF 自 <b>%s</b> 起不动，复核点 <b>%s</b>。</div>
+    <div class="rule">冻结口径：两账户共用 02 v21.5 引擎，自 <b>%s</b> 起参数冻结、任何改动先过回测与盘前数值闸；复核点 <b>%s</b>。</div>
   </section>
 </div>
 <section class="card">
   <h3>明日动作</h3>
   <div class="rule">
-    09:30 重置本金 → 09:35 两个盘同时启动：01 先扫涨停池打板，再扫炸板池找主线低吸；02 转债扫 120 只池；<br>
-    01 次日 09:35 兑现，02 14:55 全平；日亏 5%% / 4%% 各自停手。
+    09:22 两账户同时拉起 → 09:24:56 抓竞价基准 → 09:25:01 起等定盘 → 限价=昨收 → 09:30:30 撤未成交 → 10:30 全部卖出；<br>
+    09:35-14:40 触价网 B 段并行；14:55 退出。两账户状态/日志独立，日线缓存共享，任一账户日亏超限单独停手。
   </div>
 </section>
 <div class="foot">本页由 desk/health.py 生成，只读本地数据，不下单、不改状态。</div>

@@ -1,6 +1,6 @@
 import pandas as pd, numpy as np, sys
 sys.stdout.reconfigure(encoding='utf-8')
-df=pd.read_parquet(r"C:\Users\user\workspace\quant_workspace\strategy_upgrade\tick\cb_tick_5d.parquet")
+df=pd.read_parquet(r"C:\Users\user\quant_data\strategy_upgrade\tick\cb_tick_5d.parquet")
 df['d']=df.ts.dt.date
 df['sec']=df.ts.dt.hour*3600+df.ts.dt.minute*60+df.ts.dt.second
 def last_before(sub,t):

@@ -62,9 +62,11 @@ def main():
     check('年化波动落在 12%~30%（不是 219%）', 0.12 < nav['vol'] < 0.30, nav)
 
     acc = ev.compute_account('01', {'trades': []}, nav)
-    check('01 不再被误判 defensive（normal/1.0/4 只/18%）',
+    # v22.2：01 迁移为 02 v21.5 克隆机，基准参数改为 5 只 / 18% / 止损 -6%
+    check('01 不再被误判 defensive（normal/1.0/5 只/18%/止损 -6%）',
           acc['mode'] == 'normal' and acc['risk_scalar'] == 1.0
-          and acc['max_pos'] == 4 and abs(acc['max_w'] - 0.18) < 1e-9, acc)
+          and acc['max_pos'] == 5 and abs(acc['max_w'] - 0.18) < 1e-9
+          and abs(acc['stop_loss'] + 0.06) < 1e-9, acc)
 
     path2 = os.path.join(tmp, 'nav_history_reset.json')
     with open(path2, 'w', encoding='utf-8') as fh:

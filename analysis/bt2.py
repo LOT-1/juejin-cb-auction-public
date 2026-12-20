@@ -2,7 +2,7 @@
 import pandas as pd, numpy as np, sys
 sys.stdout.reconfigure(encoding='utf-8')
 np.random.seed(7)
-B=r"C:\Users\user\workspace\quant_workspace\strategy_upgrade"
+B=r"C:\Users\user\quant_data\strategy_upgrade"
 COST=1.0
 
 # 日线 + 0931

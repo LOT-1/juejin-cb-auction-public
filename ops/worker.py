@@ -52,6 +52,14 @@ def _expected_tag(name):
         return None
 
 
+def _account_field(name, key):
+    try:
+        from live_accounts import BY_NAME
+        return (BY_NAME.get(name) or {}).get(key)
+    except Exception:
+        return None
+
+
 def _file_tag(path):
     try:
         with open(path, 'r', encoding='utf-8', errors='ignore') as handle:
@@ -72,6 +80,13 @@ def main():
     # 取证各看一边。测试脚本自带的同名变量优先级更高，不受这两行影响。
     os.environ.setdefault('CB2_LOG_DIR', LOG_DIR)
     os.environ.setdefault('BF01_LOG_DIR', LOG_DIR)
+    # v22.2：同一套转债主引擎跑在 01/02 两个账户时，用清单里的 ns 给
+    # 状态/日志/审计/心跳命名空间隔离；未配置 ns 的账户不继承残留环境变量。
+    ns = _account_field(name, 'ns')
+    if ns:
+        os.environ['CB2_NS'] = str(ns)
+    else:
+        os.environ.pop('CB2_NS', None)
     os.makedirs(LOG_DIR, exist_ok=True)
     beat = _beat_path(name)
 

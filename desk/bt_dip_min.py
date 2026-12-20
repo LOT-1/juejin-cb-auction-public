@@ -19,7 +19,7 @@ from __future__ import print_function
 import numpy as np
 import pandas as pd
 
-P = r'C:\Users\user\workspace\quant_workspace\strategy_upgrade\hf\cb_min_all.parquet'
+P = r'C:\Users\user\quant_data\strategy_upgrade\hf\cb_min_all.parquet'
 FEE_BP = 2.0
 
 
