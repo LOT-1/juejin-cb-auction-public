@@ -113,6 +113,12 @@ These are in-sample **price-path** results; they assume fills near the auction o
 - Q4–Q0 stress quintile: pure deep-gap +0.2922pp (t=3.47), base +0.1991pp (t=2.19), candidate band −0.0988pp (t=−1.12); annual high-minus-low positive in 6/8 years for pure depth.
 - Interpretation: stress raises the **slope** (depth-group premium relative to the candidate band), not necessarily the **level** of the candidate band.
 
+**5) Fundamental revision vs liquidity discount: level–slope separation (theory v2.2, eight-year daily proxy)**
+
+- Proposition 24 (Grade-C linear-projection identity): \(\beta_A^{\mathrm{raw}}=\beta_A+\beta_u\mathrm{Cov}(A,u)/\mathrm{Var}(A)\); when \(\beta_u>0\) and \(\mathrm{Cov}(A,u)<0\), omitting \(u\) biases the \(A\) coefficient downward, so the coefficient rises after controlling for \(u\).
+- Controlling for the underlying stock's opening-gap proxy \(u\), the \(A\) coefficient rises from 0.1309 (t=2.08) to 0.2996 (t=4.86), paired difference +0.1687 (t=5.12, same sign in 7/7 years); within the candidate band, corr(A,u) = −0.3928. The original H25 strong form ("coefficient falls") is rejected and replaced by H25a (level effect) and H25b (conditional slope and relative selection).
+- Across \(u\) quintiles: Q0–Q4 gross-return difference is −0.2779pp (t=−6.62), while the excess-over-band difference is only +0.0237pp (t=1.57). Fundamental revision mainly shifts the level; the liquidity discount drives the cross-sectional slope. All results are close-anchored Grade-B exploratory evidence.
+
 ---
 
 ## What has been falsified (do not retry without new evidence)
@@ -143,7 +149,7 @@ These are in-sample **price-path** results; they assume fills near the auction o
 
 ## Repository map
 
-> The public snapshot contains 1,006 files, about 21.9 MB; raw market data, logs, backups and `__pycache__` are excluded.
+> The public snapshot contains 1,007 files, about 21.9 MB; raw market data, logs, backups and `__pycache__` are excluded.
 
 | Path | Contents |
 |---|---|
@@ -192,10 +198,11 @@ python desk\validate_public_repo.py
 
 - [README.md](README.md): Chinese main README.
 - [docs/OPERATIONS.md](docs/OPERATIONS.md): daily timetable, preflight gates, troubleshooting, sanitisation notes.
-- [docs/CHANGELOG.md](docs/CHANGELOG.md): version-by-version record from v18 to v22.2 / theory v2.1.
+- [docs/CHANGELOG.md](docs/CHANGELOG.md): version-by-version record from v18 to v22.2 / theory v2.2.
 - [docs/02转债_v1.6生产口径复算与退出几何_20261220.md](docs/02转债_v1.6生产口径复算与退出几何_20261220.md): eight-year production-basis recomputation and exit geometry.
 - [docs/掘金01_S4证伪与账户迁移_20261219.md](docs/掘金01_S4证伪与账户迁移_20261219.md): old 01 falsification and migration.
 - [docs/03理论_v2.1状态依赖与v31v32实证_20261220.md](docs/03理论_v2.1状态依赖与v31v32实证_20261220.md): theory v2.1 and v31/v32 evidence.
+- [docs/05理论_v2.2基本面修正与折价分割_20261220.md](docs/05理论_v2.2基本面修正与折价分割_20261220.md): theory v2.2, Proposition 24, H25a/H25b and the v33 eight-year daily-proxy test.
 
 ---
 
