@@ -88,14 +88,19 @@ _LOG_PATH = [None]
 
 def _log(msg):
     line = '[%s] %s' % (_dt.datetime.now().strftime('%Y-%m-%d %H:%M:%S'), msg)
-    print(line)
-    sys.stdout.flush()
+    # pythonw.exe 下 sys.stdout 可能为 None：写日志文件优先，控制台输出容错
     if _LOG_PATH[0]:
         try:
             with open(_LOG_PATH[0], 'a', encoding='utf-8') as fh:
                 fh.write(line + '\n')
         except Exception:
             pass
+    try:
+        if sys.stdout is not None:
+            print(line)
+            sys.stdout.flush()
+    except Exception:
+        pass
 
 
 def _default_root():
