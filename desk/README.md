@@ -1,24 +1,26 @@
-# 失效测试归档（v11 / v12 / v103 时代）
+# desk
 
-这些测试针对的是已经被删除或被替换的内部实现，留着会让人误以为"测试挂了"。
+研究、回测、执行质量与回归测试目录。
 
-## 为什么失效
+## 现役核心
 
-| 测试 | 调用的东西 | 现状 |
-|---|---|---|
-| test_cb_v11.py | `_vwap_signals` | v12 起改成低开信号，函数已删 |
-| test_cb_v11_entry.py | `_entry_vwap` | v12 起改成竞价挂单，函数已删 |
-| test_cb_v11_exit.py | `_exit_vwap` 的 VWAP 止损文案 | 现为 09:45 到点卖出 + -2.5% 止损 |
-| test_cb_v11_metric.py | `_VWAP_CACHE` | 缓存结构已重写 |
-| test_cb_v103.py | `_market_guard` | 大盘闸门已移除（弱市靠仓位与熔断控制） |
-| test_cb_v12.py | `_gap_signals` | v14 起统一走 `_plan` + `_rank_cands` |
-| test_pipeline.py | `algo(ctx)` / `risk_check(ctx)` | 现为掘金框架 `init` / `on_bar`，上下文按 bar 驱动 |
+- `audit_all.py`：静态审计，检查策略工程、账户清单、调度配置与关键路径。
+- `_runtests.py`：测试总闸，逐个子进程运行顶层 `test_*.py`，检查汇总行、`Traceback` 与退出码。
+- `health.py`：策略看板生成与冻结参数核对。
+- `execution_quality_report.py`：收盘后扫描竞价审计日志，计算成交率、滑点与未成交原因。
+- `shadow_v16_collect.py` / `shadow_v16_analyze.py`：理论仓 v1.6 预注册影子检验的采集与分析。
+- `limit_anchor_ab_20261222.py`：v22.6 限价锚 A/B 的复现脚本，结果在 `../research/v24/limit_anchor_ab_20261222.json`。
+- `build_cb2_second.py`：01 克隆账户工程生成器，自动注入 v22.6 限价 A/B 参数。
+- `test_v222_cutover.py`：双账户同源与限价 A/B 断言。
 
-## 现在的对应覆盖
+## 研究与回测
 
-- 竞价计划、排序、限价、仓位：`../test_auction_check_20261210.py`、`../test_auction_e2e_20261210.py`
-- 缓存字段与命中：`../test_cb_v13_cache.py`
-- 状态/委托/成交聚合：`../test_audit_20261210.py`、`archive/test_auditfix_20261209.py`
-- 加固回归：`../test_hardening_20261210.py`
+`backtest_v*.py`、`research_v*.py`、`sweep_*.py`、`walkforward.py` 等为各阶段回测与研究脚本；`strategies/`、`design/`、`analysis/` 与 `research/` 保存对应的设计、结果与报告。旧版本脚本保持原样，便于复核历史结论。
 
-需要复活某一条历史行为时，从 git/备份里取对应版本的 main.py，配上当时的测试，不要在现役代码上跑。
+## 数据与产物
+
+顶层 `*.csv` 为研究用 ETF 与转债缓存；`*.json` 为脚本输出；`*.html` 为看板与历史报告。`validate_public_repo.py` 检查公开仓库结构、链接与脱敏。
+
+## 归档
+
+`archive/` 保存不再参与现役回归的旧测试、一次性补丁脚本、备份与历史报告，说明见 [archive/README.md](archive/README.md)。

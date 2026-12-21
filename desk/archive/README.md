@@ -1,8 +1,21 @@
-# 历史测试归档（不入自动测试总闸）
+# desk/archive
 
-这 4 个文件在 2026-12-22（v22.4）退出码真实性修复后被 `desk/_runtests.py` 揭出真实崩溃：
+本目录保存不再参与现役回归和调度的工作文件。移入这里只为让顶层目录对应现在运行的策略与测试；文件仍在 Git 历史中可查。
 
-- `test_aggr_exec.py`、`test_steady_exec.py`、`test_v6_exec.py`：12 月上旬针对已退役的 v4/v6 演练账户（旧工程 `d146b370...`、`7d547636...`）的手工演练脚本，依赖已下线账户的实时资金查询，不是可重复的离线单测。
-- `test_auditfix_20261209.py`：12-09 针对旧版 01/02 `main.py` 的审计修复单测，此后 01 更换为竞价策略、02 升级到 v20 系列；其中 `MAX_W` 与成交回报接口均已变化，断言停留在旧版本。
+## 顶层归档测试
 
-v22.4 之前，`gm.api` 的 `atexit` 钩子把所有脚本退出码强制改为 0，且这几个脚本的崩溃输出不含总闸原来的失败关键词，于是长期显示 PASS。现在总闸会识别 `Traceback (most recent call last)` 和非零退出码，这些历史脚本不再适合作为回归测试，故移入本目录保存，不删除。当前回归测试以 `desk/test_*.py` 顶层文件为准。
+- `test_aggr_exec.py`、`test_steady_exec.py`、`test_v6_exec.py`：依赖已退役的 v4/v6 演练账户与接口。
+- `test_auditfix_20261209.py`：针对旧版 01/02 策略，`MAX_W` 与成交回报接口均已变更。
+- `test_aggr_exec.py` 等 4 个脚本在 v22.4 之前受 `gm.api` 的 `atexit` 钩子影响，退出码一度被强制改为 0；总闸现已同时检查 `Traceback` 和非零退出码。
+
+## legacy_tests
+
+2026-12-22 从 `desk/` 顶层移入的 13 个旧测试：`test_cb_v103.py`、`test_cb_v11*.py`、`test_cb_v12.py`、`test_pipeline.py`、`test_v161_median.py`、`test_v173_sizing.py`、`test_auction_dryrun.py`、`test_auction_e2e_20261210.py`、`test_audit_20261210.py`、`test_hardening_20261210.py`。它们针对已删除或已重构的模块，不在现役 35 个回归测试中。v11 / v12 / v103 的旧说明见 [legacy_tests_v11_v12_v103.md](legacy_tests_v11_v12_v103.md)。
+
+## legacy_scripts
+
+一次性补丁（`patch_*.py`）、同步脚本（`sync_doc_*.py`）、临时草图（`_ap*.py`、`_v8*.py` 等）和改动前备份（`*_pre_v*.py`、`*_backup.py`）。均不再被现役代码引用。
+
+## reports
+
+2026-12-09 前后的阶段性报告与快照，未在现役文档或脚本中引用。当前报告由 `desk/health.py`、`ops/sim_report.py` 及 `execution_quality_report.py` 生成。

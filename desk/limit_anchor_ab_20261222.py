@@ -30,10 +30,10 @@ import bt_rrst_style as rr  # noqa: E402
 
 MIN_PATH = os.environ.get(
     'CB_MIN_PATH',
-    r'C:\Users\user\workspace\quant_workspace\strategy_upgrade\hf\cb_min_all.parquet')
+    r'C:\Users\user\data\hf\cb_min_all.parquet')
 TICK_PATH = os.environ.get(
     'CB_TICK_PATH',
-    r'C:\Users\user\workspace\quant_workspace\strategy_upgrade\tick\cb_tick_5d.parquet')
+    r'C:\Users\user\data\tick\cb_tick_5d.parquet')
 OUT_DIR = os.path.join(os.path.dirname(HERE), 'research', 'v24')
 OUT = os.path.join(OUT_DIR, 'limit_anchor_ab_20261222.json')
 COST_BP = 2.0

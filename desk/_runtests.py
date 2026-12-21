@@ -19,7 +19,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PY = r'C:\Users\user\AppData\Local\Programs\Python\Python39\python.exe'
+PY = os.environ.get('CB_TEST_PYTHON') or sys.executable
 
 BAD = [
     re.compile(r'有失败项'),

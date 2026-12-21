@@ -4,6 +4,15 @@
 
 ---
 
+## 仓库整理（2026-12-22 · 不涉及策略与运行逻辑）
+
+- **结构**：公开仓 `desk/` 顶层归档 13 个失效测试、约 100 个一次性补丁与备份、26 份未引用报告，分别移入 `desk/archive/legacy_tests/`、`legacy_scripts/`、`reports/`；`ops/` 的 43 个历史探针、备份与临时 JSON 移入 `ops/archive/`。顶层现役测试保持 35 个。
+- **文档**：重写根 `README.md` 与 `README_EN.md`，补齐 `LICENSE.md`、`CITATION.cff`、`docs/README.md`、`ops/README.md`、`desk/README.md` 与各归档目录说明；`docs/OPERATIONS.md` 更新至 v22.6 / 引擎 v21.7，补充 01 限价 A/B 口径与部署机测试边界。
+- **脱敏**：清理 `desk/limit_anchor_ab_20261222.py` 与 `strategy/01_cb2_second_v21.5_main.py` 中 3 处内部工作区路径残留；公开版 `desk/_runtests.py` 改用 `sys.executable`，支持通过 `CB_TEST_PYTHON` 指定解释器。
+- **校验**：`validate_public_repo.py` 通过（821 个文本文件，20 个必需文件）。本地生产仓 `audit_all.py` 52/52、`_runtests.py` 35/35；公开快照不含 `.emgm3` 工程目录，回归测试需在部署机配置后运行。
+
+---
+
 ## 最新变更（2026-12-22 周二 · v22.6 执行限价锚 A/B：01 限价=min(昨收,开盘×1.002)）
 
 - **范围**：只改 01 克隆账户（`**ST`）的限价上限；02 主文件、TAG、选券、仓位、出场与 09:30:30 撤单时点不变。

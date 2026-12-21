@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+title: "掘金可转债竞价：双账户仿真交易系统"
+version: "22.6"
+date-released: "2026-12-22"
+authors:
+  - name: "LOT-1"
+message: "引用本仓库时请注明版本号、具体文件与日期；仓库内容为仿真研究记录，不构成投资建议。"
+keywords:
+  - 可转债
+  - 集合竞价
+  - 量化交易
+  - 市场微观结构
+  - 执行限价
+  - 逆向选择
+  - 仿真交易
+  - 锚定价差
+repository-code: "https://github.com/LOT-1/juejin-cb-auction-public"
+related-identifiers:
+  - type: doi
+    relation: is-part-of
+    resource: "https://github.com/LOT-1/liquidity-role-anchor-theory"

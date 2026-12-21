@@ -500,7 +500,7 @@ from datetime import datetime
 
 from gm.api import *
 
-BASE = r'C:\Users\user\workspace\chats\2026-12-03\new-chat-16\quant_sim'
+BASE = os.environ.get('CB2_QUANT_SIM', r'C:\Users\user\quant_sim')
 if BASE not in sys.path:
     sys.path.insert(0, BASE)
 
