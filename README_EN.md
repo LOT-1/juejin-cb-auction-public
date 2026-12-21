@@ -125,6 +125,13 @@ These are in-sample **price-path** results; they assume fills near the auction o
 - Raw \(A\) coefficient is 0.0418 (t=0.98); after controlling for the stock opening-gap proxy \(u\) it rises to 0.2068 (t=4.80), paired difference +0.1649 (t=9.21, same sign in 8/8 years); \(u\) coefficient +0.1517 (t=11.50), corr(A,u)=−0.3856.
 - Q0–Q4 gross-return difference −0.2931pp (t=−6.04, negative in 8/8 years); excess-over-band differences: Q0–Q4 +0.0434 (t=1.73), Q0–Q2 −0.0379 (t=−1.66), Q2–Q4 +0.0813 (t=4.20), an inverted-U pattern. H25a is strengthened; H25b's "all groups equal" is rejected and narrowed to "low-u excess not lower than high-u, but non-monotonic across groups". All Grade-B exploratory evidence.
 
+**7) Disagreement anchor and boundary of the conditional slope (theory v2.4, same 985-bond full sample)**
+
+- Rewrites the stock opening gap \(u\) as stock–bond anchor disagreement \(D=g_S-g_C=A+u\) and absolute disagreement \(B=|D|\); \((A,u)\leftrightarrow(A,D)\) is explicitly a coordinate change, not a new numbered proposition, and motivates boundary hypotheses H30a/H30b/H30c.
+- Controlling for \(A\), the \(B\) coefficient is −0.1552 (NW t=−8.18, \(R^2=0.1394\)), −0.1451 (t=−7.28) with controls, and −0.2628 (t=−3.05) when \(A,u,B\) and characteristics enter jointly (\(R^2\) rises from 0.3717 to 0.4024).
+- Across \(B\) quintiles, Q4 top-5 gross return is −0.0073%, candidate band −0.0299%, excess 0.0226% (t=1.09); Q4–Q0 gross difference −0.2941pp (t=−6.97, negative in 8/8 years), excess difference −0.0472pp (t=−2.03, negative in 6/8 years). Within-group \(A\) slopes Q0–Q4 are 0.0557, 0.2304, 0.4460, 0.3685, −0.0308: significant in Q2/Q3 and zero in Q4.
+- Verdict: H30a is supported at Grade B; H30b is an exploratory boundary chosen after observing the groups and needs independent replication; H30c is partially supported (top-3/5/10 Q4 excess 0.0077%/0.0226%/0.0181%, narrower but not strictly zero). All close-anchored Grade-B exploratory evidence; H25 is not replaced and production is unchanged.
+
 ---
 
 ## What has been falsified (do not retry without new evidence)
@@ -155,7 +162,7 @@ These are in-sample **price-path** results; they assume fills near the auction o
 
 ## Repository map
 
-> The public snapshot contains 1,008 files, about 21.9 MB; raw market data, logs, backups and `__pycache__` are excluded.
+> The public snapshot contains 1,009 files, about 21.9 MB; raw market data, logs, backups and `__pycache__` are excluded.
 
 | Path | Contents |
 |---|---|
@@ -204,12 +211,13 @@ python desk\validate_public_repo.py
 
 - [README.md](README.md): Chinese main README.
 - [docs/OPERATIONS.md](docs/OPERATIONS.md): daily timetable, preflight gates, troubleshooting, sanitisation notes.
-- [docs/CHANGELOG.md](docs/CHANGELOG.md): version-by-version record from v18 to v22.2 / theory v2.3.
+- [docs/CHANGELOG.md](docs/CHANGELOG.md): version-by-version record from v18 to v22.2 / theory v2.4.
 - [docs/02转债_v1.6生产口径复算与退出几何_20261220.md](docs/02转债_v1.6生产口径复算与退出几何_20261220.md): eight-year production-basis recomputation and exit geometry.
 - [docs/掘金01_S4证伪与账户迁移_20261219.md](docs/掘金01_S4证伪与账户迁移_20261219.md): old 01 falsification and migration.
 - [docs/03理论_v2.1状态依赖与v31v32实证_20261220.md](docs/03理论_v2.1状态依赖与v31v32实证_20261220.md): theory v2.1 and v31/v32 evidence.
 - [docs/05理论_v2.2基本面修正与折价分割_20261220.md](docs/05理论_v2.2基本面修正与折价分割_20261220.md): theory v2.2, Proposition 24, H25a/H25b and the v33 eight-year daily-proxy test.
 - [docs/06理论_v2.3全样本复核与生存者偏差校正_20261220.md](docs/06理论_v2.3全样本复核与生存者偏差校正_20261220.md): theory v2.3, v34 985-bond full-sample replication and the narrowed H25b.
+- [docs/07理论_v2.4分歧锚与条件斜率边界_20261221.md](docs/07理论_v2.4分歧锚与条件斜率边界_20261221.md): theory v2.4, absolute stock–bond disagreement H30 test and the conditional-slope boundary.
 
 ---
 
