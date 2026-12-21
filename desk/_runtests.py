@@ -10,7 +10,8 @@
 
 所以这里改成：逐个测试起子进程，按它自己的汇总行判定，并把原文留档。
 判定为失败的条件（任一命中）：
-    有失败项 / 失败项： / FAIL（非 0 的行）/ 失败 N（N>0）/ 失败场景 后面不是"无"
+    有失败项 / 失败项： / FAIL（非 0 的行）/ 失败 N（N>0）/ 失败场景 后面不是"无" / 未捕获 Traceback
+    或子进程退出码非 0（v22.4 起 runner/preflight 等脚本的 gm atexit 屏蔽已解除）
 """
 import os
 import re
@@ -26,6 +27,7 @@ BAD = [
     re.compile(r'^\s*FAIL\b', re.M),
     re.compile(r'失败\s+([1-9]\d*)'),
     re.compile(r'失败场景\s*(?!无)\S'),
+    re.compile(r'Traceback \(most recent call last\)'),
 ]
 
 
@@ -51,6 +53,8 @@ def main():
         out = (p.stdout or '') + (p.stderr or '')
         ok, why = judge(out)
         rc = p.returncode
+        if ok and rc != 0:
+            ok, why = False, '退出码 rc=%d' % rc
         tag = 'PASS' if ok else 'FAIL'
         note = '' if ok else '  ← %s' % why
         if not ok:

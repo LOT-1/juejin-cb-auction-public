@@ -29,6 +29,11 @@ UNIVERSE_CACHE = os.path.join(LOG_DIR, "cb_universe.json")
 STATUS_PATH = os.path.join(LOG_DIR, "cb_preheat_status.json")
 sys.path.insert(0, BASE)
 sys.path.insert(0, PROJECT)
+try:
+    from gm_atexit_guard import install_exit_code_guard as _install_exit_guard
+    _install_exit_guard()
+except Exception:
+    pass
 
 MAX_ATTEMPTS = 3
 RETRY_WAIT = 45            # 数据源没发布时等 45 秒再试

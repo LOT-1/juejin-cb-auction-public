@@ -29,6 +29,11 @@ from datetime import datetime
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE)
+try:
+    from gm_atexit_guard import install_exit_code_guard as _install_exit_guard
+    _install_exit_guard()
+except Exception:
+    pass
 
 PYTHON = r"C:\Users\user\AppData\Local\Programs\Python\Python39\python.exe"
 LOG_DIR = os.path.join(BASE, "logs")

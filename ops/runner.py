@@ -24,6 +24,11 @@ from datetime import datetime
 BASE = os.path.dirname(os.path.abspath(__file__))
 if BASE not in sys.path:
     sys.path.insert(0, BASE)
+try:
+    from gm_atexit_guard import install_exit_code_guard as _install_exit_guard
+    _install_exit_guard()
+except Exception:
+    pass
 
 try:
     from trading_calendar import is_trading_day

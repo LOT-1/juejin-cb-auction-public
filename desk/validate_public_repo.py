@@ -25,8 +25,9 @@ REQUIRED = [
     'strategy/01_cb2_second_v21.5_main.py',
     'strategy/01_stock_v79.5_main.py',
     'ops/live_accounts.py', 'ops/runner.py', 'ops/worker.py', 'ops/preflight.py',
+    'ops/gm_atexit_guard.py',
     'desk/audit_all.py', 'desk/_runtests.py', 'desk/test_v222_cutover.py',
-    'desk/test_v223_ops.py',
+    'desk/test_v223_ops.py', 'desk/test_v224_exitcode.py',
     'desk/validate_public_repo.py',
 ]
 
@@ -82,10 +83,10 @@ def check_required(errors):
 def check_readme(errors):
     zh = io.open(os.path.join(ROOT, 'README.md'), encoding='utf-8').read()
     en = io.open(os.path.join(ROOT, 'README_EN.md'), encoding='utf-8').read()
-    for token in ('掘金可转债竞价', 'v21.6', 'v22.2', '0.5520%'):
+    for token in ('掘金可转债竞价', 'v21.6', 'v22.2', 'v22.4', '0.5520%'):
         if token not in zh:
             errors.append('README.md missing key token: ' + token)
-    for token in ('Juejin Convertible-Bond Auction', 'v21.6', 'v22.2', '0.5520%'):
+    for token in ('Juejin Convertible-Bond Auction', 'v21.6', 'v22.2', 'v22.4', '0.5520%'):
         if token not in en:
             errors.append('README_EN.md missing key token: ' + token)
     if 'README_zh.md' in zh or 'README_zh.md' in en:

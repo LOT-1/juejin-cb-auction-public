@@ -72,7 +72,7 @@
 - 收盘后（14:40 后）B 段网格禁止新开仓；跳过 >30 秒陈旧行情；排除同券多模块抢单。
 - 跨日保留旧网格/做市库存与待卖标记并补记漏账；`risk` 巡检从 14:45 改到 14:56，避开主循环互斥锁。
 - `auction_check`、`runner_guard` 按 `ops/live_accounts.py` 动态巡检 01 / 02 双转债账户。
-- 静态审计 50/50、回归测试 38/38、v22.3 专项 14/14（2026-12-22 口径）。
+- 静态审计 52/52、全量回归测试 35/35、v22.4 专项 11/11、v22.3 专项 14/14（2026-12-22 口径）。
 
 **v21.7 定盘新鲜度过滤（2026-12-21 盘后，缺陷修复；不改信号、阈值、仓位）**
 
@@ -91,6 +91,15 @@
 - 收盘执行质量报告 `desk/execution_quality_report.py` 接入 runner 每日 15:12 `exec_quality` 任务，自动扫描 `cb_auction_audit.jsonl` 与 `cb_auction_audit_*.jsonl`（纳入 01 克隆的 `cb_auction_audit_b.jsonl`）。
 - 静态审计 50/50、全量回归测试 38/38、新增 `desk/test_v223_ops.py` 14/14；策略工程、账户清单与生产状态未改动。
 - 细节与核验清单见 [docs/09v22.3运维自愈与看板真实性升级_20261222.md](docs/09v22.3运维自愈与看板真实性升级_20261222.md)。
+
+**v22.4 退出码真实性与测试总闸收口（2026-12-22 盘前；不改信号、阈值、仓位）**
+
+- **根因**：`gm.api` 在导入时注册 `atexit` 回调 `exit_handler()`，内部调用 `os._exit(0)`，把任何脚本的 `sys.exit(n)` 与未捕获异常退出码都改写成 0。`preflight.py` 输出“4 项失败”却返回 0，`worker.py` 的 1001 连接失败码到不了 runner。
+- **护栏**：新增 `ops/gm_atexit_guard.py`。先让 SDK 注册原回调，再包装 `sys.exit` 与 `sys.excepthook` 记录真实退出码，并在其后注册 `atexit` 回调（LIFO 先执行），冲刷标准输出后以真实退出码 `os._exit`。已接入 `preflight.py`、`cb_preheat.py`、`cutover_01_to_cb2.py`、`worker.py`、`runner.py`、`account_link.py`。
+- **实测**：守卫单测 `sys.exit(7)` / 未捕获异常 / 正常结束分别返回 7 / 1 / 0；非交易时段 `preflight.py` 返回 4，与 4 项 FAIL 一致；`account_link.py` 无终端返回 1。
+- **测试总闸**：`desk/_runtests.py` 新增 `Traceback (most recent call last)` 与非零退出码判据，揭出 4 个被 atexit 掩盖的历史失效脚本（3 个指向已退役 v4/v6 演练账户、1 个 12-09 旧版审计单测），移入 `desk/archive/` 并写明原因。自动测试文件数 38→35，新增 `desk/test_v224_exitcode.py` 11/11。
+- **验证**：静态审计 52/52（新增“gm 退出码护栏”“退出码契约”两项），全量回归 35/35（全部真实 rc=0 且无 Traceback）；策略工程、账户清单与生产状态未改动。
+- 细节见 [docs/10v22.4退出码真实性与测试总闸收口_20261222.md](docs/10v22.4退出码真实性与测试总闸收口_20261222.md)。
 
 ---
 
@@ -182,7 +191,7 @@
 
 ## 仓库地图
 
-> 当前公开版共 1,014 个文件、约 22.4 MB；行情原文件、日志、备份与 `__pycache__` 不入库。
+> 当前公开版共 1,018 个文件、约 22.4 MB；行情原文件、日志、备份与 `__pycache__` 不入库。
 
 | 路径 | 内容 |
 |---|---|
@@ -231,7 +240,8 @@ python desk\validate_public_repo.py
 
 - [README_EN.md](README_EN.md)：英文版说明。
 - [docs/OPERATIONS.md](docs/OPERATIONS.md)：交易日时刻表、体检门禁、故障排查、脱敏说明。
-- [docs/CHANGELOG.md](docs/CHANGELOG.md)：从 v18 到 v22.3 / 理论 v2.4 的逐版记录与依据。
+- [docs/CHANGELOG.md](docs/CHANGELOG.md)：从 v18 到 v22.4 / 理论 v2.4 的逐版记录与依据。
+- [docs/10v22.4退出码真实性与测试总闸收口_20261222.md](docs/10v22.4退出码真实性与测试总闸收口_20261222.md)：gm atexit 退出码屏蔽根因、退出码护栏与测试总闸加固。
 - [docs/09v22.3运维自愈与看板真实性升级_20261222.md](docs/09v22.3运维自愈与看板真实性升级_20261222.md)：账户清单热更新、克隆快速心跳闭环、看板冻结参数实时核对与执行质量报告调度。
 - [docs/02转债_v21.6_执行安全与账实收口_20261220.md](docs/02转债_v21.6_执行安全与账实收口_20261220.md)：双账户切换与执行安全收口。
 - [docs/02转债_v1.6生产口径复算与退出几何_20261220.md](docs/02转债_v1.6生产口径复算与退出几何_20261220.md)：八年生产口径复算与退出几何。

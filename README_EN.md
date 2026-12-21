@@ -70,7 +70,7 @@ The theory behind this boundary — executable-return identity, anchor-spread de
 - No new grid entries after 14:40; skip stale quotes older than 30 seconds; prevent multiple modules from competing on the same bond.
 - Carry overnight grid/market-making inventory and pending-sell marks across days and backfill missed ledger entries; risk check moved from 14:45 to 14:56 to avoid the main-loop lock.
 - `auction_check` and `runner_guard` inspect both 01 / 02 CB accounts dynamically from `ops/live_accounts.py`.
-- Static audit 50/50, regression tests 38/38, v22.3 ops tests 14/14 (as of 2026-12-22).
+- Static audit 52/52, full regression 35/35, v22.4 exit-code tests 11/11, v22.3 ops tests 14/14 (as of 2026-12-22).
 
 **v21.7 auction-print freshness filter (after close 2026-12-21; bug fix, no signal/threshold/sizing change)**
 
@@ -88,6 +88,14 @@ The theory behind this boundary — executable-return identity, anchor-spread de
 - `desk/health.py` replaces the stale 01 `FROZEN` constants with the 17 v21.5 production parameters and checks both live `main.py` files read-only via AST; the dashboard shows frozen-parameter and heartbeat status and fixes a duplicate `class` attribute.
 - `desk/execution_quality_report.py` is scheduled daily at 15:12 as `exec_quality`, automatically scanning `cb_auction_audit.jsonl` plus `cb_auction_audit_*.jsonl` (including clone audit `cb_auction_audit_b.jsonl`).
 - Static audit 50/50, full regression 38/38, `desk/test_v223_ops.py` 14/14. Strategy code, account list and production state are unchanged. Detail: [docs/09v22.3运维自愈与看板真实性升级_20261222.md](docs/09v22.3运维自愈与看板真实性升级_20261222.md).
+
+**v22.4 exit-code truthfulness and test-gate closure (pre-open 2026-12-22; no signal/threshold/sizing change)**
+
+- **Root cause:** `gm.api` registers an `atexit` handler `exit_handler()` that calls `os._exit(0)`, rewriting every explicit `sys.exit(n)` and uncaught-exception exit code to zero. `preflight.py` printed "4 failures" yet returned 0, and `worker.py` error code 1001 never reached the runner.
+- **Guard:** new `ops/gm_atexit_guard.py`. It lets the SDK register its own handler first, wraps `sys.exit` and `sys.excepthook` to record the real code, then registers its own `atexit` callback afterwards (LIFO runs first) to flush stdout/stderr and call `os._exit(real_code)`. Wired into `preflight.py`, `cb_preheat.py`, `cutover_01_to_cb2.py`, `worker.py`, `runner.py` and `account_link.py`.
+- **Measured:** guard unit checks return 7 / 1 / 0 for `sys.exit(7)` / uncaught exception / normal exit; off-hours `preflight.py` returns 4 matching its 4 FAIL rows; `account_link.py` with no terminal returns 1.
+- **Test gate:** `desk/_runtests.py` now fails on `Traceback (most recent call last)` or a non-zero child exit code. This exposed four historical scripts that had been false-passing (three manual drills for retired v4/v6 accounts and one 12-09 unit test against an old main.py); they were moved to `desk/archive/` with an explanation. Active regression files go from 38 to 35, with new `desk/test_v224_exitcode.py` 11/11. Every remaining test now returns rc=0 without Traceback.
+- **Verification:** static audit 52/52 (two new checks), full regression 35/35; strategy code, account manifest and production state unchanged. Detail: [docs/10v22.4退出码真实性与测试总闸收口_20261222.md](docs/10v22.4退出码真实性与测试总闸收口_20261222.md).
 
 ---
 
@@ -179,7 +187,7 @@ These are in-sample **price-path** results; they assume fills near the auction o
 
 ## Repository map
 
-> The public snapshot contains 1,014 files, about 22.4 MB; raw market data, logs, backups and `__pycache__` are excluded.
+> The public snapshot contains 1,018 files, about 22.4 MB; raw market data, logs, backups and `__pycache__` are excluded.
 
 | Path | Contents |
 |---|---|

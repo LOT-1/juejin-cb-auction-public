@@ -66,7 +66,7 @@
 
 开机启动脚本在 `%APPDATA%\...\Startup\` 下，工作日 08:50–15:30 登录时静默拉起 `runner.py`。
 
-守护逻辑：runner 每 20 秒巡检两个账户的心跳文件（`logs\heartbeat_01.txt` / `heartbeat_02.txt`）；心跳超过 90 秒未更新，`runner_guard.py` 强杀并重启；策略进程盘中异常退出，runner 会立即排一次重启。v21.7 起，若日志尾部出现认证服务不可用（错误码 1025），该次退出不计入当天 3 次重启配额，改为 15/30/60/120/300 秒退避重试。v22.3 起，主循环每 20 秒检查 `live_accounts.py` 的修改时间与大小，变化即热更新 `TASKS` 与 `LIVE_BY_NAME`；克隆账户快速心跳必须与 `fast_beat_02<b>.txt` 规则一致，启动/重载时自检并由 `preflight.py` 复核。
+守护逻辑：runner 每 20 秒巡检两个账户的心跳文件（`logs\heartbeat_01.txt` / `heartbeat_02.txt`）；心跳超过 90 秒未更新，`runner_guard.py` 强杀并重启；策略进程盘中异常退出，runner 会立即排一次重启。v21.7 起，若日志尾部出现认证服务不可用（错误码 1025），该次退出不计入当天 3 次重启配额，改为 15/30/60/120/300 秒退避重试。v22.3 起，主循环每 20 秒检查 `live_accounts.py` 的修改时间与大小，变化即热更新 `TASKS` 与 `LIVE_BY_NAME`；克隆账户快速心跳必须与 `fast_beat_02<b>.txt` 规则一致，启动/重载时自检并由 `preflight.py` 复核。v22.4 起，`ops\gm_atexit_guard.py` 解除掘金 SDK 的 `atexit os._exit(0)` 对退出码的屏蔽，`preflight/cb_preheat/cutover/worker/runner/account_link` 的失败退出码与 runner 的 1001 重试分支恢复可观测。
 
 ---
 
@@ -75,8 +75,9 @@
 | 工具 | 做什么 | 通过标准 |
 |---|---|---|
 | `ops\preflight.py` | 开盘前体检：终端进程、端口、账户净值、版本 TAG、数值闸（发送时点、`EXIT_HM=10:30`、`ORDERS=5`、`MM_ON=False`、`AUC_SNAP_AT`、`AUC_LANDED_DEADLINE` 等） | 退出码 = `[FAIL]` 条数，0 为全绿 |
-| `desk\audit_all.py` | 结构审计：策略常量、版本闸、死代码接线、学习层门禁、v21.3–v22.3 执行安全与运维接线 | 50/50 |
-| `desk\_runtests.py` | 单元测试总入口（假时钟模拟整个交易日；含 v21.x、v22.2 切换与 v22.3 运维测试） | 38/38 |
+| `desk\audit_all.py` | 结构审计：策略常量、版本闸、死代码接线、学习层门禁、v21.3–v22.4 执行安全、运维接线与退出码护栏 | 52/52 |
+| `desk\_runtests.py` | 单元测试总入口（假时钟模拟整个交易日；含 v21.x、v22.2 切换、v22.3 运维与 v22.4 退出码测试；识别 Traceback 与非零退出码；历史失效脚本已移入 `desk/archive/`） | 35/35 |
+| `desk\test_v224_exitcode.py` | v22.4 专项：退出码守卫（7/1/0）、幂等、6 个脚本接入、测试总闸判据 | 11/11 |
 | `desk\test_v223_ops.py` | v22.3 专项：克隆快速心跳、清单热更新、冻结参数 AST 核对、看板自检、执行质量报告 | 14/14 |
 | `desk\test_v222_cutover.py` | v22.2 账户迁移与双转债账户隔离测试 | 38/38 |
 | `desk\check_undefined.py` | 未定义名字扫描（symtable + `dir(gm.api)`，补 pyflakes 对 `from gm.api import *` 失明的洞） | 0 条 |

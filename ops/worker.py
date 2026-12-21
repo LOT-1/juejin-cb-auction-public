@@ -19,6 +19,11 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 LOG_DIR = os.path.join(BASE, "logs")
 if BASE not in sys.path:
     sys.path.insert(0, BASE)
+try:
+    from gm_atexit_guard import install_exit_code_guard as _install_exit_guard
+    _install_exit_guard()
+except Exception:
+    pass
 
 
 def _beat_path(name):

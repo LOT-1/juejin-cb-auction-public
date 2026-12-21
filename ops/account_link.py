@@ -21,6 +21,11 @@ import urllib.request
 BASE = os.path.dirname(os.path.abspath(__file__))
 if BASE not in sys.path:
     sys.path.insert(0, BASE)
+try:
+    from gm_atexit_guard import install_exit_code_guard as _install_exit_guard
+    _install_exit_guard()
+except Exception:
+    pass
 
 TOKEN = 'REDACTED_EMGM_TOKEN'
 GATEWAY = 'http://127.0.0.1:7002'
@@ -30,8 +35,8 @@ try:
     ACCOUNTS = _ids()
 except Exception:                        # 兜底：清单坏了也不至于连不上账户
     ACCOUNTS = {
-        '**ST': '00000008-0000-4000-8000-000000000008',
-        '***ST': '00000005-0000-4000-8000-000000000005',
+        '**ST': '00000012-0000-4000-8000-000000000012',
+        '***ST': '00000011-0000-4000-8000-000000000011',
     }
 
 

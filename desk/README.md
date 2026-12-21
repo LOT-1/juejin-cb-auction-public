@@ -18,7 +18,7 @@
 
 - 竞价计划、排序、限价、仓位：`../test_auction_check_20261210.py`、`../test_auction_e2e_20261210.py`
 - 缓存字段与命中：`../test_cb_v13_cache.py`
-- 状态/委托/成交聚合：`../test_audit_20261210.py`、`../test_auditfix_20261209.py`
+- 状态/委托/成交聚合：`../test_audit_20261210.py`、`archive/test_auditfix_20261209.py`
 - 加固回归：`../test_hardening_20261210.py`
 
 需要复活某一条历史行为时，从 git/备份里取对应版本的 main.py，配上当时的测试，不要在现役代码上跑。

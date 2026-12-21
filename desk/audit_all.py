@@ -435,6 +435,33 @@ try:
 except Exception as exc:  # noqa: BLE001
     ck(False, "账户清单热更新", repr(exc))
 
+# ---------- v22.4 退出码真实性（gm.api atexit os._exit(0) 屏蔽） ----------
+try:
+    _guard_src = read(os.path.join(ROOT, "gm_atexit_guard.py"))
+    _guard_files = ["worker.py", "preflight.py", "cb_preheat.py",
+                    "cutover_01_to_cb2.py", "runner.py", "account_link.py"]
+    _guard_missing = [fn for fn in _guard_files
+                      if "install_exit_code_guard" not in read(os.path.join(ROOT, fn))]
+    ck("_REAL_OS_EXIT" in _guard_src and "atexit.register(_final_exit)" in _guard_src
+       and not _guard_missing,
+       "gm 退出码护栏",
+       "6/6 脚本接入；atexit 回调保留 sys.exit/未捕获异常的真实退出码"
+       if not _guard_missing else "缺：" + ",".join(_guard_missing))
+except Exception as exc:  # noqa: BLE001
+    ck(False, "gm 退出码护栏", repr(exc))
+
+try:
+    _pf_src = read(os.path.join(ROOT, "preflight.py"))
+    _cbp_src = read(os.path.join(ROOT, "cb_preheat.py"))
+    _wk_src = read(os.path.join(ROOT, "worker.py"))
+    _rt_src = read(os.path.join(ROOT, "desk", "_runtests.py"))
+    ck("sys.exit(main())" in _pf_src and "sys.exit(main())" in _cbp_src
+       and "sys.exit(code)" in _wk_src
+       and "Traceback" in _rt_src and "rc != 0" in _rt_src,
+       "退出码契约", "preflight/cb_preheat/worker/测试总闸均保留真实退出码")
+except Exception as exc:  # noqa: BLE001
+    ck(False, "退出码契约", repr(exc))
+
 # ---------- 未定义名字扫描（v79.4 事故：01 的 _sec NameError 溜过了所有检查） ----------
 try:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

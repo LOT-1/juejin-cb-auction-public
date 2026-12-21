@@ -1,6 +1,18 @@
 # 版本演进日志
 
-> 按时间倒序，记录各版本的改动与依据（已更新至 v22.3）。当前状态与使用说明见 [README](../README.md)，系统运维手册见 [OPERATIONS.md](OPERATIONS.md)。
+> 按时间倒序，记录各版本的改动与依据（已更新至 v22.4）。当前状态与使用说明见 [README](../README.md)，系统运维手册见 [OPERATIONS.md](OPERATIONS.md)。
+
+---
+
+## 最新变更（2026-12-22 周二 · v22.4 退出码真实性与测试总闸收口）
+
+- **范围**：不改策略信号、阈值、仓位、账户清单与版本闸；只修监控退出码与测试判据。
+- **根因**：掘金 SDK `gm/api/__init__.py` 第 404–407 行注册 `atexit` 回调 `exit_handler()`，调用 `os._exit(0)`，把所有导入过 `gm.api` 的脚本退出码强制改写成 0。非交易时段直接运行 `preflight.py` 输出“4 项失败，3 项提示（共 23 项）”而子进程 `returncode=0`；`worker.py` 的 1001 连接失败码无法送达 runner，`CONN_FAIL_LIMIT=3` 的终端重启分支历史上从未真正触发。
+- **退出码护栏**：新增 `ops/gm_atexit_guard.py`（`install_exit_code_guard()`，幂等）。先让 SDK 注册原回调，再包装 `sys.exit` 与 `sys.excepthook` 记录真实退出码，随后注册本模块的 `atexit` 回调；LIFO 下本回调先执行，冲刷 `stdout/stderr` 后调用 `os._exit(真实退出码)`，保留 SDK 原回调但不再被它抹零。接入 `preflight.py`、`cb_preheat.py`、`cutover_01_to_cb2.py`、`worker.py`、`runner.py`、`account_link.py`，均以 `try/except` 包裹。
+- **实测**：守卫单测 `sys.exit(7)`→7、未捕获 `RuntimeError`→1、正常结束→0 且 `OK_MARK` 输出保留；非交易时段 `preflight.py`→4（与 4 项 FAIL 一致），`account_link.py` 无终端→1。
+- **测试总闸加固**：`desk/_runtests.py` 新增 `Traceback (most recent call last)` 与非零子进程退出码两条失败判据。新判据揭出 4 个长期误判为 PASS 的历史脚本：`test_aggr_exec.py`、`test_steady_exec.py`、`test_v6_exec.py` 指向已退役 v4/v6 演练账户（旧工程 `d146b370…` / `7d547636…`），`test_auditfix_20261209.py` 断言停留在旧版 `main.py`（`MAX_W` 由 14% 调到 18% 后预期成交量已变）。4 个脚本移入 `desk/archive/` 并附 `README.md` 说明，不删除。自动测试文件数 38→35（剔除 4 个假绿，新增 1 个真测），新增 `desk/test_v224_exitcode.py` 11/11；`desk/test_v223_ops.py` 14/14。
+- **审计与校验**：`desk/audit_all.py` 新增“gm 退出码护栏”“退出码契约”两项，52/52；全量回归 35/35，全部子进程真实 rc=0 且无 Traceback；公开校验器把 `ops/gm_atexit_guard.py` 与 `desk/test_v224_exitcode.py` 列为必需文件。
+- **文档**：新增 `docs/10v22.4退出码真实性与测试总闸收口_20261222.md`；README / README_EN / OPERATIONS 同步计数、时刻表说明与链接。
 
 ---
 
