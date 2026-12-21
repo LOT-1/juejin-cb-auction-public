@@ -500,6 +500,9 @@ def main():
         if not os.path.isdir(out_dir):
             os.makedirs(out_dir)
         _LOG_PATH[0] = os.path.join(out_dir, 'collector.log')
+        if os.path.exists(os.path.join(out_dir, 'COMPLETE.txt')) and not args.force:
+            _log('目标 %d 个有效交易日已完成（COMPLETE.txt），停止采集，保持固定窗口' % TARGET_VALID_DAYS)
+            return 0
 
     if not os.path.exists(args.state):
         _log('状态文件不存在：%s' % args.state)
