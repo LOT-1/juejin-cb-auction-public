@@ -630,7 +630,9 @@ def main():
     if not ev0.get('complete') or not ev1.get('complete') or not ev2.get('complete') or not ev3.get('complete'):
         invalid_reasons.append('变体退出价不完整')
     # 若生产有委托而对应券行情缺失（非 no_trade），同样无效
-    missing_prod = [s for s in prod_syms if s not in prices or (prices.get(s) and not prices.get(s).get('fetch_ok'))]
+    missing_prod = [s for s in prod_syms
+                    if s not in prices or (prices.get(s) and not prices.get(s).get('fetch_ok'))
+                    or not (prices.get(s) or {}).get('open_0925')]
     if missing_prod:
         invalid_reasons.append('生产委托券行情缺失：%s' % ','.join(missing_prod))
 
