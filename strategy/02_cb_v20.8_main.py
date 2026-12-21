@@ -1922,6 +1922,8 @@ def _auction_phase():
         # v18.0：等竞价开盘价落地。09:25:00 定盘，行情推送有延迟，轮询到
         # 至少 OPEN_READY_MIN 只出现非零跳空再动手；到 09:29:45 还没落地，当日不做。
         ready = 0
+        _changed = set()
+        _planb_ok = set()
         if AUC_MODE:
             # v20.7：等 09:25:00 定盘再选券。09:24:56 先抓一帧基准快照（此时 open 还是昨日值），
             # 09:25:01 起轮询，直到 ≥AUC_LANDED_RATIO 的标的 open 相对基准发生变化
@@ -1943,11 +1945,12 @@ def _auction_phase():
                 while _sec() < AUC_LANDED_DEADLINE:
                     _fast_beat()
                     _probe = _snapshot(list(uni.keys())) if uni else {}
-                    _chg = 0
+                    _changed = set()
                     for _s, _q in (_probe or {}).items():
                         _o = _quote_num((_q or {}).get('open'))
                         if _o > 0 and abs(_o - _pre_open.get(_s, 0.0)) > 1e-6:
-                            _chg += 1
+                            _changed.add(_s)
+                    _chg = len(_changed)
                     if _chg >= _need:
                         break
                     time.sleep(0.4)
@@ -1978,11 +1981,13 @@ def _auction_phase():
                 time.sleep(0.2)
             probe = _snapshot(list(uni.keys())) if uni else {}
             moved = 0
+            _planb_ok = set()
             for _s, _q in (probe or {}).items():
                 _p = _quote_num((_q or {}).get('price'))
                 _pc = _quote_num((uni.get(_s) or {}).get('pre_close'))
                 if _p > 0 and _pc > 0 and abs(_p / _pc - 1.0) > 0.001:
                     moved += 1
+                    _planb_ok.add(_s)
             if moved < OPEN_READY_MIN:
                 state['auction'] = {'date': today, 'done': True, 'skipped': 'noopen'}
                 _save(state)
@@ -2004,6 +2009,20 @@ def _auction_phase():
         _log('v14 仓位口径 单笔约 {:.0f} 元，{} 只 × {:.0%}，总敞口 {:.0%}'.format(
             nav0 * w, n_max, w, cap))
         quotes = _snapshot(list(uni.keys())) if uni else {}
+        # v21.7：定盘落地是“足够多标的 open 已更新”，不等于每只都更新。
+        # 部分标的在 09:25:02 仍带昨日 open（12-21 五只里三只如此，118056
+        # 昨日 open 被当成今日低开、实际高开 1.2% 致限价买不到），必须只让
+        # 本轮 open 确实变化的标的进入选券；Plan B 同理只认实时价已跳空的标的。
+        if AUC_MODE and not plan_b and _changed:
+            _n_before = len(quotes)
+            quotes = {_s: _q for _s, _q in quotes.items() if _s in _changed}
+            _log('v21.7 定盘新鲜度过滤：保留 open 已更新 {} 只，剔除 {} 只未刷新报价'.format(
+                len(quotes), _n_before - len(quotes)))
+        elif plan_b and _planb_ok:
+            _n_before = len(quotes)
+            quotes = {_s: _q for _s, _q in quotes.items() if _s in _planb_ok}
+            _log('v21.7 Plan B 新鲜度过滤：保留实时跳空 {} 只，剔除 {} 只未刷新报价'.format(
+                len(quotes), _n_before - len(quotes)))
         mode, plan, ind = _plan(uni, quotes, n_max, w)
         for sym in uni:
             q = quotes.get(sym) or {}

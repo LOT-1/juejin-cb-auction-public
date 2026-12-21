@@ -18,6 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 REQUIRED = [
     'README.md', 'README_EN.md',
+    'desk/shadow_v16_collect.py',
     'docs/OPERATIONS.md', 'docs/CHANGELOG.md',
     'strategy/02_cb_v20.8_main.py',
     'strategy/01_cb2_second_v21.5_main.py',

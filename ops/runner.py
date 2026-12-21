@@ -403,6 +403,25 @@ def mutex_busy(task, since):
         return False
 
 
+def transient_auth_failure(task, since):
+    """识别策略因终端认证服务瞬时不可用（1025）而退出。
+
+    这类失败与策略逻辑、行情或订单无关；若按普通异常退出消耗三次重启额度，
+    一次几十秒的认证抖动就会让账户停摆整个下午。只认本次启动之后写入日志的
+    认证错误标记，避免把上一轮的旧日志算到本轮头上。
+    """
+    safe = task["name"].replace("*", "star")
+    path = os.path.join(LOG_DIR, "{}.log".format(safe))
+    try:
+        if not os.path.exists(path) or os.path.getmtime(path) < float(since or 0) - 5:
+            return False
+        with open(path, "r", encoding="utf-8", errors="ignore") as handle:
+            tail = handle.read()[-4000:]
+        return ("无法连接到认证服务" in tail) or ('"status": 1025' in tail) or ('"status":1025' in tail)
+    except Exception:
+        return False
+
+
 def job_log_has_error(name):
     """进程退出码为 0、但日志里有 Traceback 时，仍判失败。
 
@@ -576,6 +595,7 @@ def main():
                     log("{} 强制启动失败：{}".format(task["name"], exc))
     jobs = []
     failures = collections.defaultdict(list)
+    auth_failures = collections.defaultdict(list)
     last_awake = None
     last_day = datetime.now().date()
     last_conn_check = 0.0
@@ -602,6 +622,7 @@ def main():
         if now.hour >= 13 and last_pm_reset != now.date():
             restart_count.clear()
             restart_at.clear()
+            auth_failures.clear()
             last_pm_reset = now.date()
             log("午后开盘，重启计数清零")
 
@@ -733,6 +754,18 @@ def main():
                     continue
                 if code == 0 and in_lunch(now):
                     log("{} 午休正常退出 code=0，不记异常".format(name))
+                    continue
+                if (state.get("mode") == "algo" and in_session(now) and not past_hard_stop(now)
+                        and not st.get("algo") and not st.get("halt")
+                        and transient_auth_failure(task, state.get("started") or 0)):
+                    stamp = time.time()
+                    fails = [t for t in auth_failures[name] if stamp - t < 1800]
+                    fails.append(stamp)
+                    auth_failures[name] = fails
+                    delay = min(MAX_BACKOFF, 15 * (2 ** min(len(fails) - 1, 4)))
+                    restart_at[name] = stamp + delay
+                    log("{} 认证服务暂时不可用（1025），{}秒后重试（不消耗异常额度，近30分钟第{}次）".format(
+                        name, delay, len(fails)))
                     continue
                 if (code != 1001 and state.get("mode") == "algo"
                         and in_session(now) and not past_hard_stop(now)

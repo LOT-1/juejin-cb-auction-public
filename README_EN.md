@@ -8,12 +8,12 @@ Every order goes to a simulated account. Nothing in this repository touches real
 
 ---
 
-## At a glance (2026-12-20)
+## At a glance (2026-12-21)
 
 | Account | Book | Current engine | Version / TAG | State file |
 |---|---|---|---|---|
-| 02 · `***ST` | Convertible bonds No. 1 · ¥1M simulated | v21.6 CB auction (Engine A main + Engine B dip grid) | code v21.6 / TAG `***ST-v20.8` | `logs/cb2_v14_state.json` |
-| 01 · `**ST` | Convertible bonds No. 2 · ¥1M simulated (v22.2 migration) | Independent clone of the same source; separate ledger, log and heartbeat | code v21.6 / TAG `**ST-v21.5` | `logs/cb2b_v14_state.json` |
+| 02 · `***ST` | Convertible bonds No. 1 · ¥1M simulated | v21.7 CB auction (Engine A main + Engine B dip grid) | code v21.7 / TAG `***ST-v20.8` | `logs/cb2_v14_state.json` |
+| 01 · `**ST` | Convertible bonds No. 2 · ¥1M simulated (v22.2 migration) | Independent clone of the same source; separate ledger, log and heartbeat | code v21.7 / TAG `**ST-v21.5` | `logs/cb2b_v14_state.json` |
 
 > **v22.2 migration:** the old 01 A-share offence book (v79.5, main engine S4) was re-tested on the production basis over 8,642,798 panel rows (2019–2026): n=2,478, net mean −0.6038%/trade, win rate 28.3%, day-clustered t=−12.78, negative in every year from 2019 to 2026; four paper trades averaged −0.7273%. Old 01 therefore stops opening positions and is switched to a second CB auction account at 10:10 / 13:20 on 2026-12-21 after liquidation. Until then it only liquidates under the old manifest.
 
@@ -47,7 +47,7 @@ The theory behind this boundary — executable-return identity, anchor-spread de
 - Sizing: equal weight `w = min(90% / n, 45%)` (18% each for 5 names, 22.5% each for 4, single-name cap 45%).
 - Order: **limit = previous close**, sent as soon as the auction print lands.
 
-**A day in account 02 (v21.6)**
+**A day in account 02 (v21.7)**
 
 | Time | Event |
 |---|---|
@@ -71,6 +71,14 @@ The theory behind this boundary — executable-return identity, anchor-spread de
 - Carry overnight grid/market-making inventory and pending-sell marks across days and backfill missed ledger entries; risk check moved from 14:45 to 14:56 to avoid the main-loop lock.
 - `auction_check` and `runner_guard` inspect both 01 / 02 CB accounts dynamically from `ops/live_accounts.py`.
 - Static audit 48/48, regression tests 37/37, v22.2 cutover tests 38/38 (as of 2026-12-20).
+
+**v21.7 auction-print freshness filter (after close 2026-12-21; bug fix, no signal/threshold/sizing change)**
+
+- **Defect:** the 09:25 poll only checked that enough symbols showed a changed `open` versus 09:24:56, then passed every `uni` quote into `_plan`. On 12-21, 3 of 5 selected bonds still carried the previous session's `open`; one actually opened about 1.2% higher, was treated as a gap-down from the stale open, and its limit of 178.472 missed the true open of 180.66. The threshold proved "enough prints landed", not "every quote refreshed".
+- **Fix:** record the set `_changed` of symbols whose `open` truly changed and restrict normal-path selection to it; Plan B records the live-price gap set `_planb_ok` and filters likewise; logs report kept/dropped counts.
+- **Daemon resilience:** when the auth service is temporarily unavailable (status 1025), runner no longer consumes the day's three `restart_count` attempts; it retries with a 15/30/60/120/300 s backoff, cleared at 13:00 with the normal counters.
+- **Shadow-test collector:** `desk/shadow_v16_collect.py` runs daily at 15:40 under the unchanged v1.6 preregistration, fetches 1-minute bars for all 243 candidates and recomputes V0/V1/V2/V3. 12-21 is recorded invalid because of the v21.6 defect, extending the window by one day (see `research/v30/AMENDMENT_01_20261221.md` in the theory repo). The collector does not change production.
+- Audit detail: [docs/08v21.7定盘新鲜度与影子采集_20261221.md](docs/08v21.7定盘新鲜度与影子采集_20261221.md).
 
 ---
 
@@ -162,7 +170,7 @@ These are in-sample **price-path** results; they assume fills near the auction o
 
 ## Repository map
 
-> The public snapshot contains 1,009 files, about 21.9 MB; raw market data, logs, backups and `__pycache__` are excluded.
+> The public snapshot contains 1,011 files, about 21.9 MB; raw market data, logs, backups and `__pycache__` are excluded.
 
 | Path | Contents |
 |---|---|
