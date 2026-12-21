@@ -143,9 +143,13 @@ check('01 engine=cb2 / ns=b', a01.get('engine') == 'cb2' and a01.get('ns') == 'b
 check('01 tag=**ST-v21.5', a01.get('tag') == '**ST-v21.5', a01.get('tag'))
 check('01 状态/日志走 cb2b', a01['state'].endswith('cb2b_v14_state.json')
       and a01['log'].endswith('cb2b_v14.log'), (a01['state'], a01['log']))
+check('01 快速心跳指向 fast_beat_02b.txt',
+      a01.get('fast_beat', '').endswith('fast_beat_02b.txt'), a01.get('fast_beat'))
 check('01 时刻表 09:22 起', tuple(a01['timetable'][0]) == (9, 22, 'auction'), a01['timetable'])
 check('02 配置未变', accs['02'].get('tag') == '***ST-v20.8'
       and accs['02']['state'].endswith('cb2_v14_state.json'))
+check('02 快速心跳保持 fast_beat_02.txt',
+      accs['02'].get('fast_beat', '').endswith('fast_beat_02.txt'), accs['02'].get('fast_beat'))
 
 print('\n【4】切换脚本 fail-closed / 原子切换')
 spec = importlib.util.spec_from_file_location('cut_v222', os.path.join(ROOT, 'cutover_01_to_cb2.py'))
@@ -165,7 +169,10 @@ try:
     }.items():
         setattr(cut, k, v)
     os.makedirs(cut.LOGS, exist_ok=True)
-    old_live = io.open(os.path.join(ROOT, 'live_accounts.py'), encoding='utf-8').read()
+    # 切换已上线后，ROOT/live_accounts.py 本身已是新清单；构造切换前的旧清单
+    # 夹具时去掉克隆工程路径，避免 _already_switched() 提前短路。
+    old_live = io.open(os.path.join(ROOT, 'live_accounts.py'), encoding='utf-8').read().replace(
+        'cb2_second_20261219', '00000002-0000-4000-8000-000000000002')
     new_live = io.open(la_new, encoding='utf-8').read()
     io.open(cut.LIVE, 'w', encoding='utf-8').write(old_live)
     io.open(cut.NEW_LIVE, 'w', encoding='utf-8').write(new_live)
@@ -222,6 +229,15 @@ check('旧 01 默认 S4 关且 MAX_POS=0', "or '0').strip().lower()" in m01 and 
 check('旧 01 _exit_prev 识别清仓标志', 'FORCE_EXIT_FLAG' in m01 and '迁移清仓' in m01)
 wk = io.open(os.path.join(ROOT, 'worker.py'), encoding='utf-8').read()
 check('worker 注入 CB2_NS', "os.environ['CB2_NS'] = str(ns)" in wk and "_account_field(name, 'ns')" in wk)
+
+print('\n【6】runner 快速心跳路径与克隆命名空间对齐')
+import runner as _runner
+check('runner **ST -> fast_beat_02b.txt',
+      os.path.basename(_runner.fast_beat_path('**ST')) == 'fast_beat_02b.txt',
+      _runner.fast_beat_path('**ST'))
+check('runner ***ST -> fast_beat_02.txt',
+      os.path.basename(_runner.fast_beat_path('***ST')) == 'fast_beat_02.txt',
+      _runner.fast_beat_path('***ST'))
 
 print('\n合计 通过 %d 失败 %d' % (PASS, FAIL))
 sys.exit(0 if FAIL == 0 else 1)

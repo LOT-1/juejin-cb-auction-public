@@ -4,6 +4,15 @@
 
 ---
 
+## 最新变更（2026-12-22 周二 · v22.2.5 克隆机快速心跳对齐与切换后测试修复）
+
+- **缺陷**：`runner.fast_beat_age()` 原先按 `heartbeat_{key}` 机械替换为 `fast_beat_{key}`，对 01 克隆机推导出 `logs/fast_beat_01.txt`；但克隆策略的 `FAST_BEAT` 按命名空间实际写 `logs/fast_beat_02b.txt`。结果 `age` 恒为 `None`，01 的 90 秒主循环卡死检测处于失效状态（不影响策略逻辑，但守护看不见卡死）。
+- **修复**：`live_accounts.py` 增加显式 `fast_beat` 字段（01→`logs/fast_beat_02b.txt`，02→`logs/fast_beat_02.txt`）；`runner.fast_beat_path()` 优先读清单，缺失时才回退旧推导。`worker.py` 仍按 `heartbeat_01.txt` 写普通心跳，两套心跳职责不混。
+- **测试**：`desk/test_v222_cutover.py` 新增 01/02 快速心跳与 runner 路径断言；同时修复切换已上线后的夹具（旧清单去掉克隆工程路径）与 `desk/test_v791_fills.py` 的版本闸断言（按切换前后接受对应 TAG）。回归 `test_v222_cutover.py` 42/42，`desk/audit_all.py` 48/48，测试总闸 37/37。
+- **实盘核验**：12-21 10:10 `cutover_01_to_cb2.py` 返回 `switched`，旧 01 已清仓并写入空仓种子状态；切换发生在竞价窗口后，当日 01 不再开仓，12-22 为首个完整交易日。12-21 11:57、15:01 的 runner 重启是盘中人工处置；09:03 计划任务本身已正常触发并运行至 15:35，`LastTaskResult=0xFFFFFFFF` 对应原进程被替换，不是计划任务未启动。
+
+---
+
 ## v21.7 定盘新鲜度过滤、守护认证韧性与影子采集（2026-12-21）
 
 - **缺陷**：09:25 定盘轮询只检查 `open` 相对 09:24:56 变化数量达到阈值，随后把全部 `uni` 的 `quotes.open` 送入 `_plan`。12-21 的 5 笔选券中 3 只仍带上一交易日 `open`（SHSE.110084、SHSE.118056、SHSE.110086），其中 118056 实际高开约 1.2% 却被旧 open 算成低开，限价 178.472 低于真实开盘 180.66，未成交。整体阈值≠全部刷新。

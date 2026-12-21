@@ -61,6 +61,13 @@ for a in ACCOUNTS:
         a.setdefault('log', os.path.join(
             LOGS, {'01': 'dp_01.log', '02': 'cb2_v14.log'}[a['key']]))
     a['heartbeat'] = os.path.join(LOGS, 'heartbeat_{}.txt'.format(a['key']))
+    # v22.2：快速心跳与策略 FAST_BEAT 同一路径。克隆机按命名空间写成
+    # fast_beat_02<b>.txt，而普通心跳仍按账户 key 写 heartbeat_01.txt。
+    if a.get('ns'):
+        a.setdefault('fast_beat', os.path.join(
+            LOGS, 'fast_beat_02{}.txt'.format(a['ns'])))
+    else:
+        a.setdefault('fast_beat', os.path.join(LOGS, 'fast_beat_{}.txt'.format(a['key'])))
 
 BY_NAME = {a['name']: a for a in ACCOUNTS}
 

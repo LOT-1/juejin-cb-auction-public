@@ -342,8 +342,17 @@ def heartbeat_age(name):
         return None
 
 
+def fast_beat_path(name):
+    """策略主循环写出的快速心跳；克隆账户的命名空间与账户 key 不同，
+    必须从账户清单显式取路径，不能只把 heartbeat_ 换成 fast_beat_。"""
+    acct = LIVE_BY_NAME.get(name)
+    if acct and acct.get("fast_beat"):
+        return acct["fast_beat"]
+    return heartbeat_path(name).replace("heartbeat_", "fast_beat_")
+
+
 def fast_beat_age(name, since=None):
-    path = heartbeat_path(name).replace("heartbeat_", "fast_beat_")
+    path = fast_beat_path(name)
     try:
         mtime = os.path.getmtime(path)
         if since is not None and mtime < since:
