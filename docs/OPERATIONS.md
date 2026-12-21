@@ -44,7 +44,7 @@
 7. **10:30** A 段持仓全部卖出（`EXIT_HM = 10:30`；卖单 90 秒未成交自动重试）。
 8. **13:00 / 13:10** 两个 `algo` 补做窗口；**14:56** `risk` 巡检（避开主循环互斥锁，早于 15:05 日报）。
 9. **14:55** 主循环退出并释放单实例锁。
-10. **15:05–15:30** 仿真日报 → 首跑取证 → 策略看板 → 转债日线缓存 → `evolution.py` 按账户分别重算次日学习层参数。
+10. **15:05–15:30** 仿真日报 → 首跑取证 → 模块胜率 → **15:12 双账户执行质量报告** → 策略看板 → 转债日线缓存 → `evolution.py` 按账户分别重算次日学习层参数。
 11. **15:40** v1.6 影子检验采集器 `desk\shadow_v16_collect.py`（计划任务 `JuejinShadowV16Collector`）：抓取全池 1 分钟线并复算 V0/V1/V2/V3，写 `research\shadow_v16\daily.csv` 与 `raw\`；停止条件为 40 个有效交易日且候选券日 ≥ 600。窗口未达标时 `desk\shadow_v16_analyze.py` 只输出 `status=incomplete`（`--interim` 仅调试）；达标后一次性计算主终点。不交易、不改生产。
 
 > C 段做市已于 v20.7 关停：`MM_ON = False`。197 轮仿真平均 −5.39bp/轮，96 组 tick 参数单轮期望恒负。
@@ -59,13 +59,14 @@
 | 每天 09:25 | 守护看门狗 | `ops\runner_guard.py` |
 | 每天 09:35 | 盘中脉搏 | `ops\pulse.py` |
 | 工作日 15:12 | 纸面账户日更 | `paper\ledger.py --update` |
+| 每天 15:12（runner 内置） | 收盘执行质量报告 | `desk\execution_quality_report.py` |
 | 每天 15:20 | 策略看板 | `desk\health.py` |
 | 每天 15:05 | 仿真日报 | `ops\sim_report.py`（按需启用） |
 | 每天 15:40 | v1.6 影子检验采集 | `desk\shadow_v16_collect.py` |
 
 开机启动脚本在 `%APPDATA%\...\Startup\` 下，工作日 08:50–15:30 登录时静默拉起 `runner.py`。
 
-守护逻辑：runner 每 20 秒巡检两个账户的心跳文件（`logs\heartbeat_01.txt` / `heartbeat_02.txt`）；心跳超过 90 秒未更新，`runner_guard.py` 强杀并重启；策略进程盘中异常退出，runner 会立即排一次重启。v21.7 起，若日志尾部出现认证服务不可用（错误码 1025），该次退出不计入当天 3 次重启配额，改为 15/30/60/120/300 秒退避重试。
+守护逻辑：runner 每 20 秒巡检两个账户的心跳文件（`logs\heartbeat_01.txt` / `heartbeat_02.txt`）；心跳超过 90 秒未更新，`runner_guard.py` 强杀并重启；策略进程盘中异常退出，runner 会立即排一次重启。v21.7 起，若日志尾部出现认证服务不可用（错误码 1025），该次退出不计入当天 3 次重启配额，改为 15/30/60/120/300 秒退避重试。v22.3 起，主循环每 20 秒检查 `live_accounts.py` 的修改时间与大小，变化即热更新 `TASKS` 与 `LIVE_BY_NAME`；克隆账户快速心跳必须与 `fast_beat_02<b>.txt` 规则一致，启动/重载时自检并由 `preflight.py` 复核。
 
 ---
 
@@ -74,8 +75,9 @@
 | 工具 | 做什么 | 通过标准 |
 |---|---|---|
 | `ops\preflight.py` | 开盘前体检：终端进程、端口、账户净值、版本 TAG、数值闸（发送时点、`EXIT_HM=10:30`、`ORDERS=5`、`MM_ON=False`、`AUC_SNAP_AT`、`AUC_LANDED_DEADLINE` 等） | 退出码 = `[FAIL]` 条数，0 为全绿 |
-| `desk\audit_all.py` | 结构审计：策略常量、版本闸、死代码接线、学习层门禁、v21.3–v21.6 执行安全接线 | 48/48 |
-| `desk\_runtests.py` | 单元测试总入口（假时钟模拟整个交易日；含 v21.x 与 v22.2 切换测试） | 37/37 |
+| `desk\audit_all.py` | 结构审计：策略常量、版本闸、死代码接线、学习层门禁、v21.3–v22.3 执行安全与运维接线 | 50/50 |
+| `desk\_runtests.py` | 单元测试总入口（假时钟模拟整个交易日；含 v21.x、v22.2 切换与 v22.3 运维测试） | 38/38 |
+| `desk\test_v223_ops.py` | v22.3 专项：克隆快速心跳、清单热更新、冻结参数 AST 核对、看板自检、执行质量报告 | 14/14 |
 | `desk\test_v222_cutover.py` | v22.2 账户迁移与双转债账户隔离测试 | 38/38 |
 | `desk\check_undefined.py` | 未定义名字扫描（symtable + `dir(gm.api)`，补 pyflakes 对 `from gm.api import *` 失明的洞） | 0 条 |
 | `desk\scan_dead_code.py` | AST 死代码扫描 | 人工看 |

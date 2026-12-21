@@ -61,7 +61,7 @@ The theory behind this boundary — executable-return identity, anchor-spread de
 | 09:35–14:40 | Engine B dip grid runs in parallel |
 | 14:55 | main loop exits and releases the single-instance lock |
 | 14:56 | risk check writes `risk=True/risk_at` (before the 15:05 report) |
-| 15:05–15:30 | report → attribution → module stats → dashboard → CB cache → per-account evolution |
+| 15:05–15:30 | report → attribution → module stats → execution quality (15:12) → dashboard → CB cache → per-account evolution |
 
 > Historical root cause: before v20.7 the gap was computed from the 09:24:52 order book. At that moment every quote still sits at yesterday's close, so the gap could never pass the gate and Engine A produced zero candidates for three consecutive sessions. The fix was to wait for the real auction print and compute from `open`.
 
@@ -70,7 +70,7 @@ The theory behind this boundary — executable-return identity, anchor-spread de
 - No new grid entries after 14:40; skip stale quotes older than 30 seconds; prevent multiple modules from competing on the same bond.
 - Carry overnight grid/market-making inventory and pending-sell marks across days and backfill missed ledger entries; risk check moved from 14:45 to 14:56 to avoid the main-loop lock.
 - `auction_check` and `runner_guard` inspect both 01 / 02 CB accounts dynamically from `ops/live_accounts.py`.
-- Static audit 48/48, regression tests 37/37, v22.2 cutover tests 38/38 (as of 2026-12-20).
+- Static audit 50/50, regression tests 38/38, v22.3 ops tests 14/14 (as of 2026-12-22).
 
 **v21.7 auction-print freshness filter (after close 2026-12-21; bug fix, no signal/threshold/sizing change)**
 
@@ -80,6 +80,14 @@ The theory behind this boundary — executable-return identity, anchor-spread de
 - **Shadow-test collector:** `desk/shadow_v16_collect.py` runs daily at 15:40 under the unchanged v1.6 preregistration, fetches 1-minute bars for all 243 candidates and recomputes V0/V1/V2/V3. 12-21 is recorded invalid because of the v21.6 defect, extending the window by one day; stopping requires 40 valid days and at least 600 candidate-bond days (see `research/v30/AMENDMENT_01_20261221.md`). The first formal run succeeded on 12-21 15:40 (243/243 fetched). The analyzer `desk/shadow_v16_analyze.py` implements the preregistered §3 primary endpoint and returns `status=incomplete` without peeking until the sample is ready. Neither changes production.
 - **After-close review:** fixed the HTML `%` escaping bug in `desk/health.py`; hardened `ops/runner.py` with safe logging and a main-loop self-heal guard; recorded the old 01 worker observation and the 13:00 silent daemon loss; 01 starts the CB No. 2 clone from the next trading day.
 - Audit detail: [docs/08v21.7定盘新鲜度与影子采集_20261221.md](docs/08v21.7定盘新鲜度与影子采集_20261221.md).
+
+**v22.3 operational self-healing, clone heartbeat closure and truthful dashboard (pre-open 2026-12-22; no signal/threshold/sizing change)**
+
+- `ops/runner.py` hot-reloads `live_accounts.py` every 20 s (mtime/size); it rebuilds `TASKS` and `LIVE_BY_NAME` in place and keeps each running worker's startup task snapshot for exit accounting, so later account switches no longer require a manual runner restart.
+- `preflight.py` and `desk/audit_all.py` now verify the clone fast-heartbeat path (`fast_beat_02b.txt` for 01, `fast_beat_02.txt` for 02) and the hot-reload hooks.
+- `desk/health.py` replaces the stale 01 `FROZEN` constants with the 17 v21.5 production parameters and checks both live `main.py` files read-only via AST; the dashboard shows frozen-parameter and heartbeat status and fixes a duplicate `class` attribute.
+- `desk/execution_quality_report.py` is scheduled daily at 15:12 as `exec_quality`, automatically scanning `cb_auction_audit.jsonl` plus `cb_auction_audit_*.jsonl` (including clone audit `cb_auction_audit_b.jsonl`).
+- Static audit 50/50, full regression 38/38, `desk/test_v223_ops.py` 14/14. Strategy code, account list and production state are unchanged. Detail: [docs/09v22.3运维自愈与看板真实性升级_20261222.md](docs/09v22.3运维自愈与看板真实性升级_20261222.md).
 
 ---
 
@@ -171,7 +179,7 @@ These are in-sample **price-path** results; they assume fills near the auction o
 
 ## Repository map
 
-> The public snapshot contains 1,012 files, about 22.4 MB; raw market data, logs, backups and `__pycache__` are excluded.
+> The public snapshot contains 1,014 files, about 22.4 MB; raw market data, logs, backups and `__pycache__` are excluded.
 
 | Path | Contents |
 |---|---|

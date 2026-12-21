@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>策略看板 · 2026-12-13</title>
+<title>策略看板 · 2026-12-22</title>
 <style>
 :root{--bg:#0b0d12;--card:#141821;--line:#232936;--tx:#e6e9ef;--dim:#8a93a6;
 --good:#3ddc97;--bad:#ff6b6b;--warn:#ffb84d;--acc:#5b8cff}
@@ -31,7 +31,7 @@ h3{font-size:13px;color:var(--dim);font-weight:500;margin:0 0 10px;letter-spacin
 .foot{color:#5c6478;font-size:12px;margin-top:26px}
 </style></head><body>
 <h1>策略看板</h1>
-<div class="sub">生成于 2026-12-13 15:20 · 数据源 gm.api + 本地台账 · 冻结校验通过后展示</div>
+<div class="sub">生成于 2026-12-22 01:44 · 数据源 gm.api + 本地台账 · 冻结参数实时核对</div>
 
   <section class="card">
     <div class="card-head">
@@ -42,7 +42,7 @@ h3{font-size:13px;color:var(--dim);font-weight:500;margin:0 0 10px;letter-spacin
       <span>本金基数 <b>1,000,000</b></span>
       <span>可用 <b>0</b></span>
       <span>仓位 <b>0.0%</b></span>
-      <span>今日 <b>已跑 14:55</b></span>
+      <span>今日 <b>已跑 10:10</b></span>
       <span>漂移 <b>—</b></span>
     </div>
     <table class="pos"><thead><tr><th>标的</th><th>数量</th><th>成本</th><th>市值</th><th>占比</th></tr></thead>
@@ -57,31 +57,37 @@ h3{font-size:13px;color:var(--dim);font-weight:500;margin:0 0 10px;letter-spacin
       <span>本金基数 <b>1,000,000</b></span>
       <span>可用 <b>0</b></span>
       <span>仓位 <b>0.0%</b></span>
-      <span>今日 <b>已跑 09:30</b></span>
+      <span>今日 <b><b class="warn">今日未跑</b></b></span>
       <span>漂移 <b>—</b></span>
     </div>
     <table class="pos"><thead><tr><th>标的</th><th>数量</th><th>成本</th><th>市值</th><th>占比</th></tr></thead>
     <tbody><tr><td colspan="5" class="dim">持仓未取到（终端离线或账户未连接）</td></tr></tbody></table>
   </section>
+<section class="card">
+  <h3>系统自检 · 冻结参数 / 克隆心跳</h3>
+  <div class="rule" style="margin-bottom:10px"><span class="good">冻结参数全部一致</span>；快速心跳与策略 FAST_BEAT 必须同路径，普通心跳由 worker 每 30 秒更新。冻结核对直接读取两个工程 main.py 的顶层常量，不执行策略代码。</div>
+  <table><thead><tr><th>账户</th><th>版本闸</th><th>冻结参数</th><th>快速心跳</th><th>普通心跳</th><th>状态</th></tr></thead>
+  <tbody><tr><td>**ST</td><td class="sym">**ST-v21.5</td><td class="good">一致（17 项）</td><td>fast_beat_02b.txt<span class="dim"> · <span class="dim">未生成</span><br>heartbeat_01.txt</span></td><td><span class="warn">11.1小时前</span></td><td>2026-12-21 · algo✓ risk✓</td></tr><tr><td>***ST</td><td class="sym">***ST-v20.8</td><td class="good">一致（17 项）</td><td>fast_beat_02.txt<span class="dim"> · <span class="warn">10.3小时前</span><br>heartbeat_02.txt</span></td><td><span class="warn">11.1小时前</span></td><td>2026-12-21 · algo— risk—</td></tr></tbody></table>
+</section>
 <div class="grid">
   <section class="card">
-    <h3>诚实期望值（2019-01-21 起，含成本 12bp）</h3>
-    <table><thead><tr><th>账户</th><th>池</th><th>年化</th><th>最大回撤</th><th>卡玛</th></tr></thead>
-    <tbody><tr><td>**ST</td><td>2-3板 + 主线首板（日线近似，实盘打折）</td><td>60.60%</td><td>-30.00%</td><td class="good">2.02</td></tr><tr><td>***ST</td><td>转债 T+0（8 只×11%）</td><td>26.10%</td><td>-3.30%</td><td class="good">7.91</td></tr></tbody></table>
-    <div class="rule" style="margin-top:12px">01 用 0-100 情绪分决定 2/3/4 只打板仓，主做 2-3 板、首板只留主线；低吸只有 8%×2 试验仓。02 转债扩到 8 只×11%，加移动止盈和盘口价差过滤。两个策略都是日线近似，封单排队/买不到没有建模。</div>
+    <h3>诚实期望值（2026-08-04（99 个干净样本日），含成本 12bp）</h3>
+    <table><thead><tr><th>账户</th><th>池</th><th>区间累计</th><th>最大回撤</th><th>日均</th></tr></thead>
+    <tbody><tr><td>**ST</td><td>转债竞价二号（克隆 02 v21.5，99日样本）</td><td>70.67%</td><td>-3.61%</td><td class="good">+0.55%</td></tr><tr><td>***ST</td><td>转债竞价 v21.5（99日样本）</td><td>70.67%</td><td>-3.61%</td><td class="good">+0.55%</td></tr></tbody></table>
+    <div class="rule" style="margin-top:12px">v22.2 起 01 与 02 都跑转债竞价 v21.5：09:25 定盘后按真实开盘价选券，限价=昨收，5 只、单票≤45%、总敞口≤90%、10:30 卖出。上表是 99 个干净样本日的历史回测（v21.5，RRST 风险中性化），不是未来收益保证；旧 01 进攻盘因生产口径 S4 被 8.6M 行面板证伪（−0.60%/笔、八年全负）而停用。</div>
   </section>
   <section class="card">
     <h3>执行与闸门</h3>
     <div class="rule" style="margin-bottom:10px">近 16 笔委托，平均滑点 +0.49‰，最差 +0.00‰，失败 3 笔</div>
-    <div class="rule" style="margin-bottom:10px" class="warn">沪深300 4.07 / 200日线 4.60，距离 -11.5%</div>
-    <div class="rule">冻结口径：MAX_POS / MAX_W / STOP_LOSS / BUY_CUTOFF 自 <b>2026-12-08</b> 起不动，复核点 <b>2027-01-31 或 30 笔打板/低吸/转债交易</b>。</div>
+    <div class="rule warn" style="margin-bottom:10px">沪深300 4.08 / 200日线 4.58，距离 -10.9%</div>
+    <div class="rule">冻结口径：两账户共用 02 v21.5 引擎，自 <b>2026-12-19</b> 起参数冻结、任何改动先过回测与盘前数值闸；复核点 <b>30 笔新样本后或 2027-01-31</b>。</div>
   </section>
 </div>
 <section class="card">
-  <h3>明日动作</h3>
+  <h3>交易动作</h3>
   <div class="rule">
-    09:30 重置本金 → 09:35 两个盘同时启动：01 先扫涨停池打板，再扫炸板池找主线低吸；02 转债扫 120 只池；<br>
-    01 次日 09:35 兑现，02 14:55 全平；日亏 5% / 4% 各自停手。
+    09:22 两账户同时拉起 → 09:24:56 抓竞价基准 → 09:25:01 起等定盘 → 限价=昨收 → 09:30:30 撤未成交 → 10:30 全部卖出；<br>
+    09:35-14:40 触价网 B 段并行；14:55 退出。两账户状态/日志独立，日线缓存共享，任一账户日亏超限单独停手。
   </div>
 </section>
 <div class="foot">本页由 desk/health.py 生成，只读本地数据，不下单、不改状态。</div>

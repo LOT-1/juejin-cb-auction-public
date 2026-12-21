@@ -12,10 +12,13 @@
   python health.py --open     # 生成并打开
 """
 import argparse
+import ast
 import csv
+import html as _html
 import json
 import os
 import sys
+import time
 from datetime import datetime
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -25,15 +28,27 @@ from live_accounts import ACCOUNTS  # noqa: E402
 
 TOKEN = 'REDACTED_EMGM_TOKEN'
 
-# 策略常量快照：改了 main.py 就要同步这里，看板会把不一致标红
+# 策略常量快照：来自 01 克隆机与 02 转债主引擎（v21.5 冻结口径）。
+# 看板每次生成时用 AST 只读解析两个工程 main.py，实际值与这里不一致就标红；
+# 以前这里还是旧 01 进攻盘的常量且从未真正比对，属于“假冻结”。
 FROZEN = {
-    'MAX_POS': {'**ST': 4, '***ST': 8},
-    'MAX_TOTAL': {'**ST': 6, '***ST': 8},
-    'MIN_LBC': {'**ST': 2, '***ST': 0},
-    'MAX_W': {'**ST': 0.18, '***ST': 0.11},
-    'B_W': {'**ST': 0.08, '***ST': 0},
-    'STOP_LOSS': {'**ST': -0.05, '***ST': -0.015},
-    'BUY_CUTOFF': {'**ST': '14:30', '***ST': '14:40'},
+    'GAP_LO': -0.060,
+    'GAP_HI': -0.002,
+    'AUC_SOFT': -0.002,
+    'RET1_FLOOR': -0.05,
+    'ORDERS': 5,
+    'MAX_EXPOSURE': 0.90,
+    'MAX_W_SINGLE': 0.45,
+    'AUC_LIM_PREM': 0.000,
+    'RRST_ON': True,
+    'RRST_GAMMA': 0.30,
+    'RRST_LH': 40,
+    'RRST_K': 3,
+    'RRST_LAMBDA': 0.01,
+    'DAILY_VERSION': 16,
+    'STALE_QUOTE_SEC': 30,
+    'GRID_ON': True,
+    'MM_ON': False,
 }
 FROZEN_SINCE = '2026-12-19'
 NEXT_REVIEW = '30 笔新样本后或 2027-01-31'
@@ -121,6 +136,119 @@ def ledger_stats():
 
 def fmt_pct(x, nd=2):
     return ('%+.' + str(nd) + 'f%%') % x
+
+
+def _project_main(acct):
+    path = acct.get('project') or ''
+    if os.path.isdir(path):
+        path = os.path.join(path, 'main.py')
+    return path
+
+
+def read_main_literals(acct, names):
+    """只读解析工程 main.py 的顶层字面量赋值；不执行策略代码。"""
+    path = _project_main(acct)
+    with open(path, encoding='utf-8') as f:
+        tree = ast.parse(f.read(), filename=path)
+    vals = {}
+    for node in tree.body:
+        if not isinstance(node, ast.Assign):
+            continue
+        for target in node.targets:
+            if isinstance(target, ast.Name) and target.id in names:
+                try:
+                    vals[target.id] = ast.literal_eval(node.value)
+                except Exception:
+                    pass
+    return vals, path
+
+
+def frozen_status():
+    """返回每个现役 cb2 账户的冻结参数核对结果。"""
+    out = []
+    for a in ACCOUNTS:
+        if a.get('engine') != 'cb2':
+            continue
+        item = dict(name=a['name'], key=a['key'], tag=a.get('tag', '—'),
+                    ok=False, detail='')
+        try:
+            vals, path = read_main_literals(a, set(FROZEN))
+        except Exception as exc:
+            item['detail'] = '读取失败：%s' % str(exc)[:100]
+            out.append(item)
+            continue
+        diffs = []
+        for k, want in FROZEN.items():
+            got = vals.get(k)
+            if isinstance(want, bool):
+                ok = (got is want)
+            elif isinstance(want, float):
+                ok = isinstance(got, (int, float)) and abs(float(got) - want) < 1e-12
+            else:
+                ok = (got == want)
+            if not ok:
+                diffs.append('%s=%r（应%r）' % (k, got, want))
+        item['ok'] = not diffs
+        item['detail'] = ('一致（%d 项）' % len(FROZEN)) if not diffs else '；'.join(diffs[:4])
+        out.append(item)
+    return out
+
+
+def _age_text(path):
+    try:
+        age = max(0.0, time.time() - os.path.getmtime(path))
+    except Exception:
+        return '<span class="dim">未生成</span>'
+    if age < 90:
+        txt = '%.0f秒前' % age
+        cls = 'good'
+    elif age < 600:
+        txt = '%.0f分钟前' % (age / 60.0)
+        cls = 'warn'
+    else:
+        txt = '%.1f小时前' % (age / 3600.0)
+        cls = 'warn'
+    return '<span class="%s">%s</span>' % (cls, txt)
+
+
+def _selfcheck_html():
+    rows = []
+    for a in ACCOUNTS:
+        st = load_state(a)
+        fb = a.get('fast_beat') or ''
+        hb = a.get('heartbeat') or ''
+        fb_name = _html.escape(os.path.basename(fb) or '—')
+        age = _age_text(fb) if fb else '<span class="dim">未配置</span>'
+        hb_age = _age_text(hb) if hb else '<span class="dim">未配置</span>'
+        date = _html.escape(str(st.get('date') or '—'))
+        flags = []
+        flags.append('algo✓' if st.get('algo') else 'algo—')
+        flags.append('risk✓' if st.get('risk') else 'risk—')
+        flag_txt = ' '.join(flags)
+        rows.append((a, fb_name, age, os.path.basename(hb) or '—', hb_age, date, flag_txt))
+    frozen = frozen_status()
+    fmap = {x['name']: x for x in frozen}
+    trs = ''
+    for a, fb_name, age, hb_name, hb_age, date, flag_txt in rows:
+        fr = fmap.get(a['name'], {})
+        ok = fr.get('ok')
+        fcls = 'good' if ok else 'bad'
+        ftxt = _html.escape(fr.get('detail', '未核对'))
+        trs += ('<tr><td>%s</td><td class="sym">%s</td><td class="%s">%s</td>'
+                '<td>%s<span class="dim"> · %s<br>%s</span></td>'
+                '<td>%s</td><td>%s · %s</td></tr>') % (
+            _html.escape(a['name']), _html.escape(a.get('tag', '—')), fcls, ftxt,
+            _html.escape(fb_name), age, _html.escape(hb_name), hb_age, date, flag_txt)
+    all_ok = all(x.get('ok') for x in frozen) and len(frozen) == sum(
+        1 for a in ACCOUNTS if a.get('engine') == 'cb2')
+    badge = ('<span class="good">冻结参数全部一致</span>' if all_ok
+             else '<span class="bad">冻结参数核对未通过</span>')
+    return '''<section class="card">
+  <h3>系统自检 · 冻结参数 / 克隆心跳</h3>
+  <div class="rule" style="margin-bottom:10px">%s；快速心跳与策略 FAST_BEAT 必须同路径，普通心跳由 worker 每 30 秒更新。冻结核对直接读取两个工程 main.py 的顶层常量，不执行策略代码。</div>
+  <table><thead><tr><th>账户</th><th>版本闸</th><th>冻结参数</th><th>快速心跳</th><th>普通心跳</th><th>状态</th></tr></thead>
+  <tbody>%s</tbody></table>
+</section>''' % (badge, trs)
 
 
 def build():
@@ -233,7 +361,8 @@ h3{font-size:13px;color:var(--dim);font-weight:500;margin:0 0 10px;letter-spacin
 .foot{color:#5c6478;font-size:12px;margin-top:26px}
 </style></head><body>
 <h1>策略看板</h1>
-<div class="sub">生成于 %s · 数据源 gm.api + 本地台账 · 冻结校验通过后展示</div>
+<div class="sub">生成于 %s · 数据源 gm.api + 本地台账 · 冻结参数实时核对</div>
+%s
 %s
 <div class="grid">
   <section class="card">
@@ -245,12 +374,12 @@ h3{font-size:13px;color:var(--dim);font-weight:500;margin:0 0 10px;letter-spacin
   <section class="card">
     <h3>执行与闸门</h3>
     <div class="rule" style="margin-bottom:10px">%s</div>
-    <div class="rule" style="margin-bottom:10px" class="%s">%s</div>
+    <div class="rule %s" style="margin-bottom:10px">%s</div>
     <div class="rule">冻结口径：两账户共用 02 v21.5 引擎，自 <b>%s</b> 起参数冻结、任何改动先过回测与盘前数值闸；复核点 <b>%s</b>。</div>
   </section>
 </div>
 <section class="card">
-  <h3>明日动作</h3>
+  <h3>交易动作</h3>
   <div class="rule">
     09:22 两账户同时拉起 → 09:24:56 抓竞价基准 → 09:25:01 起等定盘 → 限价=昨收 → 09:30:30 撤未成交 → 10:30 全部卖出；<br>
     09:35-14:40 触价网 B 段并行；14:55 退出。两账户状态/日志独立，日线缓存共享，任一账户日亏超限单独停手。
@@ -259,7 +388,8 @@ h3{font-size:13px;color:var(--dim);font-weight:500;margin:0 0 10px;letter-spacin
 <div class="foot">本页由 desk/health.py 生成，只读本地数据，不下单、不改状态。</div>
 </body></html>''' % (
         now.strftime('%Y-%m-%d'), now.strftime('%Y-%m-%d %H:%M'), blocks,
-        SINCE, exp_rows, exec_txt, gate_cls, gate_txt, FROZEN_SINCE, NEXT_REVIEW)
+        _selfcheck_html(), SINCE, exp_rows, exec_txt, gate_cls, gate_txt,
+        FROZEN_SINCE, NEXT_REVIEW)
 
     out = os.path.join(DESK, '策略看板.html')
     with open(out, 'w', encoding='utf-8') as f:

@@ -55,26 +55,109 @@ FORENSICS = os.path.join(BASE, "desk", "first_run_forensics.py")   # 02 委托/�
 CB_CACHE = os.path.join(BASE, "cb_cache_job.py")
 PREHEAT = os.path.join(BASE, "cb_preheat.py")      # v21.4：09:08 盘前预热转债日线
 EVOLUTION = os.path.join(BASE, "evolution.py")
+EXEC_QUALITY = os.path.join(BASE, "desk", "execution_quality_report.py")
 PROJECTS = os.environ.get("JUJIN_PROJECTS") or os.path.join(
     os.path.expanduser("~"), ".emgm3", "projects")
 TERMINAL = r"C:\eastmoney\dfcf_high\EastMoneyGoldminer\goldminer3\emgm3.exe"
+LIVE_FILE = os.path.join(BASE, "live_accounts.py")
 
-TASKS = []
-for _a in LIVE_ACCOUNTS:
-    TASKS.append({
-        "name": _a["name"],
-        "account_id": _a["id"],
-        "strategy_id": _a["sid"],
-        "project": _a["project"],
-        "state": _a["state"],
-        "tag": _a.get("tag"),
-        # 02 的竞价版要在 09:22 就拉起，01 仍然是 09:35 起。
-        "timetable": _a.get("timetable"),
-        # 01 多引擎 / 02 转债都是盘中连续扫描，09:35 起一直跑到 14:55；
-        # 旧的 10 分钟会在 09:45 就把进程砍掉，所以给足 5.5 小时。
-        # v18.9：09:22+5h40m=15:02，覆盖策略自己的 LOOP_END(14:55)，不再提前砍
-        "timeout": 20400,
-    })
+
+def make_tasks(accounts):
+    tasks = []
+    for _a in accounts:
+        tasks.append({
+            "name": _a["name"],
+            "account_id": _a["id"],
+            "strategy_id": _a["sid"],
+            "project": _a["project"],
+            "state": _a["state"],
+            "tag": _a.get("tag"),
+            # 01/02 均以各自 timetable 为准；克隆机 01 也是 09:22 起。
+            "timetable": _a.get("timetable"),
+            # 01 多引擎 / 02 转债都是盘中连续扫描，09:35 起一直跑到 14:55；
+            # 旧的 10 分钟会在 09:45 就把进程砍掉，所以给足 5.5 小时。
+            # v18.9：09:22+5h40m=15:02，覆盖策略自己的 LOOP_END(14:55)，不再提前砍
+            "timeout": 20400,
+        })
+    return tasks
+
+
+def _live_file_stamp():
+    try:
+        st = os.stat(LIVE_FILE)
+        return (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return None
+
+
+def load_live_accounts(path=None):
+    """从磁盘重新读取账户清单（与 import 相同的纯数据口径）。"""
+    path = path or LIVE_FILE
+    scope = {"__file__": path, "__name__": "live_accounts_reload"}
+    with open(path, "r", encoding="utf-8") as fh:
+        code = fh.read()
+    exec(compile(code, path, "exec"), scope)
+    accounts = scope.get("ACCOUNTS")
+    by_name = scope.get("BY_NAME")
+    if not isinstance(accounts, list) or not accounts:
+        raise ValueError("live_accounts 没有有效 ACCOUNTS")
+    if not isinstance(by_name, dict):
+        by_name = {a["name"]: a for a in accounts}
+    return accounts, by_name
+
+
+def reload_live_accounts_if_changed(force=False):
+    """v22.3：盘中修改 live_accounts.py 后自动热更新，不再等次日重启。
+
+    12-21 10:10 账户迁移脚本替换了 live_accounts.py，但 09:03 启动的
+    runner 仍持旧内存 TASKS，导致新克隆账户当天未进入调度。这里只更新
+    后续调度使用的新清单；正在运行的进程继续按启动时的 task 配置收尾。
+    """
+    global LIVE_ACCOUNTS, LIVE_BY_NAME, TASKS, _LIVE_STAMP
+    stamp = _live_file_stamp()
+    if stamp is None or (not force and stamp == _LIVE_STAMP):
+        return False
+    try:
+        accounts, by_name = load_live_accounts()
+    except Exception as exc:
+        _LIVE_STAMP = stamp
+        log("账户清单热更新失败，保留旧清单：{}".format(exc))
+        return False
+    old_sig = [(a.get("name"), a.get("tag"), a.get("project"), a.get("state"))
+               for a in LIVE_ACCOUNTS]
+    new_sig = [(a.get("name"), a.get("tag"), a.get("project"), a.get("state"))
+               for a in accounts]
+    LIVE_ACCOUNTS = accounts
+    LIVE_BY_NAME = by_name
+    TASKS = make_tasks(accounts)
+    _LIVE_STAMP = stamp
+    if old_sig != new_sig or force:
+        log("账户清单热更新：{} 个账户（{}）".format(
+            len(TASKS), "；".join("{}:{}".format(t["name"], t.get("tag"))
+                                 for t in TASKS)))
+        _mis = fast_beat_path_mismatches()
+        if _mis:
+            log("快速心跳路径配置异常：" + "；".join(_mis))
+    return True
+
+
+def fast_beat_path_mismatches():
+    """账户清单的 fast_beat 路径与克隆/常规命名规则是否一致。"""
+    bad = []
+    for a in LIVE_ACCOUNTS:
+        if a.get("engine") != "cb2":
+            continue
+        expected = ("fast_beat_02{}.txt".format(a.get("ns"))
+                    if a.get("ns") else
+                    "fast_beat_{}.txt".format(a.get("key")))
+        actual = os.path.basename(a.get("fast_beat") or "")
+        if actual != expected:
+            bad.append("{}: 期望 {} 实际 {}".format(a.get("name"), expected, actual or "空"))
+    return bad
+
+
+TASKS = make_tasks(LIVE_ACCOUNTS)
+_LIVE_STAMP = _live_file_stamp()
 
 RUN_TIMEOUT = 360
 
@@ -97,6 +180,7 @@ DAILY_JOBS = [
     (15, 5, "report", [REPORT]),         # 收盘日报：账户、净值、健康灯
     (15, 7, "forensics", [FORENSICS]),  # 02 取证：委托状态/成交/开盘锚
     (15, 10, "modstat", [MODSTAT]),      # 模块胜率：打板/低吸/转债分开记账
+    (15, 12, "exec_quality", [EXEC_QUALITY]),  # 双账户竞价成交质量：执行楔子/回收比例 f
     (15, 20, "board", [HEALTH]),         # 策略看板：状态/持仓/闸门/冻结口径一页看完
     (15, 25, "cb_cache", [CB_CACHE]),    # 收盘后重建转债日线缓存，次日开盘免等待
     (15, 30, "evolution", [EVOLUTION]),  # 学习闭环：滚动交易 -> 次日受约束参数
@@ -388,7 +472,8 @@ def spawn(task, mode):
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
     return {"proc": process, "logfile": logfile, "started": time.time(),
-            "mode": mode, "timeout": task.get("timeout") or RUN_TIMEOUT}
+            "mode": mode, "timeout": task.get("timeout") or RUN_TIMEOUT,
+            "task": dict(task)}
 
 
 def stop_all(running):
@@ -589,6 +674,9 @@ def main():
     _PID_OWNER = True
     write_runner_beat()
     log("守护进程 v6 启动 pid={}，管理 {} 个账户（时刻表驱动，跑完即退）".format(os.getpid(), len(TASKS)))
+    _mismatch = fast_beat_path_mismatches()
+    if _mismatch:
+        log("快速心跳路径配置异常：" + "；".join(_mismatch))
     try:
         from account_link import ensure as ensure_accounts
         navs = ensure_accounts(verbose=False)
@@ -640,6 +728,10 @@ def main():
         try:
             now = datetime.now()
             write_runner_beat()
+            try:
+                reload_live_accounts_if_changed()
+            except Exception as _reload_exc:
+                log("账户清单热更新检查异常：{}".format(_reload_exc))
 
             if now.date() != last_day:
                 last_day = now.date()
@@ -780,9 +872,10 @@ def main():
                     except Exception:
                         pass
                     running.pop(name, None)
+                    exit_task = state.get("task") or task
                     log("{} {} 结束 code={}".format(name, state.get("mode"), code))
-                    st = read_state(task["state"])
-                    if code == 0 and mutex_busy(task, state.get("started") or 0):
+                    st = read_state(exit_task["state"])
+                    if code == 0 and mutex_busy(exit_task, state.get("started") or 0):
                         # 另一个进程（计划任务/上一轮）已经在跑：不是故障，别重启、别记异常
                         log("{} 已有另一进程在跑（单实例互斥），本次启动退出不计异常".format(name))
                         continue
@@ -791,7 +884,7 @@ def main():
                         continue
                     if (state.get("mode") == "algo" and in_session(now) and not past_hard_stop(now)
                             and not st.get("algo") and not st.get("halt")
-                            and transient_auth_failure(task, state.get("started") or 0)):
+                            and transient_auth_failure(exit_task, state.get("started") or 0)):
                         stamp = time.time()
                         fails = [t for t in auth_failures[name] if stamp - t < 1800]
                         fails.append(stamp)

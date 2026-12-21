@@ -1,10 +1,21 @@
 # 版本演进日志
 
-> 按时间倒序，记录各版本的改动与依据（已更新至 v22.2.4）。当前状态与使用说明见 [README](../README.md)，系统运维手册见 [OPERATIONS.md](OPERATIONS.md)。
+> 按时间倒序，记录各版本的改动与依据（已更新至 v22.3）。当前状态与使用说明见 [README](../README.md)，系统运维手册见 [OPERATIONS.md](OPERATIONS.md)。
 
 ---
 
-## 最新变更（2026-12-22 周二 · v22.2.5 克隆机快速心跳对齐与切换后测试修复）
+## 最新变更（2026-12-22 周二 · v22.3 运维自愈、克隆心跳闭环与看板真实性升级）
+
+- **范围**：只改运维、监控、测试与文档；不改变策略因子、阈值、仓位、退出规则、版本闸（01 `**ST-v21.5` / 02 `***ST-v20.8`），也不改变现役账户清单与账户状态文件。
+- **runner 账户清单热更新**：新增 `make_tasks(accounts)`、`load_live_accounts()`、`_live_file_stamp()`、`reload_live_accounts_if_changed()`；主循环每 20 秒检测 `live_accounts.py` 的 `(mtime_ns, size)`，变化即重建 `TASKS` / `LIVE_BY_NAME`，运行中进程保留启动时任务快照用于退出结算，避免清单切换后串账；启动与重载时校验克隆快速心跳路径并告警。12-21 的 10:10 切换在本机制下会被 20 秒内捕获，后续切换不再依赖人工重启 runner。
+- **preflight 与审计**：`preflight.py` 逐账户核对 `fast_beat_02b.txt`（01 克隆）/ `fast_beat_02.txt`（02），并检查热更新符号；`desk/audit_all.py` 新增两项检查，审计由 48 项增至 **50/50**。
+- **看板真实性**：`desk/health.py` 的 `FROZEN` 更新为 v21.5 生产口径 17 项，新增 AST 只读核对两账户 `main.py` 顶层字面量（不执行策略），看板增“系统自检 · 冻结参数 / 克隆心跳”区块，修复重复 `class` 属性；未核对前不再宣称“冻结校验通过”。手工运行生成 `desk/策略看板.html`，两账户 17/17 一致，含 `fast_beat_02b.txt` / `heartbeat_01.txt`。
+- **执行质量报告接入**：`runner.DAILY_JOBS` 新增 15:12 `exec_quality` → `desk/execution_quality_report.py`，自动扫描 `logs/cb_auction_audit.jsonl` 与 `logs/cb_auction_audit_*.jsonl`（纳入 01 克隆 `cb_auction_audit_b.jsonl`），只读审计日志。
+- **测试与文档**：新增 `desk/test_v223_ops.py` 14/14（不写生产日志）、全量 `_runtests.py` 38/38、`audit_all.py` 50/50；公开校验器把 v22.3 专项列为必需文件。新增 `docs/09v22.3运维自愈与看板真实性升级_20261222.md`，README / README_EN / OPERATIONS 同步计数与 15:12 任务。盘前非交易时段 `preflight.py` 快速心跳/版本闸/数值闸均 OK，4 项终端/端口/净值失败为终端未启动的预期提示。
+
+---
+
+## v22.2.5 克隆机快速心跳对齐与切换后测试修复（2026-12-22 周二）
 
 - **缺陷**：`runner.fast_beat_age()` 原先按 `heartbeat_{key}` 机械替换为 `fast_beat_{key}`，对 01 克隆机推导出 `logs/fast_beat_01.txt`；但克隆策略的 `FAST_BEAT` 按命名空间实际写 `logs/fast_beat_02b.txt`。结果 `age` 恒为 `None`，01 的 90 秒主循环卡死检测处于失效状态（不影响策略逻辑，但守护看不见卡死）。
 - **修复**：`live_accounts.py` 增加显式 `fast_beat` 字段（01→`logs/fast_beat_02b.txt`，02→`logs/fast_beat_02.txt`）；`runner.fast_beat_path()` 优先读清单，缺失时才回退旧推导。`worker.py` 仍按 `heartbeat_01.txt` 写普通心跳，两套心跳职责不混。

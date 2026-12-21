@@ -433,6 +433,16 @@ def check_live_config():
         except Exception as exc:
             say("FAIL", "策略文件 %s" % label, "读不到 %s：%s" % (path, exc))
             continue
+        if engine == "cb2":
+            want = ("fast_beat_02{}.txt".format(a.get("ns"))
+                    if a.get("ns") else "fast_beat_{}.txt".format(a.get("key")))
+            got = os.path.basename(a.get("fast_beat") or "")
+            if got != want:
+                say("FAIL", "快速心跳 %s" % label,
+                    "live_accounts.fast_beat=%s，应为 %s（否则 90 秒卡死检测失效）"
+                    % (got or "空", want))
+            else:
+                say("OK", "快速心跳 %s" % label, "%s（与策略 FAST_BEAT 对齐）" % got)
         hit = re.search(r"^TAG = '([^']+)'", text, re.M)
         tag = hit.group(1) if hit else None
         if not tag:
@@ -455,13 +465,14 @@ def check_live_config():
     try:
         with open(os.path.join(BASE, "runner.py"), "r", encoding="utf-8") as fh:
             runner_text = fh.read()
-        missing = [n for n in ("fast_beat_age", "restart_at", "STABLE_SECONDS",
+        missing = [n for n in ("fast_beat_age", "fast_beat_path", "restart_at",
+                               "STABLE_SECONDS", "reload_live_accounts_if_changed",
                                "DETACHED_PROCESS", "evolution")
                    if n not in runner_text]
         if missing:
             say("WARN", "守护配置", "缺少：%s" % ", ".join(missing))
         else:
-            say("OK", "守护配置", "90 秒无心跳强杀 + 盘中异常重启 + 无窗口拉起 + 15:30 学习任务已接入")
+            say("OK", "守护配置", "90 秒无心跳强杀 + 盘中异常重启 + 账户清单热更新 + 15:30 学习任务已接入")
     except Exception as exc:
         say("WARN", "守护配置", "读不到 runner.py：%s" % exc)
 

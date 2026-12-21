@@ -303,8 +303,9 @@ try:
     miss = [k for k in req if any(k not in a for a in accs)]
     ck(not miss, "账户字段完整", "齐全" if not miss else "缺 " + ",".join(miss))
     rs_ = read(os.path.join(ROOT, "runner.py"))
-    ck('"timeout": 20400' in rs_ and "for _a in LIVE_ACCOUNTS" in rs_,
-       "守护超时", "20400 秒，两账户共用")
+    ck('"timeout": 20400' in rs_ and "def make_tasks(accounts)" in rs_
+       and "TASKS = make_tasks(LIVE_ACCOUNTS)" in rs_,
+       "守护超时", "20400 秒，由 make_tasks 统一构建并支持热更新")
 except Exception as exc:  # noqa: BLE001
     ck(False, "live_accounts 解析", repr(exc))
 
@@ -327,7 +328,7 @@ try:
        "runner v21.4 09:08 cb_preheat 预热任务", "cb_preheat→preopen(09:15)→preflight 顺序在位")
     # v6.1：心跳新鲜就不再按时刻表重复拉起；互斥退出不算异常
     ck("def mutex_busy" in rs and "_hb = heartbeat_age(name)" in rs
-       and "mutex_busy(task, state.get(\"started\") or 0)" in rs,
+       and 'mutex_busy(exit_task, state.get("started") or 0)' in rs,
        "runner v6.1 心跳去重+互斥不计异常", "存在")
     # 13:00 午后窗口交给 runner 自己（原 Windows 计划任务已禁用，两处一起拉会撞互斥）
     via_la = ns.get("ACCOUNTS") if ns else None
@@ -410,6 +411,29 @@ for base, _, files in os.walk(ROOT):
                 if bad in txt:
                     stale.append("%s <- %s" % (fn, bad))
 ck(not stale, "旧路径引用", "无" if not stale else "; ".join(stale[:5]))
+
+# ---------- v22.3 克隆心跳与热更新 ----------
+try:
+    _la_src = read(os.path.join(ROOT, "live_accounts.py"))
+    _ns = {"__file__": os.path.join(ROOT, "live_accounts.py")}
+    exec(compile(_la_src, "live_accounts.py", "exec"), _ns)
+    _fb = {a["name"]: a.get("fast_beat", "") for a in _ns["ACCOUNTS"]}
+    ck(_fb.get("**ST", "").endswith("fast_beat_02b.txt")
+       and _fb.get("***ST", "").endswith("fast_beat_02.txt"),
+       "克隆快速心跳路径",
+       "01→%s，02→%s" % (os.path.basename(_fb.get("**ST", "")),
+                         os.path.basename(_fb.get("***ST", ""))))
+except Exception as exc:  # noqa: BLE001
+    ck(False, "克隆快速心跳路径", repr(exc))
+
+try:
+    _runner_src = read(os.path.join(ROOT, "runner.py"))
+    ck("reload_live_accounts_if_changed" in _runner_src
+       and "fast_beat_path_mismatches" in _runner_src
+       and "load_live_accounts" in _runner_src,
+       "账户清单热更新", "mtime 变更自动重载 TASKS，在跑进程用启动时 task 配置收尾")
+except Exception as exc:  # noqa: BLE001
+    ck(False, "账户清单热更新", repr(exc))
 
 # ---------- 未定义名字扫描（v79.4 事故：01 的 _sec NameError 溜过了所有检查） ----------
 try:

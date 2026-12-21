@@ -26,6 +26,7 @@ REQUIRED = [
     'strategy/01_stock_v79.5_main.py',
     'ops/live_accounts.py', 'ops/runner.py', 'ops/worker.py', 'ops/preflight.py',
     'desk/audit_all.py', 'desk/_runtests.py', 'desk/test_v222_cutover.py',
+    'desk/test_v223_ops.py',
     'desk/validate_public_repo.py',
 ]
 
