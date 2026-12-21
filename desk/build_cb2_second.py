@@ -71,13 +71,29 @@ def build(src, dst_dir, account_id, tag, ns):
     if old_adapt not in text:
         raise SystemExit('源文件学习层参数读取行不匹配，拒绝生成')
     text = text.replace(old_adapt, new_adapt, 1)
+    # v22.6：01 作为执行 A/B 实验组，限价 = min(昨收, 开盘×1.002)，02 仍锚昨收。
+    if 'AUC_LIM_ANCHOR_OPEN' not in text:
+        old_lim_const = 'AUC_LIM_PREM = 0.000'
+        if old_lim_const not in text:
+            raise SystemExit('源文件 AUC_LIM_PREM 锚点不匹配，无法注入限价 A/B')
+        text = text.replace(old_lim_const, old_lim_const + '\n'
+                            'AUC_LIM_ANCHOR_OPEN = True            # v22.6 01 A/B：限价=min(昨收, 开盘×1.002)\n'
+                            'AUC_LIM_OPEN_PREM = 0.002', 1)
+        old_lim_line = ('            lim = _pre * (1.0 + AUC_LIM_PREM) if _pre > 0 else 0.0')
+        new_lim_line = ('            if _pre > 0 and opens.get(sym, 0.0) > 0:\n'
+                        '                lim = min(_pre * (1.0 + AUC_LIM_PREM), opens[sym] * (1.0 + AUC_LIM_OPEN_PREM))\n'
+                        '            else:\n'
+                        '                lim = _pre * (1.0 + AUC_LIM_PREM) if _pre > 0 else 0.0')
+        if old_lim_line not in text:
+            raise SystemExit('源文件 _plan 限价行不匹配，无法注入限价 A/B')
+        text = text.replace(old_lim_line, new_lim_line, 1)
     # 头部标注：一眼能看出这是克隆机，不和责任 02 混。
     marker = '"""02 可转债 v21.5'
     if marker in text:
         text = text.replace(
             marker,
-            '"""01 转债二号（由 02 v21.5 克隆；命名空间 {}）· 09:25 定盘后选券，限价=昨收，10:30 卖出\n\n'
-            '克隆说明：仅 ACCOUNT_ID/TAG/状态文件名不同；日线缓存与参数共享 02；\n'
+            '"""01 转债二号（由 02 v21.5 克隆；命名空间 {}）· 09:25 定盘后选券，限价=min(昨收,开盘×1.002)，10:30 卖出\n\n'
+            '克隆说明：仅 ACCOUNT_ID/TAG/状态文件名/限价锚不同（v22.6 A/B）；日线缓存与参数共享 02；\n'
             '所有信号、门槛、仓位、出场与 02 v21.5 保持一致。\n\n原文档：02 可转债 v21.5'.format(ns),
             1)
     os.makedirs(dst_dir, exist_ok=True)

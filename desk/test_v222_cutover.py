@@ -63,7 +63,7 @@ def load_strategy(path, tag, logdir, ns=None):
     return mod, d
 
 
-def same_plan(mod_a, mod_b):
+def plan_pair(mod_a, mod_b):
     mod_a.ADAPT_CACHE = {}
     mod_b.ADAPT_CACHE = {}
     n1, w1, c1 = mod_a._sizing(1000000.0)
@@ -80,7 +80,7 @@ def same_plan(mod_a, mod_b):
                        'bid0': o * 0.999, 'ask0': o * 1.001, 'open': o}
     p1 = mod_a._plan(uni, quotes, n1, w1)
     p2 = mod_b._plan(uni, quotes, n2, w2)
-    return (n1, w1, c1) == (n2, w2, c2) and p1 == p2
+    return (n1, w1, c1), (n2, w2, c2), p1, p2, uni, quotes
 
 
 print('【1】克隆 main.py 身份与命名空间')
@@ -122,12 +122,30 @@ try:
           and len({modcl.LOG_PATH, mod02.LOG_PATH}) == 2
           and len({modcl.FAST_BEAT, mod02.FAST_BEAT}) == 2
           and len({modcl.AUDIT_PATH, mod02.AUDIT_PATH}) == 2)
-    check('克隆核心参数与 02 完全一致',
+    check('克隆核心参数与 02 一致（除限价锚 A/B）',
           modcl.ORDERS == mod02.ORDERS == 5 and modcl.EXIT_HM == mod02.EXIT_HM
           and modcl.GAP_HI == mod02.GAP_HI and modcl.GAP_LO == mod02.GAP_LO
           and modcl.MAX_W_SINGLE == mod02.MAX_W_SINGLE
           and modcl.MAX_EXPOSURE == mod02.MAX_EXPOSURE)
-    check('_sizing + _plan 同输入同输出', same_plan(modcl, mod02))
+    check('v22.6 限价 A/B：01 开、02 关', getattr(modcl, 'AUC_LIM_ANCHOR_OPEN', False) is True
+          and getattr(modcl, 'AUC_LIM_OPEN_PREM', None) == 0.002
+          and not getattr(mod02, 'AUC_LIM_ANCHOR_OPEN', False),
+          (getattr(modcl, 'AUC_LIM_ANCHOR_OPEN', None), getattr(mod02, 'AUC_LIM_ANCHOR_OPEN', None)))
+    sz1, sz2, p1, p2, uni, quotes = plan_pair(modcl, mod02)
+    check('_sizing 与 02 完全一致', sz1 == sz2, (sz1, sz2))
+    check('_plan 选券与权重一致（只差限价）',
+          p1[0] == p2[0] and [(s, w) for s, _, w in p1[1]] == [(s, w) for s, _, w in p2[1]]
+          and len(p1[1]) == len(p2[1]) == 5,
+          ([x[0] for x in p1[1]], [x[0] for x in p2[1]]))
+    ok_lim = True
+    for (s, lim1, _), (_, lim2, _) in zip(p1[1], p2[1]):
+        o = quotes[s]['open']
+        want1 = modcl._floor_px(min(100.0, o * 1.002))
+        want2 = mod02._floor_px(100.0)
+        if abs(lim1 - want1) > 1e-9 or abs(lim2 - want2) > 1e-9:
+            ok_lim = False
+    check('01 限价=floor(min(昨收, 开盘×1.002))；02 仍=昨收',
+          ok_lim, (p1[1][:2], [mod02._floor_px(100.0), 0]))
 finally:
     for p in (da, db, logs_b, root_a, root_b):
         shutil.rmtree(p, ignore_errors=True)

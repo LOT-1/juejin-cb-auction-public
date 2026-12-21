@@ -386,12 +386,16 @@ def _numeric_gate(label, path):
             _bad.append("ORDERS=%s 不是 %d" % (_c2.get("ORDERS"), _ORDERS_EXP))
         if not _auc and abs(float(_c2.get("OPEN_CAP", -1)) - 0.003) > 1e-9:
             _bad.append("OPEN_CAP 不是 0.003（限价失去开盘锚）")
+        _lim_open = bool(_c2.get("AUC_LIM_ANCHOR_OPEN"))
+        if _auc and _lim_open and abs(float(_c2.get("AUC_LIM_OPEN_PREM", -1)) - 0.002) > 1e-9:
+            _bad.append("AUC_LIM_OPEN_PREM 不是 0.002（v22.6 A/B 限价锚）")
+        _lim_txt = ("限价=min(昨收,开盘×1.002)" if (_auc and _lim_open) else "限价=昨收x1.000")
         if _bad:
             say("WARN", label, "%s：" % _tag + "；".join(_bad))
         else:
             say("OK", label,
-                ("%s / 竞价进场 09:24:56→09:25:01 定盘 / 限价=昨收x1.000 / 撤单 09:30:30 / 出场 %02d:%02d / %d 只"
-                 % (_tag, _EXIT_EXP // 60, _EXIT_EXP % 60, _ORDERS_EXP))
+                ("%s / 竞价进场 09:24:56→09:25:01 定盘 / %s / 撤单 09:30:30 / 出场 %02d:%02d / %d 只"
+                 % (_tag, _lim_txt, _EXIT_EXP // 60, _EXIT_EXP % 60, _ORDERS_EXP))
                 + (" 全部在位" if _auc else " / 开盘锚 0.3% 全部在位"))
     except Exception as exc:
         say("WARN", label, "读不到策略文件：" + str(exc))

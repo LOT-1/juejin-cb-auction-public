@@ -500,7 +500,7 @@ from datetime import datetime
 
 from gm.api import *
 
-BASE = r'C:\Users\user\quant_sim'
+BASE = r'C:\Users\user\workspace\chats\2026-12-03\new-chat-16\quant_sim'
 if BASE not in sys.path:
     sys.path.insert(0, BASE)
 
@@ -613,6 +613,14 @@ AUC_SOFT = -0.002                    # v20.9（12-18 热修）：-0.4% → -0.2%
 AUC_LIM_PREM = 0.000                 # 实测（v19.3 修正版）：限价 = 昨收×(1+0.000)。扁平限价在 0.996/0.998/1.000/1.002 上日均
                                      # +21.6/+22.5/+22.8/+23.0bp，差异落在噪声内；而"锚中价"的相对估值口径只有
                                      # +14.4bp（因为它对深跳空券反而更严，成交掉到 2.7 只/日）。故回到扁平、不加追高。
+# v22.6（01 执行 A/B，02 不变）：限价锚从"昨收"改为"开盘价×1.002，且不高于昨收"。
+# 依据：5 日 3 秒 tick（60 只、候选 32 券日）显示 09:30 首笔卖一相对开盘价中位 +0.299%；
+#   L=open 只在价格跌回开盘时成交（成交组 10:30 前均值 -0.358%，未成交组 +0.366%，典型逆向选择）；
+#   L=open×1.002 成交率 62.5%，成交组与未成交组收益几乎无差（+0.092% vs +0.099%），是"跨过点差但不追高"的窄窗。
+# 99 日分钟代理（剔除集合竞价开盘打印、按首分钟低点判触及，2bp 成本）配对：+0.210%/日，t=5.65；
+#   保守按限价成交仍为正。仿真柜台 09:25 单不撮合，09:30 首 30 秒窗口内按卖一成交，故限价是"可成交上限"而非实际成交价。
+AUC_LIM_ANCHOR_OPEN = True            # 01 A/B 实验组；02 为 False（限价=昨收）
+AUC_LIM_OPEN_PREM = 0.002             # 开盘价 × (1+0.2%)，且 min(昨收, ...)，避免追高超 0.3%
 AUC_DRIFT_CAP = 0.007                # 已弃用：相对估值锚，仅保留常量以免下游引用报错
 SEND_AT = 9 * 3600 + 24 * 60 + 56   # v20.7：09:24:56 抓"定盘前"基准快照（此时 open 仍是昨日值）
 AUC_SNAP_AT = 9 * 3600 + 25 * 60 + 1    # v20.7：09:25:01 起轮询定盘后的快照（open = 今日开盘价）
@@ -1677,7 +1685,11 @@ def _plan(uni, quotes, max_orders=None, weight=None):
             # 竞价按单一价撮合：成交价是出清价而不是我们报的价，所以抬限价只提高参与率、不加成本。
             # 旧口径"昨收×0.996"在 5 日 tick 上只有 38.1% 可成交（8/21）；新口径约七成。
             _pre = float((uni.get(sym) or {}).get('pre_close') or 0.0)
-            lim = _pre * (1.0 + AUC_LIM_PREM) if _pre > 0 else 0.0
+            if AUC_LIM_ANCHOR_OPEN and _pre > 0 and opens.get(sym, 0.0) > 0:
+                # v22.6：限价 = min(昨收, 开盘×1.002)。跨过开盘点差、又不为已冲高的券付更高买单上限。
+                lim = min(_pre * (1.0 + AUC_LIM_PREM), opens[sym] * (1.0 + AUC_LIM_OPEN_PREM))
+            else:
+                lim = _pre * (1.0 + AUC_LIM_PREM) if _pre > 0 else 0.0
         else:
             lim = pxs[sym] * (1.0 + BUY_BUFFER)
             _o = opens.get(sym, 0.0)

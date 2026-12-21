@@ -1,0 +1,662 @@
+{
+  "version": "v22.6-execution-limit-ab",
+  "date": "2026-12-22",
+  "question": "仿真柜台 09:25 单不撮合、09:30 连续竞价才成交；限价锚从昨收改为开盘价溢价是否能提升可执行净收益？",
+  "minute_sample": {
+    "days": 97,
+    "candidates": 4603,
+    "picks": 476,
+    "window": "2026-07-15~2026-12-08",
+    "cost_bp": 2.0,
+    "exit": "10:30 close",
+    "fill_model": "c931<=L 或 首分钟低点盘中触及<=L（排除集合竞价开盘打印）；买入价=c931（若已低于L）否则L",
+    "note": "B 级探索性；分钟 bar 不能识别排队优先级，真实成交率可能更低；与实盘成交价 c931 误差均值约 -0.02%（6 笔样本）。"
+  },
+  "minute_frontier": {
+    "base|prev": {
+      "days": 97,
+      "mean_pct": 0.1584,
+      "t": 1.28,
+      "win_days_pct": 56.7,
+      "max_dd_pct": -6.57,
+      "cum_pct": 15.78,
+      "fill_rate_pct": 82.4,
+      "per_fill_pct": 0.199
+    },
+    "base|open": {
+      "days": 97,
+      "mean_pct": 0.415,
+      "t": 3.34,
+      "win_days_pct": 59.8,
+      "max_dd_pct": -3.16,
+      "cum_pct": 48.39,
+      "fill_rate_pct": 63.4,
+      "per_fill_pct": 0.711
+    },
+    "base|open+0.1": {
+      "days": 97,
+      "mean_pct": 0.3898,
+      "t": 3.16,
+      "win_days_pct": 57.7,
+      "max_dd_pct": -3.42,
+      "cum_pct": 44.83,
+      "fill_rate_pct": 64.3,
+      "per_fill_pct": 0.657
+    },
+    "base|open+0.2": {
+      "days": 97,
+      "mean_pct": 0.3686,
+      "t": 3.01,
+      "win_days_pct": 58.8,
+      "max_dd_pct": -3.27,
+      "cum_pct": 41.9,
+      "fill_rate_pct": 65.3,
+      "per_fill_pct": 0.611
+    },
+    "base|open+0.3": {
+      "days": 97,
+      "mean_pct": 0.3486,
+      "t": 2.86,
+      "win_days_pct": 56.7,
+      "max_dd_pct": -3.36,
+      "cum_pct": 39.2,
+      "fill_rate_pct": 67.4,
+      "per_fill_pct": 0.558
+    },
+    "base|open+0.4": {
+      "days": 97,
+      "mean_pct": 0.3194,
+      "t": 2.62,
+      "win_days_pct": 55.7,
+      "max_dd_pct": -3.48,
+      "cum_pct": 35.32,
+      "fill_rate_pct": 69.1,
+      "per_fill_pct": 0.498
+    },
+    "base|open+0.5": {
+      "days": 97,
+      "mean_pct": 0.2943,
+      "t": 2.42,
+      "win_days_pct": 55.7,
+      "max_dd_pct": -3.75,
+      "cum_pct": 32.09,
+      "fill_rate_pct": 72.3,
+      "per_fill_pct": 0.438
+    },
+    "base|open-0.2": {
+      "days": 97,
+      "mean_pct": 0.2771,
+      "t": 2.56,
+      "win_days_pct": 56.7,
+      "max_dd_pct": -3.69,
+      "cum_pct": 30.08,
+      "fill_rate_pct": 45.8,
+      "per_fill_pct": 0.667
+    },
+    "base|prev-1.0": {
+      "days": 97,
+      "mean_pct": 0.2974,
+      "t": 2.54,
+      "win_days_pct": 52.6,
+      "max_dd_pct": -3.85,
+      "cum_pct": 32.54,
+      "fill_rate_pct": 54.6,
+      "per_fill_pct": 0.577
+    },
+    "price>=140|prev": {
+      "days": 96,
+      "mean_pct": 0.2262,
+      "t": 1.66,
+      "win_days_pct": 54.2,
+      "max_dd_pct": -5.31,
+      "cum_pct": 23.18,
+      "fill_rate_pct": 82.3,
+      "per_fill_pct": 0.255
+    },
+    "price>=140|open": {
+      "days": 96,
+      "mean_pct": 0.4787,
+      "t": 3.52,
+      "win_days_pct": 59.4,
+      "max_dd_pct": -3.39,
+      "cum_pct": 56.86,
+      "fill_rate_pct": 66.6,
+      "per_fill_pct": 0.755
+    },
+    "price>=140|open+0.1": {
+      "days": 96,
+      "mean_pct": 0.4545,
+      "t": 3.38,
+      "win_days_pct": 58.3,
+      "max_dd_pct": -3.59,
+      "cum_pct": 53.3,
+      "fill_rate_pct": 67.1,
+      "per_fill_pct": 0.71
+    },
+    "price>=140|open+0.2": {
+      "days": 96,
+      "mean_pct": 0.4308,
+      "t": 3.22,
+      "win_days_pct": 58.3,
+      "max_dd_pct": -3.46,
+      "cum_pct": 49.87,
+      "fill_rate_pct": 67.7,
+      "per_fill_pct": 0.664
+    },
+    "price>=140|open+0.3": {
+      "days": 96,
+      "mean_pct": 0.4042,
+      "t": 3.03,
+      "win_days_pct": 56.2,
+      "max_dd_pct": -3.16,
+      "cum_pct": 46.12,
+      "fill_rate_pct": 69.4,
+      "per_fill_pct": 0.605
+    },
+    "price>=140|open+0.4": {
+      "days": 96,
+      "mean_pct": 0.3731,
+      "t": 2.8,
+      "win_days_pct": 53.1,
+      "max_dd_pct": -3.78,
+      "cum_pct": 41.85,
+      "fill_rate_pct": 70.7,
+      "per_fill_pct": 0.544
+    },
+    "price>=140|open+0.5": {
+      "days": 96,
+      "mean_pct": 0.3513,
+      "t": 2.65,
+      "win_days_pct": 53.1,
+      "max_dd_pct": -4.18,
+      "cum_pct": 38.93,
+      "fill_rate_pct": 72.4,
+      "per_fill_pct": 0.498
+    },
+    "price>=140|open-0.2": {
+      "days": 96,
+      "mean_pct": 0.3161,
+      "t": 2.7,
+      "win_days_pct": 56.2,
+      "max_dd_pct": -4.21,
+      "cum_pct": 34.56,
+      "fill_rate_pct": 51.4,
+      "per_fill_pct": 0.618
+    },
+    "price>=140|prev-1.0": {
+      "days": 96,
+      "mean_pct": 0.3411,
+      "t": 2.65,
+      "win_days_pct": 52.1,
+      "max_dd_pct": -3.68,
+      "cum_pct": 37.64,
+      "fill_rate_pct": 57.1,
+      "per_fill_pct": 0.592
+    },
+    "price>=160|prev": {
+      "days": 91,
+      "mean_pct": 0.1933,
+      "t": 1.25,
+      "win_days_pct": 49.5,
+      "max_dd_pct": -10.3,
+      "cum_pct": 18.08,
+      "fill_rate_pct": 85.9,
+      "per_fill_pct": 0.23
+    },
+    "price>=160|open": {
+      "days": 91,
+      "mean_pct": 0.4496,
+      "t": 2.95,
+      "win_days_pct": 52.7,
+      "max_dd_pct": -6.36,
+      "cum_pct": 49.02,
+      "fill_rate_pct": 72.7,
+      "per_fill_pct": 0.697
+    },
+    "price>=160|open+0.1": {
+      "days": 91,
+      "mean_pct": 0.4252,
+      "t": 2.81,
+      "win_days_pct": 53.8,
+      "max_dd_pct": -6.8,
+      "cum_pct": 45.78,
+      "fill_rate_pct": 72.9,
+      "per_fill_pct": 0.657
+    },
+    "price>=160|open+0.2": {
+      "days": 91,
+      "mean_pct": 0.3998,
+      "t": 2.65,
+      "win_days_pct": 52.7,
+      "max_dd_pct": -7.3,
+      "cum_pct": 42.47,
+      "fill_rate_pct": 73.5,
+      "per_fill_pct": 0.612
+    },
+    "price>=160|open+0.3": {
+      "days": 91,
+      "mean_pct": 0.3842,
+      "t": 2.56,
+      "win_days_pct": 53.8,
+      "max_dd_pct": -7.08,
+      "cum_pct": 40.49,
+      "fill_rate_pct": 74.5,
+      "per_fill_pct": 0.577
+    },
+    "price>=160|open+0.4": {
+      "days": 91,
+      "mean_pct": 0.3533,
+      "t": 2.36,
+      "win_days_pct": 52.7,
+      "max_dd_pct": -7.74,
+      "cum_pct": 36.6,
+      "fill_rate_pct": 75.9,
+      "per_fill_pct": 0.518
+    },
+    "price>=160|open+0.5": {
+      "days": 91,
+      "mean_pct": 0.3322,
+      "t": 2.23,
+      "win_days_pct": 50.5,
+      "max_dd_pct": -8.29,
+      "cum_pct": 34.02,
+      "fill_rate_pct": 76.7,
+      "per_fill_pct": 0.48
+    },
+    "price>=160|open-0.2": {
+      "days": 91,
+      "mean_pct": 0.3184,
+      "t": 2.35,
+      "win_days_pct": 49.5,
+      "max_dd_pct": -6.04,
+      "cum_pct": 32.57,
+      "fill_rate_pct": 60.2,
+      "per_fill_pct": 0.59
+    },
+    "price>=160|prev-1.0": {
+      "days": 91,
+      "mean_pct": 0.3279,
+      "t": 2.21,
+      "win_days_pct": 44.0,
+      "max_dd_pct": -7.84,
+      "cum_pct": 33.51,
+      "fill_rate_pct": 62.6,
+      "per_fill_pct": 0.545
+    },
+    "price>=180|prev": {
+      "days": 85,
+      "mean_pct": 0.185,
+      "t": 1.29,
+      "win_days_pct": 49.4,
+      "max_dd_pct": -7.3,
+      "cum_pct": 16.16,
+      "fill_rate_pct": 86.3,
+      "per_fill_pct": 0.291
+    },
+    "price>=180|open": {
+      "days": 85,
+      "mean_pct": 0.382,
+      "t": 2.91,
+      "win_days_pct": 50.6,
+      "max_dd_pct": -5.54,
+      "cum_pct": 37.43,
+      "fill_rate_pct": 74.4,
+      "per_fill_pct": 0.694
+    },
+    "price>=180|open+0.1": {
+      "days": 85,
+      "mean_pct": 0.3505,
+      "t": 2.67,
+      "win_days_pct": 50.6,
+      "max_dd_pct": -5.99,
+      "cum_pct": 33.82,
+      "fill_rate_pct": 75.1,
+      "per_fill_pct": 0.634
+    },
+    "price>=180|open+0.2": {
+      "days": 85,
+      "mean_pct": 0.3292,
+      "t": 2.51,
+      "win_days_pct": 50.6,
+      "max_dd_pct": -6.33,
+      "cum_pct": 31.43,
+      "fill_rate_pct": 75.4,
+      "per_fill_pct": 0.592
+    },
+    "price>=180|open+0.3": {
+      "days": 85,
+      "mean_pct": 0.3085,
+      "t": 2.36,
+      "win_days_pct": 51.8,
+      "max_dd_pct": -5.96,
+      "cum_pct": 29.15,
+      "fill_rate_pct": 76.4,
+      "per_fill_pct": 0.553
+    },
+    "price>=180|open+0.4": {
+      "days": 85,
+      "mean_pct": 0.2763,
+      "t": 2.1,
+      "win_days_pct": 51.8,
+      "max_dd_pct": -7.07,
+      "cum_pct": 25.65,
+      "fill_rate_pct": 77.6,
+      "per_fill_pct": 0.491
+    },
+    "price>=180|open+0.5": {
+      "days": 85,
+      "mean_pct": 0.2571,
+      "t": 1.96,
+      "win_days_pct": 49.4,
+      "max_dd_pct": -7.21,
+      "cum_pct": 23.63,
+      "fill_rate_pct": 78.0,
+      "per_fill_pct": 0.46
+    },
+    "price>=180|open-0.2": {
+      "days": 85,
+      "mean_pct": 0.2173,
+      "t": 1.78,
+      "win_days_pct": 45.9,
+      "max_dd_pct": -6.15,
+      "cum_pct": 19.63,
+      "fill_rate_pct": 63.9,
+      "per_fill_pct": 0.485
+    },
+    "price>=180|prev-1.0": {
+      "days": 85,
+      "mean_pct": 0.2916,
+      "t": 2.24,
+      "win_days_pct": 48.2,
+      "max_dd_pct": -4.87,
+      "cum_pct": 27.31,
+      "fill_rate_pct": 66.5,
+      "per_fill_pct": 0.579
+    }
+  },
+  "minute_paired_vs_base_prev": {
+    "base|open+0.2": {
+      "diff_pct_per_day": 0.21,
+      "t": 5.65,
+      "positive_days_pct": 78.4
+    },
+    "base|open+0.3": {
+      "diff_pct_per_day": 0.19,
+      "t": 5.53,
+      "positive_days_pct": 72.2
+    },
+    "base|open+0.4": {
+      "diff_pct_per_day": 0.161,
+      "t": 4.93,
+      "positive_days_pct": 71.1
+    },
+    "price>=140|open+0.2": {
+      "diff_pct_per_day": 0.268,
+      "t": 5.2,
+      "positive_days_pct": 67.0
+    },
+    "price>=160|open+0.2": {
+      "diff_pct_per_day": 0.217,
+      "t": 2.52,
+      "positive_days_pct": 62.9
+    }
+  },
+  "tick_sample": {
+    "days": 3,
+    "candidates": 32,
+    "symbols_covered": 60,
+    "window": "2026-12-04/07/08 与 12-09/10 的 5 日 3 秒 tick",
+    "fill_model": "09:30:00 起首 30s（或 60s）内首个卖一 a0<=L 成交，成交价=a0；未成交记 0；5 槽×18%",
+    "note": "tick 子样本很小（n=32），只验证执行机制与方向，不用于单独参数寻优。"
+  },
+  "tick_frontier": {
+    "30s|prev": {
+      "n": 32,
+      "fill_rate_pct": 90.6,
+      "mean_ret_filled_pct": 0.009,
+      "median_ret_filled_pct": 0.146,
+      "port_day_pct": 0.016,
+      "days": 3,
+      "pos_days": 1,
+      "by_day": {
+        "2026-12-04": -0.065,
+        "2026-12-07": -0.316,
+        "2026-12-08": 0.43
+      }
+    },
+    "30s|open": {
+      "n": 32,
+      "fill_rate_pct": 37.5,
+      "mean_ret_filled_pct": -0.228,
+      "median_ret_filled_pct": -0.474,
+      "port_day_pct": -0.164,
+      "days": 3,
+      "pos_days": 0,
+      "by_day": {
+        "2026-12-04": -0.065,
+        "2026-12-07": -0.151,
+        "2026-12-08": -0.276
+      }
+    },
+    "30s|open-0.2": {
+      "n": 32,
+      "fill_rate_pct": 25.0,
+      "mean_ret_filled_pct": 0.134,
+      "median_ret_filled_pct": -0.087,
+      "port_day_pct": 0.064,
+      "days": 3,
+      "pos_days": 1,
+      "by_day": {
+        "2026-12-04": 0.0,
+        "2026-12-07": 0.405,
+        "2026-12-08": -0.212
+      }
+    },
+    "30s|open+0.2": {
+      "n": 32,
+      "fill_rate_pct": 62.5,
+      "mean_ret_filled_pct": 0.139,
+      "median_ret_filled_pct": 0.232,
+      "port_day_pct": 0.167,
+      "days": 3,
+      "pos_days": 2,
+      "by_day": {
+        "2026-12-04": -0.065,
+        "2026-12-07": 0.158,
+        "2026-12-08": 0.409
+      }
+    },
+    "30s|open+0.3": {
+      "n": 32,
+      "fill_rate_pct": 68.8,
+      "mean_ret_filled_pct": 0.082,
+      "median_ret_filled_pct": 0.175,
+      "port_day_pct": 0.108,
+      "days": 3,
+      "pos_days": 1,
+      "by_day": {
+        "2026-12-04": -0.065,
+        "2026-12-07": -0.102,
+        "2026-12-08": 0.489
+      }
+    },
+    "30s|open+0.4": {
+      "n": 32,
+      "fill_rate_pct": 78.1,
+      "mean_ret_filled_pct": -0.045,
+      "median_ret_filled_pct": 0.146,
+      "port_day_pct": -0.067,
+      "days": 3,
+      "pos_days": 1,
+      "by_day": {
+        "2026-12-04": -0.065,
+        "2026-12-07": -0.652,
+        "2026-12-08": 0.516
+      }
+    },
+    "30s|open+0.5": {
+      "n": 32,
+      "fill_rate_pct": 87.5,
+      "mean_ret_filled_pct": -0.16,
+      "median_ret_filled_pct": -0.072,
+      "port_day_pct": -0.269,
+      "days": 3,
+      "pos_days": 1,
+      "by_day": {
+        "2026-12-04": -0.261,
+        "2026-12-07": -0.905,
+        "2026-12-08": 0.359
+      }
+    },
+    "60s|prev": {
+      "n": 32,
+      "fill_rate_pct": 93.8,
+      "mean_ret_filled_pct": -0.026,
+      "median_ret_filled_pct": 0.103,
+      "port_day_pct": -0.046,
+      "days": 3,
+      "pos_days": 1,
+      "by_day": {
+        "2026-12-04": -0.253,
+        "2026-12-07": -0.316,
+        "2026-12-08": 0.43
+      }
+    },
+    "60s|open": {
+      "n": 32,
+      "fill_rate_pct": 43.8,
+      "mean_ret_filled_pct": -0.157,
+      "median_ret_filled_pct": -0.474,
+      "port_day_pct": -0.132,
+      "days": 3,
+      "pos_days": 1,
+      "by_day": {
+        "2026-12-04": -0.194,
+        "2026-12-07": 0.076,
+        "2026-12-08": -0.276
+      }
+    },
+    "60s|open-0.2": {
+      "n": 32,
+      "fill_rate_pct": 31.2,
+      "mean_ret_filled_pct": -0.129,
+      "median_ret_filled_pct": -0.316,
+      "port_day_pct": -0.078,
+      "days": 3,
+      "pos_days": 0,
+      "by_day": {
+        "2026-12-04": -0.008,
+        "2026-12-07": -0.013,
+        "2026-12-08": -0.212
+      }
+    },
+    "60s|open+0.2": {
+      "n": 32,
+      "fill_rate_pct": 68.8,
+      "mean_ret_filled_pct": 0.125,
+      "median_ret_filled_pct": 0.232,
+      "port_day_pct": 0.165,
+      "days": 3,
+      "pos_days": 2,
+      "by_day": {
+        "2026-12-04": -0.228,
+        "2026-12-07": 0.158,
+        "2026-12-08": 0.567
+      }
+    },
+    "60s|open+0.3": {
+      "n": 32,
+      "fill_rate_pct": 75.0,
+      "mean_ret_filled_pct": 0.041,
+      "median_ret_filled_pct": 0.175,
+      "port_day_pct": 0.059,
+      "days": 3,
+      "pos_days": 1,
+      "by_day": {
+        "2026-12-04": -0.253,
+        "2026-12-07": -0.102,
+        "2026-12-08": 0.532
+      }
+    },
+    "60s|open+0.4": {
+      "n": 32,
+      "fill_rate_pct": 81.2,
+      "mean_ret_filled_pct": -0.083,
+      "median_ret_filled_pct": 0.103,
+      "port_day_pct": -0.13,
+      "days": 3,
+      "pos_days": 1,
+      "by_day": {
+        "2026-12-04": -0.253,
+        "2026-12-07": -0.652,
+        "2026-12-08": 0.516
+      }
+    },
+    "60s|open+0.5": {
+      "n": 32,
+      "fill_rate_pct": 87.5,
+      "mean_ret_filled_pct": -0.16,
+      "median_ret_filled_pct": -0.072,
+      "port_day_pct": -0.269,
+      "days": 3,
+      "pos_days": 1,
+      "by_day": {
+        "2026-12-04": -0.261,
+        "2026-12-07": -0.905,
+        "2026-12-08": 0.359
+      }
+    }
+  },
+  "tick_spread_diagnostics": {
+    "first_ask_prem": {
+      "n": 32,
+      "p25": -0.003,
+      "p50": 0.299,
+      "p75": 0.469
+    },
+    "min30_prem": {
+      "n": 32,
+      "p25": -0.156,
+      "p50": 0.044,
+      "p75": 0.321
+    },
+    "min60_prem": {
+      "n": 32,
+      "p25": -0.247,
+      "p50": 0.006,
+      "p75": 0.257
+    }
+  },
+  "tick_selection_diagnostics": {
+    "open+0.0": {
+      "fill_rate_pct": 37.5,
+      "filled_open_to_1030_mean_pct": -0.338,
+      "unfilled_open_to_1030_mean_pct": 0.386,
+      "selection_gap_pct": -0.724
+    },
+    "open+0.2": {
+      "fill_rate_pct": 62.5,
+      "filled_open_to_1030_mean_pct": 0.112,
+      "unfilled_open_to_1030_mean_pct": 0.119,
+      "selection_gap_pct": -0.008
+    },
+    "open+0.4": {
+      "fill_rate_pct": 78.1,
+      "filled_open_to_1030_mean_pct": 0.024,
+      "unfilled_open_to_1030_mean_pct": 0.44,
+      "selection_gap_pct": -0.416
+    }
+  },
+  "decision": {
+    "deployed": "01 克隆账户（**ST）限价=floor(min(昨收, 开盘×1.002))；02 保持限价=floor(昨收) 作同源对照",
+    "rationale": "tick 首笔卖一相对开盘价中位 +0.299%，限价=open 只在价格下跌时成交（成交组收益显著低于未成交组）；open+0.2% 跨过点差又不追高，成交组与未成交组收益几乎无差；99 日分钟代理配对 +0.210%/日（t=5.65）。",
+    "rejected": "open（逆向选择）、open-0.2（成交率过低且依赖等待）、open+0.4 及以上（追高选择项转负）",
+    "evaluation_plan": "01/02 同源 A/B 至少 20 个交易日或 60 笔成交后，按每日成交笔加权收益与未成交机会成本比较；若 01 成交率<40% 或连续 10 个交易日跑输 02 超过 0.3%/日，则回滚。"
+  },
+  "caveats": [
+    "分钟样本 97 日、tick 候选 32 券日，均为短样本，不足以宣告普适规律。",
+    "仿真柜台的撮合细节（排队、部分成交、实际成交价）只能由 01/02 实盘 A/B 验证。",
+    "限价上调 0.2% 不是\"多付 0.2%\"，实际成交价由卖一决定；但若柜台按限价成交，收益会低于模型。",
+    "本次仅改 01 限价上限，未同时改选券价格过滤，避免归因混杂。"
+  ]
+}

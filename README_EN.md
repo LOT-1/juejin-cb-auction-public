@@ -13,13 +13,13 @@ Every order goes to a simulated account. Nothing in this repository touches real
 | Account | Book | Current engine | Version / TAG | State file |
 |---|---|---|---|---|
 | 02 · `***ST` | Convertible bonds No. 1 · ¥1M simulated | v21.7 CB auction (Engine A main + Engine B dip grid) | code v21.7 / TAG `***ST-v20.8` | `logs/cb2_v14_state.json` |
-| 01 · `**ST` | Convertible bonds No. 2 · ¥1M simulated (v22.2 migration) | Independent clone of the same source; separate ledger, log and heartbeat | code v21.7 / TAG `**ST-v21.5` | `logs/cb2b_v14_state.json` |
+| 01 · `**ST` | Convertible bonds No. 2 · ¥1M simulated (v22.2 migration) | Independent clone of the same source; separate ledger, log and heartbeat; v22.6 execution A/B: limit = min(prev close, open×1.002) | code v21.7 / TAG `**ST-v21.5` | `logs/cb2b_v14_state.json` |
 
 > **v22.2 migration:** the old 01 A-share offence book (v79.5, main engine S4) was re-tested on the production basis over 8,642,798 panel rows (2019–2026): n=2,478, net mean −0.6038%/trade, win rate 28.3%, day-clustered t=−12.78, negative in every year from 2019 to 2026; four paper trades averaged −0.7273%. Old 01 therefore stops opening positions and is switched to a second CB auction account at 10:10 / 13:20 on 2026-12-21 after liquidation. Until then it only liquidates under the old manifest.
 
 **Strategy family**
 
-- **Engine A (main, shared by 01 / 02):** after the 09:25 auction print lands, select gap-down convertible bonds from the real `open`, buy with limit = previous close, be flat by 10:30.
+- **Engine A (main, shared selection/sizing/exit by 01 / 02):** after the 09:25 auction print lands, select gap-down convertible bonds from the real `open`, be flat by 10:30; 02 keeps limit = previous close, while 01 uses limit = `min(prev close, open×1.002)` as a v22.6 execution A/B.
 - **Engine B (dip grid, parallel):** 09:35–14:40, only buys when price falls below previous close −6.5%, skips bonds that opened ≤ −0.4%; 20% per trade, max 3 trades, 10-minute hold.
 - **Engine C (market making, retired):** `MM_ON = False` since v20.7. 197 live paper rounds lost ¥233.81 in total (−5.39bp/round); 96 parameter sets on 3-second order books all had negative per-round expectation. Code kept for reference.
 
@@ -30,7 +30,7 @@ Every order goes to a simulated account. Nothing in this repository touches real
 - Clean 99-day minute sample (2026-07-15 → 12-08; 97 valid days, 4,603 candidate bond-days, 476 top-5 trades), entered at the first-minute bar open, exited at 10:30, 10bp cost: daily net path return **+0.5520%** (t=3.74, Sharpe 5.96, max drawdown −3.61%, daily win rate 64.6%), **+0.6263%** per trade.
 - In the 2026-12-17 live paper session, however, four gap-down orders filled at prices averaging **0.581% above the open** (range 0.201%–0.798%); two gap-up orders filled below the open. The 0.6263% path mean is close to being consumed by the execution wedge before any other cost.
 - 107-day minute bridge: 10:30 gross 0.6816% vs close 0.1816%, window term +0.5001pp (95% CI [0.1327, 0.8633]). **76.7%** of open-to-10:30 gross return is earned before 09:31; entering five minutes late yields only 0.0869%/day (t=0.73).
-- Implication: anchoring the limit at previous close, cancelling unfilled orders at 09:30:30, exiting at 10:30 and reconciling actual fills are part of the strategy, not implementation details.
+- Implication: the limit cap selects **which orders participate and therefore which sample fills**, not the final fill price; cancelling unfilled orders at 09:30:30, exiting at 10:30 and reconciling actual fills are part of the strategy, not implementation details. From v22.6, 01 runs a `min(prev close, open×1.002)` A/B while 02 stays on previous close as the control.
 
 The theory behind this boundary — executable-return identity, anchor-spread decomposition, break-even fill threshold, liquidity-role information-timing constraint, inventory compensation and state-dependent depth elasticity — is in [Anchor-Spread Theory](https://github.com/LOT-1/liquidity-role-anchor-theory): a 70-page long paper (Propositions 1–23) and a standalone 24-page submission article (6 propositions, 42 references).
 
@@ -45,7 +45,7 @@ The theory behind this boundary — executable-return identity, anchor-spread de
 - Base score: `f = 0.4·z(−gap) + 0.4·z(5-day momentum) + 0.2·z(20-day turnover)`.
 - v21.5 risk neutralisation: ridge regression (λ=0.01) of `f` on `X = [log(vol20%) and its square, mom5 average rank, top-3 within-pool PCA loadings]`, take residual `r`; final score `e = 0.70·z(f) + 0.30·z(r)`, top 5; bonds missing `vol20` fall back to the base score.
 - Sizing: equal weight `w = min(90% / n, 45%)` (18% each for 5 names, 22.5% each for 4, single-name cap 45%).
-- Order: **limit = previous close**, sent as soon as the auction print lands.
+- Order: sent as soon as the auction print lands; 02 **limit = previous close**, 01 (v22.6 A/B) **limit = `floor(min(prev close, open×1.002))`**.
 
 **A day in account 02 (v21.7)**
 
@@ -96,6 +96,13 @@ The theory behind this boundary — executable-return identity, anchor-spread de
 - **Measured:** guard unit checks return 7 / 1 / 0 for `sys.exit(7)` / uncaught exception / normal exit; off-hours `preflight.py` returns 4 matching its 4 FAIL rows; `account_link.py` with no terminal returns 1.
 - **Test gate:** `desk/_runtests.py` now fails on `Traceback (most recent call last)` or a non-zero child exit code. This exposed four historical scripts that had been false-passing (three manual drills for retired v4/v6 accounts and one 12-09 unit test against an old main.py); they were moved to `desk/archive/` with an explanation. Active regression files go from 38 to 35, with new `desk/test_v224_exitcode.py` 11/11. Every remaining test now returns rc=0 without Traceback.
 - **Verification:** static audit 52/52 (two new checks), full regression 35/35; strategy code, account manifest and production state unchanged. Detail: [docs/10v22.4退出码真实性与测试总闸收口_20261222.md](docs/10v22.4退出码真实性与测试总闸收口_20261222.md).
+
+**v22.6 execution-limit A/B (pre-open 2026-12-22; only 01 limit changes, 02 untouched)**
+
+- **Problem:** the simulator does not match 09:25 auction orders; they fill in continuous trading from 09:30. The exchange's ask sets the fill price, but the limit cap determines which orders get filled. A previous-close limit on gap-down bonds is far above the open and admits an overly wide participation set.
+- **Evidence:** in 5 days of 3-second ticks (60 bonds, 32 candidate bond-days), the first 09:30 ask sits a median **+0.299%** above the open. A limit at `open` fills only when price dips, so filled names earn −0.338% open→10:30 versus +0.386% for unfilled names (selection gap −0.724pp). A limit at `open+0.2%` fills 62.5% and makes the two groups nearly identical (+0.112% vs +0.119%, gap −0.008pp). At `open+0.4%` the selection gap turns negative again (−0.416pp). On the 97-day minute proxy (RRST top5, 2bp cost), `open+0.2%` beats the previous-close anchor by **+0.210%/day (paired t=5.65; positive on 78.4% of days)**.
+- **Deployment:** 01 uses `floor(min(prev close, open×1.002))`; 02 keeps `floor(prev close)` as a same-source control; selection, sizing, exits and the 09:30:30 cancel time are unchanged. Full code, tests, script and evidence: [docs/11v22.6执行限价锚AB_20261222.md](docs/11v22.6执行限价锚AB_20261222.md), `desk/limit_anchor_ab_20261222.py`, `research/v24/limit_anchor_ab_20261222.json`.
+- **Evaluation and rollback:** compare 01/02 paired fills after at least 20 trading days or 60 fills; roll 01 back if its fill rate stays below 40% for 5 consecutive days or it trails 02 by more than 0.30%/day over 10 consecutive days. Short-sample Grade-B exploratory evidence; not a return promise.
 
 ---
 
