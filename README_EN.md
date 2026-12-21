@@ -77,7 +77,8 @@ The theory behind this boundary — executable-return identity, anchor-spread de
 - **Defect:** the 09:25 poll only checked that enough symbols showed a changed `open` versus 09:24:56, then passed every `uni` quote into `_plan`. On 12-21, 3 of 5 selected bonds still carried the previous session's `open`; one actually opened about 1.2% higher, was treated as a gap-down from the stale open, and its limit of 178.472 missed the true open of 180.66. The threshold proved "enough prints landed", not "every quote refreshed".
 - **Fix:** record the set `_changed` of symbols whose `open` truly changed and restrict normal-path selection to it; Plan B records the live-price gap set `_planb_ok` and filters likewise; logs report kept/dropped counts.
 - **Daemon resilience:** when the auth service is temporarily unavailable (status 1025), runner no longer consumes the day's three `restart_count` attempts; it retries with a 15/30/60/120/300 s backoff, cleared at 13:00 with the normal counters.
-- **Shadow-test collector:** `desk/shadow_v16_collect.py` runs daily at 15:40 under the unchanged v1.6 preregistration, fetches 1-minute bars for all 243 candidates and recomputes V0/V1/V2/V3. 12-21 is recorded invalid because of the v21.6 defect, extending the window by one day (see `research/v30/AMENDMENT_01_20261221.md` in the theory repo). The collector does not change production.
+- **Shadow-test collector:** `desk/shadow_v16_collect.py` runs daily at 15:40 under the unchanged v1.6 preregistration, fetches 1-minute bars for all 243 candidates and recomputes V0/V1/V2/V3. 12-21 is recorded invalid because of the v21.6 defect, extending the window by one day; stopping requires 40 valid days and at least 600 candidate-bond days (see `research/v30/AMENDMENT_01_20261221.md`). The first formal run succeeded on 12-21 15:40 (243/243 fetched). The analyzer `desk/shadow_v16_analyze.py` implements the preregistered §3 primary endpoint and returns `status=incomplete` without peeking until the sample is ready. Neither changes production.
+- **After-close review:** fixed the HTML `%` escaping bug in `desk/health.py`; hardened `ops/runner.py` with safe logging and a main-loop self-heal guard; recorded the old 01 worker observation and the 13:00 silent daemon loss; 01 starts the CB No. 2 clone from the next trading day.
 - Audit detail: [docs/08v21.7定盘新鲜度与影子采集_20261221.md](docs/08v21.7定盘新鲜度与影子采集_20261221.md).
 
 ---
@@ -170,7 +171,7 @@ These are in-sample **price-path** results; they assume fills near the auction o
 
 ## Repository map
 
-> The public snapshot contains 1,011 files, about 21.9 MB; raw market data, logs, backups and `__pycache__` are excluded.
+> The public snapshot contains 1,012 files, about 22.4 MB; raw market data, logs, backups and `__pycache__` are excluded.
 
 | Path | Contents |
 |---|---|

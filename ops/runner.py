@@ -18,6 +18,7 @@ import os
 import subprocess
 import sys
 import time
+import traceback
 from datetime import datetime
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -39,7 +40,9 @@ try:
 except Exception as _e:                              # 清单读不到就别启动，宁可报错
     raise RuntimeError("live_accounts 加载失败：%s" % _e)
 
-PYTHON = r"C:\Users\user\AppData\Local\Programs\Python\Python39\python.exe"
+PYTHON = os.environ.get("JUJIN_PYTHON") or os.path.join(
+    os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"),
+    "Programs", "Python", "Python39", "python.exe")
 WORKER = os.path.join(BASE, "worker.py")
 DESK = os.path.join(BASE, "desk", "desk.py")
 REPORT = os.path.join(BASE, "sim_report.py")
@@ -52,7 +55,8 @@ FORENSICS = os.path.join(BASE, "desk", "first_run_forensics.py")   # 02 委托/�
 CB_CACHE = os.path.join(BASE, "cb_cache_job.py")
 PREHEAT = os.path.join(BASE, "cb_preheat.py")      # v21.4：09:08 盘前预热转债日线
 EVOLUTION = os.path.join(BASE, "evolution.py")
-PROJECTS = r"C:\Users\user\.emgm3\projects"
+PROJECTS = os.environ.get("JUJIN_PROJECTS") or os.path.join(
+    os.path.expanduser("~"), ".emgm3", "projects")
 TERMINAL = r"C:\eastmoney\dfcf_high\EastMoneyGoldminer\goldminer3\emgm3.exe"
 
 TASKS = []
@@ -123,12 +127,32 @@ SHUTDOWN_AT = (15, 35)
 
 def log(message):
     line = "{} {}".format(datetime.now().strftime("%Y-%m-%d %H:%M:%S"), message)
-    print(line, flush=True)
+    # 文件日志优先；控制台可能不存在（pythonw）或管道已断（父进程退出），
+    # 绝不能让 print 的异常打断守护主循环。
     try:
+        os.makedirs(LOG_DIR, exist_ok=True)
         with open(os.path.join(LOG_DIR, "runner.log"), "a", encoding="utf-8") as handle:
             handle.write(line + "\n")
     except Exception:
         pass
+    try:
+        print(line, flush=True)
+    except Exception:
+        pass
+
+
+def log_unhandled(where):
+    """把未捕获异常写入独立错误日志与 runner.log，作为自愈循环的根因凭据。"""
+    tb = traceback.format_exc()
+    try:
+        os.makedirs(LOG_DIR, exist_ok=True)
+        with open(os.path.join(LOG_DIR, "runner_errors.log"), "a", encoding="utf-8") as handle:
+            handle.write("\n===== {} {} =====\n{}\n".format(
+                where, datetime.now().strftime("%Y-%m-%d %H:%M:%S"), tb))
+    except Exception:
+        pass
+    log("{} 未捕获异常（已隔离，主循环继续）：{}".format(
+        where, (tb.strip().splitlines() or ["unknown"])[-1]))
 
 
 def write_runner_beat():
@@ -604,219 +628,225 @@ def main():
     last_pm_reset = None
 
     while True:
-        now = datetime.now()
-        write_runner_beat()
+        try:
+            now = datetime.now()
+            write_runner_beat()
 
-        if now.date() != last_day:
-            last_day = now.date()
-            attempts.clear()
-            job_attempts.clear()
-            restart_at.clear()
-            restart_count.clear()
-            done_jobs = load_done_jobs()
-            last_pm_reset = None
-            log("换日，重试计数清零")
+            if now.date() != last_day:
+                last_day = now.date()
+                attempts.clear()
+                job_attempts.clear()
+                restart_at.clear()
+                restart_count.clear()
+                done_jobs = load_done_jobs()
+                last_pm_reset = None
+                log("换日，重试计数清零")
 
-        # 13:05 是下午场的补做窗口。上午连续异常退出的计数不能带到
-        # 下午，否则 13:05 一次正常拉起后，再出问题就直接“今天不再重启”。
-        if now.hour >= 13 and last_pm_reset != now.date():
-            restart_count.clear()
-            restart_at.clear()
-            auth_failures.clear()
-            last_pm_reset = now.date()
-            log("午后开盘，重启计数清零")
+            # 13:05 是下午场的补做窗口。上午连续异常退出的计数不能带到
+            # 下午，否则 13:05 一次正常拉起后，再出问题就直接“今天不再重启”。
+            if now.hour >= 13 and last_pm_reset != now.date():
+                restart_count.clear()
+                restart_at.clear()
+                auth_failures.clear()
+                last_pm_reset = now.date()
+                log("午后开盘，重启计数清零")
 
-        awake = in_awake_window(now)
-        if awake != last_awake:
-            keep_awake(awake)
-            log("交易时段防睡眠：{}".format("开启" if awake else "关闭"))
-            last_awake = awake
+            awake = in_awake_window(now)
+            if awake != last_awake:
+                keep_awake(awake)
+                log("交易时段防睡眠：{}".format("开启" if awake else "关闭"))
+                last_awake = awake
 
-        ensure_terminal(now)
+            ensure_terminal(now)
 
-        # 终端每次重启后，***ST 会因为没存凭证停在"未连接"，get_cash 全 0、
-        # 策略下的单全被拒。用终端自己的 login 接口把它接回来（幂等）。
-        # 判据用 login 返回的 state==3，不再用 get_cash 的净值——常驻进程里的
-        # SDK 会话在终端重启后会退化，get_cash 恒返回 0，会刷一堆假警报（12-05 起 124 条）。
-        if time.time() - last_conn_check > CONN_CHECK_SECONDS:
-            bad = []
-            for _acct in LIVE_ACCOUNTS:
-                try:
-                    from account_link import login as _link
-                    if not _link(_acct["id"]):
-                        bad.append(_acct["name"])
-                except Exception as exc:
-                    bad.append("{}（{}）".format(_acct["name"], str(exc)[:40]))
-            _key = "、".join(bad)
-            # v6.1：终端刚重启那几十秒账户必然是"未连接"，同一句话 20 秒一条刷 5 遍没意义；
-            # 只在状态变化或每 10 分钟提醒一次。
-            if bad and (_key != last_conn_key or time.time() - last_conn_log > 600):
-                log("账户连不上：" + _key)
-                last_conn_log = time.time()
-            last_conn_key = _key or None
-            last_conn_check = time.time()
-
-        # 作战单、日报不限于交易时段，先于时段判断执行，否则 15:05 那次永远轮不到
-        job = due_job(now, done_jobs)
-        if job:
-            key, name, args = job
-            # 同一个任务已经在 jobs 里跑，不能因为 done_jobs 还没写就重复起。
-            if any(j.get("key") == key for j in jobs):
-                job = None
-            elif run_job(name, args, jobs, key):
-                # 不在这里标完成：等子进程真正 exit 0 且日志无 Traceback
-                # 再写 runner_done_jobs.json，否则失败任务会被当成做完。
-                log("到点，后台生成 {}".format(name))
-            else:
-                job_attempts[key] = job_attempts.get(key, 0) + 1
-                if job_attempts[key] >= 3:
-                    log("{} 连续 3 次启动失败，今天放弃".format(name))
-                    done_jobs.add(key)
-                    save_done_jobs(done_jobs)
-                else:
-                    log("{} 启动失败，保留待办（第 {} 次）".format(
-                        name, job_attempts[key]))
-
-        for j in list(jobs):
-            elapsed = time.time() - j["started"]
-            if j["proc"].poll() is None:
-                if elapsed > 300:
-                    log("{} 超过 5 分钟没结束，强制结束".format(j["name"]))
+            # 终端每次重启后，***ST 会因为没存凭证停在"未连接"，get_cash 全 0、
+            # 策略下的单全被拒。用终端自己的 login 接口把它接回来（幂等）。
+            # 判据用 login 返回的 state==3，不再用 get_cash 的净值——常驻进程里的
+            # SDK 会话在终端重启后会退化，get_cash 恒返回 0，会刷一堆假警报（12-05 起 124 条）。
+            if time.time() - last_conn_check > CONN_CHECK_SECONDS:
+                bad = []
+                for _acct in LIVE_ACCOUNTS:
                     try:
-                        j["proc"].kill()
-                    except Exception:
-                        pass
-                continue
-            code = j["proc"].returncode
-            bad_log = job_log_has_error(j["name"])
-            if code == 0 and not bad_log:
-                log("{} 生成完成（{:.0f}s）".format(j["name"], elapsed))
-                key = j.get("key")
-                if key:
-                    done_jobs.add(key)
-                    save_done_jobs(done_jobs)
-                job_attempts.pop(j.get("key"), None)
-            else:
-                log("{} 生成失败 code={} 日志错误={}（{:.0f}s），看 logs\\job_{}.log".format(
-                    j["name"], code, "是" if bad_log else "否", elapsed, j["name"]))
-                key = j.get("key")
-                if key:
+                        from account_link import login as _link
+                        if not _link(_acct["id"]):
+                            bad.append(_acct["name"])
+                    except Exception as exc:
+                        bad.append("{}（{}）".format(_acct["name"], str(exc)[:40]))
+                _key = "、".join(bad)
+                # v6.1：终端刚重启那几十秒账户必然是"未连接"，同一句话 20 秒一条刷 5 遍没意义；
+                # 只在状态变化或每 10 分钟提醒一次。
+                if bad and (_key != last_conn_key or time.time() - last_conn_log > 600):
+                    log("账户连不上：" + _key)
+                    last_conn_log = time.time()
+                last_conn_key = _key or None
+                last_conn_check = time.time()
+
+            # 作战单、日报不限于交易时段，先于时段判断执行，否则 15:05 那次永远轮不到
+            job = due_job(now, done_jobs)
+            if job:
+                key, name, args = job
+                # 同一个任务已经在 jobs 里跑，不能因为 done_jobs 还没写就重复起。
+                if any(j.get("key") == key for j in jobs):
+                    job = None
+                elif run_job(name, args, jobs, key):
+                    # 不在这里标完成：等子进程真正 exit 0 且日志无 Traceback
+                    # 再写 runner_done_jobs.json，否则失败任务会被当成做完。
+                    log("到点，后台生成 {}".format(name))
+                else:
                     job_attempts[key] = job_attempts.get(key, 0) + 1
                     if job_attempts[key] >= 3:
-                        log("{} 连续 3 次失败，今天放弃".format(j["name"]))
+                        log("{} 连续 3 次启动失败，今天放弃".format(name))
                         done_jobs.add(key)
                         save_done_jobs(done_jobs)
-            jobs.remove(j)
+                    else:
+                        log("{} 启动失败，保留待办（第 {} 次）".format(
+                            name, job_attempts[key]))
 
-        # 收盘后不再新起策略，但已经在跑的仍要盯：超时、异常退出、连续 1001
-        # 这几件事在 15:00 之后同样要处理，不能一刀切把进程杀掉就走。
-        if not in_session(now) and running and past_hard_stop(now):
-            stop_all(running)
-            log("已过硬性收盘线，回收策略进程")
-
-        for task in TASKS:
-            name = task["name"]
-            state = running.get(name)
-
-            if state and state["proc"].poll() is None:
-                limit = state.get("timeout") or RUN_TIMEOUT
-                if time.time() - state["started"] > limit:
-                    log("{} 单次运行超过 {} 分钟，强制结束".format(name, int(limit // 60)))
-                    try:
-                        state["proc"].kill()
-                    except Exception:
-                        pass
+            for j in list(jobs):
+                elapsed = time.time() - j["started"]
+                if j["proc"].poll() is None:
+                    if elapsed > 300:
+                        log("{} 超过 5 分钟没结束，强制结束".format(j["name"]))
+                        try:
+                            j["proc"].kill()
+                        except Exception:
+                            pass
                     continue
-                # 主循环 10 秒心跳；盘中 90 秒不动说明卡在行情/下单里，
-                # 不是"进程还在"就叫健康——直接杀掉，下一轮按异常退出重启。
-                if (in_session(now) or in_auction(now)) and time.time() - state["started"] > 30:
-                    age = fast_beat_age(name, since=state["started"])
-                    if age is not None and age > 90:
-                        log("{} 主循环 {} 秒无心跳，强制重启".format(name, int(age)))
+                code = j["proc"].returncode
+                bad_log = job_log_has_error(j["name"])
+                if code == 0 and not bad_log:
+                    log("{} 生成完成（{:.0f}s）".format(j["name"], elapsed))
+                    key = j.get("key")
+                    if key:
+                        done_jobs.add(key)
+                        save_done_jobs(done_jobs)
+                    job_attempts.pop(j.get("key"), None)
+                else:
+                    log("{} 生成失败 code={} 日志错误={}（{:.0f}s），看 logs\\job_{}.log".format(
+                        j["name"], code, "是" if bad_log else "否", elapsed, j["name"]))
+                    key = j.get("key")
+                    if key:
+                        job_attempts[key] = job_attempts.get(key, 0) + 1
+                        if job_attempts[key] >= 3:
+                            log("{} 连续 3 次失败，今天放弃".format(j["name"]))
+                            done_jobs.add(key)
+                            save_done_jobs(done_jobs)
+                jobs.remove(j)
+
+            # 收盘后不再新起策略，但已经在跑的仍要盯：超时、异常退出、连续 1001
+            # 这几件事在 15:00 之后同样要处理，不能一刀切把进程杀掉就走。
+            if not in_session(now) and running and past_hard_stop(now):
+                stop_all(running)
+                log("已过硬性收盘线，回收策略进程")
+
+            for task in TASKS:
+                name = task["name"]
+                state = running.get(name)
+
+                if state and state["proc"].poll() is None:
+                    limit = state.get("timeout") or RUN_TIMEOUT
+                    if time.time() - state["started"] > limit:
+                        log("{} 单次运行超过 {} 分钟，强制结束".format(name, int(limit // 60)))
                         try:
                             state["proc"].kill()
                         except Exception:
                             pass
-                continue
-
-            if state:
-                code = state["proc"].returncode
-                try:
-                    state["logfile"].close()
-                except Exception:
-                    pass
-                running.pop(name, None)
-                log("{} {} 结束 code={}".format(name, state.get("mode"), code))
-                st = read_state(task["state"])
-                if code == 0 and mutex_busy(task, state.get("started") or 0):
-                    # 另一个进程（计划任务/上一轮）已经在跑：不是故障，别重启、别记异常
-                    log("{} 已有另一进程在跑（单实例互斥），本次启动退出不计异常".format(name))
-                    continue
-                if code == 0 and in_lunch(now):
-                    log("{} 午休正常退出 code=0，不记异常".format(name))
-                    continue
-                if (state.get("mode") == "algo" and in_session(now) and not past_hard_stop(now)
-                        and not st.get("algo") and not st.get("halt")
-                        and transient_auth_failure(task, state.get("started") or 0)):
-                    stamp = time.time()
-                    fails = [t for t in auth_failures[name] if stamp - t < 1800]
-                    fails.append(stamp)
-                    auth_failures[name] = fails
-                    delay = min(MAX_BACKOFF, 15 * (2 ** min(len(fails) - 1, 4)))
-                    restart_at[name] = stamp + delay
-                    log("{} 认证服务暂时不可用（1025），{}秒后重试（不消耗异常额度，近30分钟第{}次）".format(
-                        name, delay, len(fails)))
-                    continue
-                if (code != 1001 and state.get("mode") == "algo"
-                        and in_session(now) and not past_hard_stop(now)
-                        and not st.get("algo") and not st.get("halt")):
-                    # 策略异常退出：盘中立即排一次重启，不等 13:05 的固定窗口。
-                    if time.time() - state["started"] > STABLE_SECONDS:
-                        restart_count[name] = 0
-                    restart_count[name] += 1
-                    if restart_count[name] <= 3:
-                        delay = min(MAX_BACKOFF, 5 * (2 ** (restart_count[name] - 1)))
-                        restart_at[name] = time.time() + delay
-                        log("{} 盘中异常退出，{}秒后重启（第{}次）".format(
-                            name, delay, restart_count[name]))
-                    else:
-                        log("{} 连续异常退出，今天不再自动重启".format(name))
-                if code == 1001:
-                    stamp = time.time()
-                    failures[name] = [t for t in failures[name] if stamp - t < CONN_FAIL_WINDOW]
-                    failures[name].append(stamp)
-                    if len(failures[name]) >= CONN_FAIL_LIMIT:
-                        failures[name] = []
-                        log("连续 {} 次 1001，重启掘金终端".format(CONN_FAIL_LIMIT))
-                        restart_terminal()
                         continue
-                continue
+                    # 主循环 10 秒心跳；盘中 90 秒不动说明卡在行情/下单里，
+                    # 不是"进程还在"就叫健康——直接杀掉，下一轮按异常退出重启。
+                    if (in_session(now) or in_auction(now)) and time.time() - state["started"] > 30:
+                        age = fast_beat_age(name, since=state["started"])
+                        if age is not None and age > 90:
+                            log("{} 主循环 {} 秒无心跳，强制重启".format(name, int(age)))
+                            try:
+                                state["proc"].kill()
+                            except Exception:
+                                pass
+                    continue
 
-            if not in_session(now) and not in_auction(now):
-                continue
-            if name in restart_at and time.time() >= restart_at[name]:
+                if state:
+                    code = state["proc"].returncode
+                    try:
+                        state["logfile"].close()
+                    except Exception:
+                        pass
+                    running.pop(name, None)
+                    log("{} {} 结束 code={}".format(name, state.get("mode"), code))
+                    st = read_state(task["state"])
+                    if code == 0 and mutex_busy(task, state.get("started") or 0):
+                        # 另一个进程（计划任务/上一轮）已经在跑：不是故障，别重启、别记异常
+                        log("{} 已有另一进程在跑（单实例互斥），本次启动退出不计异常".format(name))
+                        continue
+                    if code == 0 and in_lunch(now):
+                        log("{} 午休正常退出 code=0，不记异常".format(name))
+                        continue
+                    if (state.get("mode") == "algo" and in_session(now) and not past_hard_stop(now)
+                            and not st.get("algo") and not st.get("halt")
+                            and transient_auth_failure(task, state.get("started") or 0)):
+                        stamp = time.time()
+                        fails = [t for t in auth_failures[name] if stamp - t < 1800]
+                        fails.append(stamp)
+                        auth_failures[name] = fails
+                        delay = min(MAX_BACKOFF, 15 * (2 ** min(len(fails) - 1, 4)))
+                        restart_at[name] = stamp + delay
+                        log("{} 认证服务暂时不可用（1025），{}秒后重试（不消耗异常额度，近30分钟第{}次）".format(
+                            name, delay, len(fails)))
+                        continue
+                    if (code != 1001 and state.get("mode") == "algo"
+                            and in_session(now) and not past_hard_stop(now)
+                            and not st.get("algo") and not st.get("halt")):
+                        # 策略异常退出：盘中立即排一次重启，不等 13:05 的固定窗口。
+                        if time.time() - state["started"] > STABLE_SECONDS:
+                            restart_count[name] = 0
+                        restart_count[name] += 1
+                        if restart_count[name] <= 3:
+                            delay = min(MAX_BACKOFF, 5 * (2 ** (restart_count[name] - 1)))
+                            restart_at[name] = time.time() + delay
+                            log("{} 盘中异常退出，{}秒后重启（第{}次）".format(
+                                name, delay, restart_count[name]))
+                        else:
+                            log("{} 连续异常退出，今天不再自动重启".format(name))
+                    if code == 1001:
+                        stamp = time.time()
+                        failures[name] = [t for t in failures[name] if stamp - t < CONN_FAIL_WINDOW]
+                        failures[name].append(stamp)
+                        if len(failures[name]) >= CONN_FAIL_LIMIT:
+                            failures[name] = []
+                            log("连续 {} 次 1001，重启掘金终端".format(CONN_FAIL_LIMIT))
+                            restart_terminal()
+                            continue
+                    continue
+
+                if not in_session(now) and not in_auction(now):
+                    continue
+                if name in restart_at and time.time() >= restart_at[name]:
+                    restart_at.pop(name, None)
+                    log("{} 盘中重启策略".format(name))
+                    running[name] = spawn(task, "algo")
+                    continue
+                # v6.1：这个账户的心跳文件 45 秒内还在更新（比如 Windows 计划任务 13:00 直接
+                # 拉起的 worker）→ 说明已有进程在跑，不要再按时刻表拉一个去撞互斥体。
+                # 12-16 13:10 就是这么连撞 5 次、被记成"连续异常退出，今天不再自动重启"的。
+                _hb = heartbeat_age(name)
+                if _hb is not None and _hb < 45:
+                    continue
+                mode = due_task(now, task, attempts)
+                if mode is None:
+                    continue
                 restart_at.pop(name, None)
-                log("{} 盘中重启策略".format(name))
-                running[name] = spawn(task, "algo")
-                continue
-            # v6.1：这个账户的心跳文件 45 秒内还在更新（比如 Windows 计划任务 13:00 直接
-            # 拉起的 worker）→ 说明已有进程在跑，不要再按时刻表拉一个去撞互斥体。
-            # 12-16 13:10 就是这么连撞 5 次、被记成"连续异常退出，今天不再自动重启"的。
-            _hb = heartbeat_age(name)
-            if _hb is not None and _hb < 45:
-                continue
-            mode = due_task(now, task, attempts)
-            if mode is None:
-                continue
-            restart_at.pop(name, None)
-            log("{} 到点，拉起 {} 任务".format(name, mode))
-            running[name] = spawn(task, mode)
+                log("{} 到点，拉起 {} 任务".format(name, mode))
+                running[name] = spawn(task, mode)
 
-        if past_shutdown(now) and not running and not jobs:
-            log("收盘后策略与后台任务已清空，守护进程退出")
-            break
+            if past_shutdown(now) and not running and not jobs:
+                log("收盘后策略与后台任务已清空，守护进程退出")
+                break
 
-        time.sleep(CHECK_SECONDS)
+            time.sleep(CHECK_SECONDS)
+        except Exception:
+            log_unhandled("主循环")
+            time.sleep(5)
+            continue
+
 
 
 if __name__ == "__main__":

@@ -41,6 +41,7 @@ RRST_LAMBDA = 0.01
 W_V0 = (0.4, 0.4, 0.2)
 W_V1 = (0.5, 0.3, 0.2)
 TARGET_VALID_DAYS = 40
+TARGET_CANDIDATE_BOND_DAYS = 600   # 预注册 §1：有效日不足 40 或候选券日不足 600 时顺延
 
 KNOWN_INVALID = {
     '2026-12-21': (
@@ -67,6 +68,7 @@ META = {
     'amendment': 'research/v30/AMENDMENT_01_20261221.md',
     'start_date': '2026-12-21',
     'target_valid_days': TARGET_VALID_DAYS,
+    'target_candidate_bond_days': TARGET_CANDIDATE_BOND_DAYS,
     'cost_bps_round_trip': 10,
     'cost_sensitivity_bps': [5, 10, 15],
     'variants': {
@@ -706,11 +708,23 @@ def main():
         _upsert_row(daily_path, row)
         rows_now = _read_daily(daily_path)
         n_valid = sum(1 for r in rows_now if r.get('status') == 'valid')
-        _log('daily.csv 更新：%s | 有效 %d / 目标 %d' % (status, n_valid, TARGET_VALID_DAYS))
-        if n_valid >= TARGET_VALID_DAYS:
-            done_path = os.path.join(out_dir, 'COMPLETE.txt')
+        n_pool_valid = 0
+        for r in rows_now:
+            if r.get('status') == 'valid':
+                try:
+                    n_pool_valid += int(float(r.get('n_pool') or 0))
+                except Exception:
+                    pass
+        _log('daily.csv 更新：%s | 有效 %d / 目标 %d | 候选券日 %d / 目标 %d' % (
+            status, n_valid, TARGET_VALID_DAYS, n_pool_valid, TARGET_CANDIDATE_BOND_DAYS))
+        done_path = os.path.join(out_dir, 'COMPLETE.txt')
+        if (n_valid >= TARGET_VALID_DAYS and n_pool_valid >= TARGET_CANDIDATE_BOND_DAYS):
             if not os.path.exists(done_path):
-                _atomic_write(done_path, 'valid_days=%d completed_at=%s\n' % (n_valid, now_str))
+                _atomic_write(done_path, 'valid_days=%d candidate_bond_days=%d completed_at=%s\n' % (
+                    n_valid, n_pool_valid, now_str))
+        elif n_valid >= TARGET_VALID_DAYS and not os.path.exists(done_path):
+            _log('有效日已达 %d，但候选券日 %d < %d，按预注册 §1 继续采集' % (
+                n_valid, n_pool_valid, TARGET_CANDIDATE_BOND_DAYS))
     else:
         _log('DRY-RUN status=%s reason=%s pool=%d picks V0=%d V1=%d V3=%d' % (
             status, reason, n_pool, ev0['n'], ev1['n'], ev3['n']))

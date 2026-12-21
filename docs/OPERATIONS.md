@@ -45,7 +45,7 @@
 8. **13:00 / 13:10** 两个 `algo` 补做窗口；**14:56** `risk` 巡检（避开主循环互斥锁，早于 15:05 日报）。
 9. **14:55** 主循环退出并释放单实例锁。
 10. **15:05–15:30** 仿真日报 → 首跑取证 → 策略看板 → 转债日线缓存 → `evolution.py` 按账户分别重算次日学习层参数。
-11. **15:40** v1.6 影子检验采集器 `desk\shadow_v16_collect.py`（计划任务 `JuejinShadowV16Collector`）：抓取全池 1 分钟线并复算 V0/V1/V2/V3，写 `research\shadow_v16\daily.csv` 与 `raw\`；不交易、不改生产。
+11. **15:40** v1.6 影子检验采集器 `desk\shadow_v16_collect.py`（计划任务 `JuejinShadowV16Collector`）：抓取全池 1 分钟线并复算 V0/V1/V2/V3，写 `research\shadow_v16\daily.csv` 与 `raw\`；停止条件为 40 个有效交易日且候选券日 ≥ 600。窗口未达标时 `desk\shadow_v16_analyze.py` 只输出 `status=incomplete`（`--interim` 仅调试）；达标后一次性计算主终点。不交易、不改生产。
 
 > C 段做市已于 v20.7 关停：`MM_ON = False`。197 轮仿真平均 −5.39bp/轮，96 组 tick 参数单轮期望恒负。
 
@@ -55,7 +55,7 @@
 
 | 时间 | 任务 | 入口 |
 |---|---|---|
-| 工作日 09:20 | 掘金仿真-开盘前拉起 | `ops\runner.py` |
+| 工作日 09:03 | 掘金仿真-开盘前拉起 | `ops\runner.py` |
 | 每天 09:25 | 守护看门狗 | `ops\runner_guard.py` |
 | 每天 09:35 | 盘中脉搏 | `ops\pulse.py` |
 | 工作日 15:12 | 纸面账户日更 | `paper\ledger.py --update` |
@@ -117,7 +117,8 @@ python ops\cb_cache_job.py
 | 体检报"终端进程没在跑" | 打开掘金量化终端（`emgm3.exe`） |
 | 体检报"7001 没监听" | 终端没登录成功，看终端是否停在登录页 |
 | 体检报"账户读不到净值" | 终端在线后再跑一次；仍失败看 `ops\account_link.py` 的 login 日志 |
-| 到点没跑 | `logs\runner.log` 看最后一条；确认 `live_accounts.py` 的 tag 与 `main.py` 的 `TAG` 一致 |
+| 到点没跑 | `logs\runner.log` 看最后一条；若怀疑主循环异常被隔离，查 `logs\runner_errors.log` 的 traceback；确认 `live_accounts.py` 的 tag 与 `main.py` 的 `TAG` 一致 |
+| 看板不更新/任务报 `ValueError: unsupported format character` | 检查 `desk\health.py` 的 HTML 模板 `%` 是否全部转义为 `%%`；修复后手动运行一次重建 `策略看板.html` |
 | 盘中卡住 | 看 `logs\heartbeat_01.txt` / `heartbeat_02.txt` 的更新时间；超 90 秒看门狗会强杀重启 |
 | 02 不报单（`mode=empty`） | 看 `logs\cb_auction_audit.jsonl`：定盘后快照的 `open` 是否有 ≥60% 相对 09:24:56 变化；没等到会落 Plan B |
 | 日志出现“无法连接到认证服务”/1025 | runner v21.7 会自动退避重试且不扣配额；若持续超过 30 分钟仍失败，检查终端账号登录状态 |

@@ -240,7 +240,7 @@ h3{font-size:13px;color:var(--dim);font-weight:500;margin:0 0 10px;letter-spacin
     <h3>诚实期望值（%s，含成本 12bp）</h3>
     <table><thead><tr><th>账户</th><th>池</th><th>区间累计</th><th>最大回撤</th><th>日均</th></tr></thead>
     <tbody>%s</tbody></table>
-    <div class="rule" style="margin-top:12px">v22.2 起 01 与 02 都跑转债竞价 v21.5：09:25 定盘后按真实开盘价选券，限价=昨收，5 只、单票≤45%、总敞口≤90%、10:30 卖出。上表是 99 个干净样本日的历史回测（v21.5，RRST 风险中性化），不是未来收益保证；旧 01 进攻盘因生产口径 S4 被 8.6M 行面板证伪（−0.60%/笔、八年全负）而停用。</div>
+    <div class="rule" style="margin-top:12px">v22.2 起 01 与 02 都跑转债竞价 v21.5：09:25 定盘后按真实开盘价选券，限价=昨收，5 只、单票≤45%%、总敞口≤90%%、10:30 卖出。上表是 99 个干净样本日的历史回测（v21.5，RRST 风险中性化），不是未来收益保证；旧 01 进攻盘因生产口径 S4 被 8.6M 行面板证伪（−0.60%%/笔、八年全负）而停用。</div>
   </section>
   <section class="card">
     <h3>执行与闸门</h3>
