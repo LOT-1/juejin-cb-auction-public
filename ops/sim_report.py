@@ -482,6 +482,13 @@ def main():
                     '今日无动作')
         tone = 'bad' if (st.get('partial') and not st.get('algo')) else 'ok'
         over = is_workday and minutes_now > 14 * 60 + 50
+        _open_pos = len(st.get('positions') or {})
+        if over and _open_pos:
+            items.append('遗留持仓{}只'.format(_open_pos))
+            tone = 'bad'
+        if over and st.get('risk') and int(st.get('risk_positions') or 0) > 0:
+            items.append('强平未完成')
+            tone = 'bad'
         if over and not st.get('risk'):
             items.append('未巡检')
         if over and not st.get('algo'):

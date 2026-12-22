@@ -1,9 +1,20 @@
 # 版本演进日志
 
-> 按时间倒序，记录各版本的改动与依据（已更新至 v22.6）。当前状态与使用说明见 [README](../README.md)，系统运维手册见 [OPERATIONS.md](OPERATIONS.md)。
+> 按时间倒序，记录各版本的改动与依据（已更新至 v22.7）。当前状态与使用说明见 [README](../README.md)，系统运维手册见 [OPERATIONS.md](OPERATIONS.md)。
 
 ---
 
+## 最新变更（2026-12-22 周二 · v22.7 收盘强平与休眠恢复）
+
+- **事故**：2026-12-22 主机于 09:43:32–10:01:18、11:35:10–14:43:24 两次被外部应用调用 `Application API` 睡眠。两个策略进程日志在 09:43:05–06 中断，10:30 出场从未执行；14:56 `risk` 只写 `risk=True` 就退出。01/02 各 5 只转债被动过夜，收盘净值较日初分别 −1.91%、−2.04%。
+- **收盘强平**：`main.py` 新增 `_force_flatten`：撤未结委托、按柜台持仓补登记孤儿仓、循环 `_sell(..., aggressive=True)`（买一价再让 0.3%）、确认两次空读后结束并记录 `risk_remaining`；`risk` 模式改为真强平。
+- **跨日遗留**：`_fresh_state()` 对跨日保留的 `positions` 标 `exit_now=True`，缺失 `entry` 用柜台 `vwap` 补成本，并写入 `carry_over`；当日 `_auction_phase()` 跳过竞价买入，09:30 先卖旧仓。
+- **守护恢复**：`runner.py` 新增 `catchup_due()`（09:22–14:54 心跳过期且 `algo` 未完成即补拉）；1001 失败按 10/20/40 秒退避，重启终端后 15 秒按原任务模式重试（含 `risk`）。
+- **主机唤醒**：注册计划任务 `掘金仿真-交易时段唤醒`（周一至周五 09:00 起每 10 分钟，`WakeToRun=true`，持续 7 小时）；AC 空闲待机超时设为 0。
+- **看板与审计**：`sim_report.py` 对收盘遗留持仓、强平未完成标红；`audit_all.py` 新增静态接线与唤醒任务检查；新增 `desk/test_v227_safety.py` 18 项。回归：`test_v227_safety.py` 18/18、全量 `_runtests.py` 36/36、`audit_all.py` 56/56。
+- **文档**：新增 `docs/12v22.7收盘强平与休眠恢复_20261222.md`；README / README_EN / OPERATIONS / 文档索引同步。
+
+---
 ## 仓库整理（2026-12-22 · 不涉及策略与运行逻辑）
 
 - **结构**：公开仓 `desk/` 顶层归档 13 个失效测试、约 100 个一次性补丁与备份、26 份未引用报告，分别移入 `desk/archive/legacy_tests/`、`legacy_scripts/`、`reports/`；`ops/` 的 43 个历史探针、备份与临时 JSON 移入 `ops/archive/`。顶层现役测试保持 35 个。

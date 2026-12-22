@@ -1,7 +1,7 @@
 # coding=utf-8
-"""01 转债二号（由 02 v21.5 克隆；命名空间 b）· 09:25 定盘后选券，限价=昨收，10:30 卖出
+"""01 转债二号（由 02 v21.5 克隆；命名空间 b）· 09:25 定盘后选券，限价=min(昨收,开盘×1.002)，10:30 卖出
 
-克隆说明：仅 ACCOUNT_ID/TAG/状态文件名不同；日线缓存与参数共享 02；
+克隆说明：仅 ACCOUNT_ID/TAG/状态文件名/限价锚不同（v22.6 A/B）；日线缓存与参数共享 02；
 所有信号、门槛、仓位、出场与 02 v21.5 保持一致。
 
 原文档：02 可转债 v21.5 · 09:25 定盘后用真实开盘价选券，限价=昨收，10:30 卖出；接入学习层
@@ -500,7 +500,7 @@ from datetime import datetime
 
 from gm.api import *
 
-BASE = os.environ.get('CB2_QUANT_SIM', r'C:\Users\user\quant_sim')
+BASE = r'C:\Users\user\quant_sim'
 if BASE not in sys.path:
     sys.path.insert(0, BASE)
 
@@ -610,17 +610,11 @@ AUC_SOFT = -0.002                    # v20.9（12-18 热修）：-0.4% → -0.2%
 # 10 秒被买回来）。旧限价"昨收×0.996"因此只让 38.1% 的券可成交（8/21）——即使柜台
 # 完全支持竞价单，六成单也买不到。抬到昨收×1.000 后 71.4%、1.002 后 85.7%。
 # 竞价按单一价撮合，成交价是出清价而非我们报的价，所以抬限价只增加参与率、不加价。
-AUC_LIM_PREM = 0.000                 # 实测（v19.3 修正版）：限价 = 昨收×(1+0.000)。扁平限价在 0.996/0.998/1.000/1.002 上日均
+AUC_LIM_PREM = 0.000
+AUC_LIM_ANCHOR_OPEN = True            # v22.6 01 A/B：限价=min(昨收, 开盘×1.002)
+AUC_LIM_OPEN_PREM = 0.002                 # 实测（v19.3 修正版）：限价 = 昨收×(1+0.000)。扁平限价在 0.996/0.998/1.000/1.002 上日均
                                      # +21.6/+22.5/+22.8/+23.0bp，差异落在噪声内；而"锚中价"的相对估值口径只有
                                      # +14.4bp（因为它对深跳空券反而更严，成交掉到 2.7 只/日）。故回到扁平、不加追高。
-# v22.6（01 执行 A/B，02 不变）：限价锚从"昨收"改为"开盘价×1.002，且不高于昨收"。
-# 依据：5 日 3 秒 tick（60 只、候选 32 券日）显示 09:30 首笔卖一相对开盘价中位 +0.299%；
-#   L=open 只在价格跌回开盘时成交（成交组 10:30 前均值 -0.358%，未成交组 +0.366%，典型逆向选择）；
-#   L=open×1.002 成交率 62.5%，成交组与未成交组收益几乎无差（+0.092% vs +0.099%），是"跨过点差但不追高"的窄窗。
-# 99 日分钟代理（剔除集合竞价开盘打印、按首分钟低点判触及，2bp 成本）配对：+0.210%/日，t=5.65；
-#   保守按限价成交仍为正。仿真柜台 09:25 单不撮合，09:30 首 30 秒窗口内按卖一成交，故限价是"可成交上限"而非实际成交价。
-AUC_LIM_ANCHOR_OPEN = True            # 01 A/B 实验组；02 为 False（限价=昨收）
-AUC_LIM_OPEN_PREM = 0.002             # 开盘价 × (1+0.2%)，且 min(昨收, ...)，避免追高超 0.3%
 AUC_DRIFT_CAP = 0.007                # 已弃用：相对估值锚，仅保留常量以免下游引用报错
 SEND_AT = 9 * 3600 + 24 * 60 + 56   # v20.7：09:24:56 抓"定盘前"基准快照（此时 open 仍是昨日值）
 AUC_SNAP_AT = 9 * 3600 + 25 * 60 + 1    # v20.7：09:25:01 起轮询定盘后的快照（open = 今日开盘价）
@@ -1042,7 +1036,15 @@ def _fresh_state():
     keep_pend = {}
     for _k, _v in old_pos.items():
         if _k in live or not _pos_ok:
-            keep[_k] = _v
+            # v22.7：跨日仍留在柜台的持仓就是隔夜遗留，第二天开盘第一轮必须卖，
+            # 不能因为没到 10:30 出场线就继续拿着（12-22 的事故）。
+            keep[_k] = dict(_v or {})
+            keep[_k]['exit_now'] = True
+            if _k in live:
+                _lv = live.get(_k) or {}
+                _px = _quote_num(_lv.get('vwap')) or _quote_num(_lv.get('price'))
+                if _quote_num(keep[_k].get('entry')) <= 0 and _px > 0:
+                    keep[_k]['entry'] = _px
             if _k in old_pend:
                 keep_pend[_k] = dict(old_pend[_k])
             continue
@@ -1133,6 +1135,8 @@ def _fresh_state():
         'date': today, 'positions': keep, 'pending_sell': keep_pend, 'halt': False,
         'day_start_nav': _nav(), 'trades': trades,
         'entry_meta': {}, 'auction': {}, 'mm': mm_keep,
+        # v22.7：有隔夜遗留持仓时，第二天竞价停止新买，09:30 先把旧仓卖掉。
+        'carry_over': bool(keep),
     }
 
 
@@ -1685,8 +1689,7 @@ def _plan(uni, quotes, max_orders=None, weight=None):
             # 竞价按单一价撮合：成交价是出清价而不是我们报的价，所以抬限价只提高参与率、不加成本。
             # 旧口径"昨收×0.996"在 5 日 tick 上只有 38.1% 可成交（8/21）；新口径约七成。
             _pre = float((uni.get(sym) or {}).get('pre_close') or 0.0)
-            if AUC_LIM_ANCHOR_OPEN and _pre > 0 and opens.get(sym, 0.0) > 0:
-                # v22.6：限价 = min(昨收, 开盘×1.002)。跨过开盘点差、又不为已冲高的券付更高买单上限。
+            if _pre > 0 and opens.get(sym, 0.0) > 0:
                 lim = min(_pre * (1.0 + AUC_LIM_PREM), opens[sym] * (1.0 + AUC_LIM_OPEN_PREM))
             else:
                 lim = _pre * (1.0 + AUC_LIM_PREM) if _pre > 0 else 0.0
@@ -1911,6 +1914,13 @@ def _auction_phase():
     state = _fresh_state()
     today = _today()
     au = state.get('auction') or {}
+    if state.get('carry_over'):
+        # v22.7：昨天没卖完的遗留持仓，今天开盘第一件事是卖它，不是再买一批。
+        state['auction'] = {'date': today, 'done': True, 'skipped': 'carry_over'}
+        _save(state)
+        _log('v22.7 检测到跨日遗留持仓{}只，今日竞价停买，09:30 先卖旧仓'.format(
+            len(state.get('positions') or {})))
+        return
     if au.get('date') == today and au.get('done'):
         _log('v14 今日竞价已处理，退出')
         return
@@ -2467,7 +2477,7 @@ def _has_open_sell(symbol, state=None):
     return True
 
 
-def _sell(symbol, pos, reason, px, state):
+def _sell(symbol, pos, reason, px, state, aggressive=False):
     # 卖出同样走按量委托：available 是柜台给的准数，不再让柜台用百分比反推张数。
     vol = int(_quote_num(pos.get('available')) // 10) * 10
     if vol < 10:
@@ -2480,6 +2490,9 @@ def _sell(symbol, pos, reason, px, state):
         return False
     bid, _ = _book((_snapshot([symbol]).get(symbol) or {}))
     raw = _quote_num(bid) or float(px) * 0.995
+    if aggressive and raw > 0:
+        # v22.7 收盘强平：在买一价基础上再让 0.3%，优先确保成交；不用于正常 10:30 出场。
+        raw *= 0.997
     price = math.floor(raw * 1000.0 + 1e-6) / 1000.0
     if price <= 0:
         return False
@@ -2496,6 +2509,84 @@ def _sell(symbol, pos, reason, px, state):
     _save(state)
     _log('卖出 {} {:.0f} 张 参考价 {:.3f} 限价 {:.3f}（{}）'.format(symbol, vol, px, price, reason))
     return True
+
+
+def _force_flatten(state, max_seconds=150):
+    """v22.7 收盘强平：把柜台所有持仓真正卖到零，返回剩余持仓。
+
+    12-22 的教训：01/02 的 10:30 卖出进程被休眠/重启打断后，14:56 的 risk
+    进程只写下 risk=True 就退出，日志还写着“不留隔夜仓”，实际 10 只转债全部
+    过夜。这里不再信任 algo 是否跑过，直接以柜台持仓为准：先撤未结委托，
+    给孤儿持仓补登记，再按买一价让价 0.3% 循环卖到确认空仓或超时。
+    """
+    t0 = time.time()
+    try:
+        n0, left = _cancel_all_open()
+        if n0:
+            _log('v22.7 收盘强平：撤遗留委托 {} 笔，剩余 {}'.format(n0, left))
+    except Exception as exc:
+        _log('v22.7 收盘强平撤单失败：{}'.format(exc))
+    # 孤儿持仓补登记，确保 _sync 在成交后能记账
+    try:
+        pos = _positions()
+        ents = state.setdefault('positions', {})
+        added = False
+        for sym, p in (pos or {}).items():
+            if sym in ents:
+                continue
+            px = (_quote_num(p.get('vwap')) or _quote_num(p.get('price'))
+                  or _quote_num(p.get('last_price')))
+            if px <= 0:
+                continue
+            ents[sym] = {'kind': 'risk_adopt', 'entry': px, 'stop': STOP_LOSS, 'peak': px,
+                         'exit_now': True, 'w': 0.0, 'note': 'v22.7 收盘强平补登记'}
+            added = True
+        if added:
+            _save(state)
+            _log('v22.7 收盘强平：补登记 {} 只孤儿持仓'.format(len(ents)))
+    except Exception as exc:
+        _log('v22.7 收盘强平补登记失败：{}'.format(exc))
+    last_log = 0.0
+    while time.time() - t0 < max_seconds:
+        try:
+            _sync(state)
+        except Exception as exc:
+            _log('v22.7 收盘强平对账异常：{}'.format(exc))
+        pos = _positions()
+        if not pos and not _API_POS_FAIL:
+            time.sleep(0.5)
+            pos = _positions()
+            if not pos and not _API_POS_FAIL:
+                try:
+                    _sync(state)
+                except Exception:
+                    pass
+                break
+        if pos:
+            quotes = _snapshot(list(pos.keys()))
+            for sym, p in list(pos.items()):
+                q = quotes.get(sym) or {}
+                bid, _ = _book(q)
+                px = (_quote_num(bid) or _quote_num(q.get('price'))
+                      or _quote_num(p.get('price')) or _quote_num(p.get('vwap')))
+                if px <= 0:
+                    continue
+                if _quote_num(p.get('available')) < 10 and _open_cids(sym):
+                    _cancel_sell(sym)
+                    continue
+                try:
+                    _sell(sym, p, 'v22.7 收盘强平', px, state, aggressive=True)
+                except Exception as exc:
+                    _log('v22.7 收盘强平卖出异常 {}：{}'.format(sym, exc))
+        if time.time() - last_log >= 15:
+            last_log = time.time()
+            _log('v22.7 收盘强平进行中：剩余{}只'.format(len(_positions() or {})))
+        time.sleep(1.0)
+    try:
+        remain = _positions() or {}
+    except Exception:
+        remain = {}
+    return remain
 
 
 def _basket_ret(entries, quotes):
@@ -3679,20 +3770,34 @@ def init(context):
     globals()['_INSTANCE_HANDLE'] = handle
     mode = (os.environ.get('BF_MODE') or 'algo').strip().lower()
     if mode == 'risk':
-        # v21.6：14:56 的收盘巡检必须留下 risk 标记：runner 的 due_task 用它判断今天
-        # 已经巡检过，sim_report 14:50 后也会用红灯提示“未巡检”。之前这里只打印日志，
-        # 加上 14:45 撞主策略单实例锁，导致 02 每天收盘都被日报误标红且重复拉起。
+        # v22.7：14:56 收盘巡检必须真正强平柜台持仓。旧版只写 risk=True 就退出，
+        # 12-22 主策略被休眠打断后，10 只转债被原样留过夜。这里不再假设 algo 已卖完。
+        _state_risk = None
+        _remain_risk = {}
         try:
-            _pos_risk = _positions()
-            _st_risk = _load(STATE_PATH) or {}
+            _state_risk = _fresh_state()
+            _remain_risk = _force_flatten(_state_risk, max_seconds=150)
+        except Exception as exc:
+            _log('v22.7 收盘强平异常：{}'.format(exc))
+            try:
+                _remain_risk = _positions() or {}
+            except Exception:
+                _remain_risk = {}
+        try:
+            _st_risk = _load(STATE_PATH) or (_state_risk or {})
             if _st_risk.get('date') == _today():
                 _st_risk['risk'] = True
                 _st_risk['risk_at'] = _now().strftime('%H:%M:%S')
-                _st_risk['risk_positions'] = len(_pos_risk)
+                _st_risk['risk_positions'] = len(_remain_risk)
+                _st_risk['risk_remaining'] = sorted(_remain_risk.keys())
                 _save(_st_risk)
         except Exception as exc:
-            _log('v21.6 风控巡检落盘失败：{}'.format(exc))
-        _log('v14 风控巡检：持仓{}只，本策略不留隔夜仓，退出'.format(len(_positions())))
+            _log('v22.7 收盘强平状态落盘失败：{}'.format(exc))
+        if _remain_risk:
+            _log('v22.7 收盘强平未完成：剩余{}只 {}（次日开盘继续卖）'.format(
+                len(_remain_risk), ','.join(sorted(_remain_risk.keys()))))
+        else:
+            _log('v22.7 收盘强平完成：空仓')
         stop()
         return
     try:

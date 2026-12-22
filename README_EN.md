@@ -8,8 +8,8 @@ A two-account convertible-bond intraday paper-trading system running on Eastmone
 
 | Account | Role | Engine / tag | Limit rule | State file |
 |---|---|---|---|---|
-| 02 · `***ST` | Convertible bonds No. 1, control | v21.7 / TAG `***ST-v20.8` | `floor(previous close)` | `logs/cb2_v14_state.json` |
-| 01 · `**ST` | Convertible bonds No. 2, migrated in v22.2 | v21.7 / TAG `**ST-v21.5` | `floor(min(previous close, open × 1.002))`, v22.6 execution A/B | `logs/cb2b_v14_state.json` |
+| 02 · `***ST` | Convertible bonds No. 1, control | v21.7 (exec v22.7) / TAG `***ST-v20.8` | `floor(previous close)` | `logs/cb2_v14_state.json` |
+| 01 · `**ST` | Convertible bonds No. 2, migrated in v22.2 | v21.7 (exec v22.7) / TAG `**ST-v21.5` | `floor(min(previous close, open × 1.002))`, v22.6 execution A/B | `logs/cb2b_v14_state.json` |
 
 Both accounts share security selection, position sizing, and exit logic. Account state, ledgers, logs, heartbeats, and learning parameters are isolated.
 
@@ -48,13 +48,14 @@ Runs from 09:35 to 14:40. Buys when price falls below previous close by 6.5%, sk
 | 09:30:30 | Cancel unfilled orders |
 | 10:30 | Sell all Engine A positions; unfilled sells retry for 90 seconds |
 | 09:35–14:40 | Engine B runs in parallel |
-| 14:56 | Risk check writes `risk=True/risk_at` |
+| 14:56 | Risk check writes `risk=True/risk_at`; if positions remain, `_force_flatten` liquidates and records `risk_remaining` |
 | 15:05–15:30 | Daily report, attribution, module statistics, dashboard, cache update, and learning-step update |
 
 ## Execution controls
 
 - **Auction-print freshness (v21.7):** the 09:25 poll records the set of symbols whose `open` changed in the current round (`_changed`), and only those symbols enter selection. Plan B uses the same restriction with live prices. The earlier code only checked the share of changed symbols; on 12-21 three selected bonds still carried the prior session's `open`, and one misclassified gap-up bond failed to fill.
 - **Execution safety (v21.6):** Engine B stops opening positions after 14:40; quotes older than 30 seconds are skipped; only one module may order a given bond; carried inventory and pending-sell flags survive across days, with missing ledger entries reconciled.
+- **Close flatten and sleep recovery (v22.7):** on 2026-12-22 the host was put to sleep twice by an external `Application API` call, so the 10:30 exit never ran and the 14:56 `risk` task only wrote flags. Both accounts carried five convertible bonds overnight. `risk` now calls `_force_flatten` (cancel open orders, adopt orphan positions, sell at bid minus 0.3%, record `risk_remaining`); cross-day positions get `exit_now=True`, `carry_over` skips the auction and sells at 09:30; `runner` adds `catchup_due` and 1001 retries in the original mode; a weekday wake task was registered. See [the v22.7 note (Chinese)](docs/12v22.7收盘强平与休眠恢复_20261222.md).
 - **Exit codes (v22.4):** the Juejin SDK's `atexit` handler calls `os._exit(0)` and overwrites real exit codes. `ops/gm_atexit_guard.py` records and restores the real code; `desk/_runtests.py` checks both `Traceback` output and non-zero exit codes.
 - **Limit-anchor A/B (v22.6):** the simulator does not match 09:25 auction orders; they fill in continuous trading from 09:30. The exchange ask sets the fill price, while the limit cap determines which orders participate. In five days of 3-second ticks (60 bonds, 32 candidate bond-days), the first ask at 09:30 is a median +0.299% above the open. With a limit at the open, filled names return −0.338% from open to 10:30 versus +0.386% for unfilled names, a selection gap of −0.724pp. At `open + 0.2%`, the groups return +0.112% and +0.119% (gap −0.008pp); at `open + 0.4%`, the gap returns to −0.416pp. On the 97-day minute proxy, `open + 0.2%` beats the previous-close anchor by +0.210% per day in a paired comparison (t=5.65; positive on 78.4% of days). Account 01 runs the new limit; account 02 remains the previous-close control. The evaluation window is 20 trading days or 60 fills; rollback conditions are in [the v22.6 note (Chinese)](docs/11v22.6执行限价锚AB_20261222.md).
 
@@ -134,13 +135,14 @@ python desk\audit_all.py
 python desk\_runtests.py
 ```
 
-On the deployment machine, `desk/audit_all.py` passes 52/52 and `desk/_runtests.py` passes 35/35. The public snapshot is sanitised: broker tokens are replaced with `REDACTED_EMGM_TOKEN`; the Miaoxiang MCP key is read only from `EM_API_KEY`; account and project UUIDs use placeholders (`0000000N-0000-4000-8000-00000000000N`); user directories use `C:\Users\user`. Accounts, project directories, and private data are not included, so regression tests must be configured in a deployed environment.
+On the deployment machine, `desk/audit_all.py` passes 56/56 and `desk/_runtests.py` passes 36/36. The public snapshot is sanitised: broker tokens are replaced with `REDACTED_EMGM_TOKEN`; the Miaoxiang MCP key is read only from `EM_API_KEY`; account and project UUIDs use placeholders (`0000000N-0000-4000-8000-00000000000N`); user directories use `C:\Users\user`. Accounts, project directories, and private data are not included, so regression tests must be configured in a deployed environment.
 
 ## Documentation
 
 - [docs/OPERATIONS.md](docs/OPERATIONS.md): system layout, daily schedule, scheduled tasks, gates, and troubleshooting.
-- [docs/CHANGELOG.md](docs/CHANGELOG.md): version-by-version record from v18 to v22.6 and theory releases.
+- [docs/CHANGELOG.md](docs/CHANGELOG.md): version-by-version record from v18 to v22.7 and theory releases.
 - [docs/README.md](docs/README.md): index of all research notes and reports.
+- [docs/12v22.7收盘强平与休眠恢复_20261222.md](docs/12v22.7收盘强平与休眠恢复_20261222.md): the 12-22 overnight incident, close flatten, sleep catch-up, and wake task.
 - [docs/11v22.6执行限价锚AB_20261222.md](docs/11v22.6执行限价锚AB_20261222.md): v22.6 limit-anchor design, evidence, and rollback conditions.
 - [docs/10v22.4退出码真实性与测试总闸收口_20261222.md](docs/10v22.4退出码真实性与测试总闸收口_20261222.md): exit-code guard and test-gate fixes.
 - [docs/02转债_v1.6生产口径复算与退出几何_20261220.md](docs/02转债_v1.6生产口径复算与退出几何_20261220.md): eight-year production-basis recomputation and exit geometry.

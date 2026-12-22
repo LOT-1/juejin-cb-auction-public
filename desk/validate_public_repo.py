@@ -28,6 +28,7 @@ REQUIRED = [
     'ops/gm_atexit_guard.py',
     'desk/audit_all.py', 'desk/_runtests.py', 'desk/test_v222_cutover.py',
     'desk/test_v223_ops.py', 'desk/test_v224_exitcode.py',
+    'desk/test_v227_safety.py', 'ops/sim_report.py',
     'desk/validate_public_repo.py',
 ]
 

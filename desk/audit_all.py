@@ -276,6 +276,15 @@ try:
         and "risk_positions" in _init_seg and "'risk'] = True" in _init_seg)
     ck(_v216_ok and _v216_guard, "02 v21.6 网格收盘线+陈旧守卫+跨日账+巡检标记",
        "接线全部在位" if (_v216_ok and _v216_guard) else "缺 v21.6 接线")
+    _v227_ok = all(k in s2 for k in (
+        "def _force_flatten", "v22.7 收盘强平", "['exit_now'] = True",
+        "risk_remaining", "aggressive=True", "carry_over", "skipped': 'carry_over'"))
+    _v227_wire = ("_force_flatten(_state_risk" in _init_seg
+                  and "'exit_now'] = True" in _fresh_seg
+                  and "carry_over" in _fresh_seg
+                  and "risk_remaining" in _init_seg)
+    ck(_v227_ok and _v227_wire, "02 v22.7 收盘强平+跨日开盘即出",
+       "接线全部在位" if (_v227_ok and _v227_wire) else "缺 v22.7 接线")
 except Exception as exc:  # noqa: BLE001
     ck(False, "02 代码解析", repr(exc))
 
@@ -283,6 +292,10 @@ except Exception as exc:  # noqa: BLE001
 try:
     c1, _, _ = consts(MAIN01)
     ck(c1.get("TAG") == _TAG01_EXPECT, "01 TAG", str(c1.get("TAG")))
+    _s1 = read(MAIN01)
+    ck(all(k in _s1 for k in ("def _force_flatten", "v22.7 收盘强平",
+                               "['exit_now'] = True", "risk_remaining")),
+       "01 克隆机 v22.7 同步", "收盘强平与跨日处置已同步")
 except Exception as exc:  # noqa: BLE001
     ck(False, "01 代码解析", repr(exc))
 
@@ -343,8 +356,20 @@ try:
        and (14, 56, "risk") in _tt and (14, 45, "risk") not in _tt
        and "(14, 45, 'risk')" not in _template,
        "runner v21.6 收盘巡检 14:56", "默认=%s 02=%s" % (_timetable, _tt))
+    ck("def catchup_due(" in rs and "catchup_due(now, task, st)" in rs
+       and "终端已重启，15秒后重试" in rs and "restart_modes" in rs,
+       "runner v22.7 休眠补拉起+1001 原地重试", "存在")
 except Exception as exc:  # noqa: BLE001
     ck(False, "runner 解析", repr(exc))
+
+# ---------- v22.7 交易时段唤醒任务 ----------
+try:
+    _wk = os.path.join(ROOT, "logs", "task_掘金仿真-交易时段唤醒.xml")
+    _wtxt = io.open(_wk, encoding="utf-16").read() if os.path.exists(_wk) else ""
+    ck("<WakeToRun>true</WakeToRun>" in _wtxt and "PT10M" in _wtxt,
+       "v22.7 交易时段唤醒任务", "每10分钟唤醒，覆盖 09:00-16:00" if _wtxt else "缺 XML")
+except Exception as exc:  # noqa: BLE001
+    ck(False, "v22.7 交易时段唤醒任务", repr(exc))
 
 # ---------- auction_check / runner_guard（v21.6 双账户动态） ----------
 try:

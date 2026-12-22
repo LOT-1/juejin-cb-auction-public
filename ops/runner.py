@@ -644,6 +644,22 @@ def due_task(now, task, attempts):
     return None
 
 
+def catchup_due(now, task, state):
+    """v22.7：会话中补拉起。休眠/重启导致心跳过期但 algo 未完成时，
+    不再等 13:00/13:10 的固定窗口，下一轮主循环就立即起策略去卖持仓。
+    14:55 后不补拉，14:56 交给 risk 强平，避免两进程争同一个账户互斥体。"""
+    if not is_trading_day(now):
+        return False
+    hm = (now.hour, now.minute)
+    if hm >= (14, 55):
+        return False
+    if not (in_auction(now) or in_session(now)):
+        return False
+    if state.get('date') == str(now.date()) and state.get('algo'):
+        return False
+    return True
+
+
 _MUTEX = []
 _PID_OWNER = False
 
@@ -700,6 +716,7 @@ def main():
     attempts = {}
     job_attempts = {}
     restart_at = {}
+    restart_modes = {}
     restart_count = collections.defaultdict(int)
     done_jobs = load_done_jobs()
     if done_jobs:
@@ -743,6 +760,7 @@ def main():
                 attempts.clear()
                 job_attempts.clear()
                 restart_at.clear()
+                restart_modes.clear()
                 restart_count.clear()
                 done_jobs = load_done_jobs()
                 last_pm_reset = None
@@ -753,6 +771,7 @@ def main():
             if now.hour >= 13 and last_pm_reset != now.date():
                 restart_count.clear()
                 restart_at.clear()
+                restart_modes.clear()
                 auth_failures.clear()
                 last_pm_reset = now.date()
                 log("午后开盘，重启计数清零")
@@ -896,6 +915,7 @@ def main():
                         auth_failures[name] = fails
                         delay = min(MAX_BACKOFF, 15 * (2 ** min(len(fails) - 1, 4)))
                         restart_at[name] = stamp + delay
+                        restart_modes[name] = "algo"
                         log("{} 认证服务暂时不可用（1025），{}秒后重试（不消耗异常额度，近30分钟第{}次）".format(
                             name, delay, len(fails)))
                         continue
@@ -909,6 +929,7 @@ def main():
                         if restart_count[name] <= 3:
                             delay = min(MAX_BACKOFF, 5 * (2 ** (restart_count[name] - 1)))
                             restart_at[name] = time.time() + delay
+                            restart_modes[name] = "algo"
                             log("{} 盘中异常退出，{}秒后重启（第{}次）".format(
                                 name, delay, restart_count[name]))
                         else:
@@ -917,19 +938,35 @@ def main():
                         stamp = time.time()
                         failures[name] = [t for t in failures[name] if stamp - t < CONN_FAIL_WINDOW]
                         failures[name].append(stamp)
+                        _exit_mode = state.get("mode") or "algo"
                         if len(failures[name]) >= CONN_FAIL_LIMIT:
                             failures[name] = []
                             log("连续 {} 次 1001，重启掘金终端".format(CONN_FAIL_LIMIT))
                             restart_terminal()
-                            continue
+                            # v22.7：终端重启完成后不等下一个时刻表窗口，15 秒后原地重试；
+                            # 12-22 10:30 就是这样连撞 3 次 1001 后一路空转到 14:46。
+                            if in_session(now) and (_exit_mode == "risk" or not st.get("algo")):
+                                restart_at[name] = time.time() + 15
+                                restart_modes[name] = _exit_mode
+                                log("{} 终端已重启，15秒后重试 {}".format(name, _exit_mode))
+                        else:
+                            delay = min(MAX_BACKOFF, 10 * (2 ** min(len(failures[name]) - 1, 3)))
+                            restart_at[name] = stamp + delay
+                            restart_modes[name] = _exit_mode
+                            log("{} 认证/连接失败 1001，{}秒后重试 {}（第{}次）".format(
+                                name, delay, _exit_mode, len(failures[name])))
+                        continue
                     continue
 
                 if not in_session(now) and not in_auction(now):
                     continue
                 if name in restart_at and time.time() >= restart_at[name]:
                     restart_at.pop(name, None)
-                    log("{} 盘中重启策略".format(name))
-                    running[name] = spawn(task, "algo")
+                    _retry_mode = restart_modes.pop(name, "algo")
+                    log("{} 盘中重启策略（{}）".format(name, _retry_mode))
+                    running[name] = spawn(task, _retry_mode)
+                    continue
+                if name in restart_at:
                     continue
                 # v6.1：这个账户的心跳文件 45 秒内还在更新（比如 Windows 计划任务 13:00 直接
                 # 拉起的 worker）→ 说明已有进程在跑，不要再按时刻表拉一个去撞互斥体。
@@ -939,8 +976,14 @@ def main():
                     continue
                 mode = due_task(now, task, attempts)
                 if mode is None:
-                    continue
+                    st = read_state(task["state"])
+                    if catchup_due(now, task, st):
+                        mode = "algo"
+                        log("{} 心跳过期且今日 algo 未完成，直接补拉起".format(name))
+                    else:
+                        continue
                 restart_at.pop(name, None)
+                restart_modes.pop(name, None)
                 log("{} 到点，拉起 {} 任务".format(name, mode))
                 running[name] = spawn(task, mode)
 
