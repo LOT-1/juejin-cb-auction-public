@@ -28,6 +28,13 @@
 故 risk_ma 全部回退为 0（黄金 60 日闸保留：滞后口径下仍小幅为正）。
 诚实口径的现役数字：01 21.20%/−9.44%/卡玛 2.25，02 17.22%/−10.93%/卡玛 1.58
 （OOS 2023 起：01 18.21%/−7.17%、02 15.96%/−7.63%）。详见 research_gate_lag.py。
+（上两行是 12-06 核心 30%/三腿 60-15-25 配置的旧读数，v23.2 现役 01 的核心 20%/三腿
+60-25-15 读数见下段；请勿混用。）
+
+2026-12-24 补正：core_ret 的黄金 60 日闸此前漏了 shift(1)，与当天收益同口径，
+属于日线回测的收盘前视。补滞后 1 日后重跑，v23.2 现役 01 档（10 只池、核心 20%）
+为 25.34%/−10.51%/1.63，2023+ 子样本 18.75%/−8.02%/1.39；现役参数与 TAG 不变。
+详见 docs/17v23.2.1黄金闸口径修正与整理_20261224.md。
 """
 RISK = "SHSE.512890"     # 红利低波 ETF：核心的收租腿
 BOND = "SHSE.511260"     # 十年国债 ETF：所有闸的归宿
@@ -54,6 +61,9 @@ DRIFT_TOL, CORE_TOL = 0.05, 0.03
 GOLD_GATE_MA = 60
 
 PROFILES = {
+    # 历史研究占位字段，不供 v23.2 现役 01 使用：现役 01 为 core_w=0.20、
+    # parts=(0.60,0.25,0.15)，research_v52 等脚本均显式传入；02 现役为可转债，
+    # 这里保留旧值只为兼容早期 research/sweep 脚本，修改前先查引用。
     "01进攻": dict(core_w=0.30, parts=(0.60, 0.15, 0.25), risk_ma=0, vol=0.30),
     "02稳健": dict(core_w=0.60, parts=(0.80, 0.00, 0.20), risk_ma=0, vol=0.28),
 }
@@ -75,7 +85,10 @@ def core_ret(panel, parts=(0.85, 0.00, 0.15), risk_ma=200, gold_ma=GOLD_GATE_MA)
         r_risk = r_risk.where(on > 0.5, r_bond)
 
     if parts[2] > 0:
-        g = (panel[GOLD] > panel[GOLD].rolling(gold_ma).mean()).astype(float)
+        # 12-24：原先当天收盘与均线比较、当天就吃当天收益，属于同日收盘前视。
+        # 统一滞后 1 日：今天开盘前只能知道昨天收盘。v23.2 现役 01 配置下，
+        # 全期年化由 25.84% 修正为 25.34%，回撤不变；不改生产参数与 TAG。
+        g = (panel[GOLD] > panel[GOLD].rolling(gold_ma).mean()).astype(float).shift(1).fillna(0)
         flips += int((g.diff().abs() > 0.5).sum())
         switched += parts[2]
         r_gold = r_gold.where(g > 0.5, r_bond)

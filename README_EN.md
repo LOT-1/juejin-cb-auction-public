@@ -1,6 +1,6 @@
 # Juejin Dual Paper-Trading System: Convertible-Bond Auction + Multi-Asset Core–Satellite
 
-A two-account paper-trading system running on Eastmoney's Juejin quant terminal (`emgm3`). Each account starts with CNY 1 million and trades two independent strategies: account 01 runs a multi-asset core–satellite portfolio (v23.2), while account 02 runs a convertible-bond opening-auction and T+0 grid engine (v21.7 strategy, execution and learning layer v22.9). All orders go to simulated accounts; nothing here connects to live trading. The repository contains strategy code, backtests, execution research, regression tests, audit records, and documented failures.
+A two-account paper-trading system running on Eastmoney's Juejin quant terminal (`emgm3`). Each account starts with CNY 1 million and trades two independent strategies: account 01 runs a multi-asset core–satellite portfolio (runtime v23.2 / TAG `**ST-v23.2`, research basis v23.2.1), while account 02 runs a convertible-bond opening-auction and T+0 grid engine (v21.7 strategy, execution and learning layer v22.9). All orders go to simulated accounts; nothing here connects to live trading. The repository contains strategy code, backtests, execution research, regression tests, audit records, and documented failures.
 
 [Chinese](README.md) · [Operations manual (Chinese)](docs/OPERATIONS.md) · [Document index (Chinese)](docs/README.md) · [Changelog (Chinese)](docs/CHANGELOG.md) · [Theory repository](https://github.com/LOT-1/liquidity-role-anchor-theory)
 
@@ -17,7 +17,7 @@ Account 01 previously ran an A-share offense strategy (v79.5, Engine S4). Re-tes
 
 ## Strategies
 
-### 01: Multi-asset core–satellite v23.2
+### 01: Multi-asset core–satellite v23.2 (research basis v23.2.1)
 
 - **Core 20%:** dividend low-volatility ETF 512890 at 12%, 10-year treasury ETF 511260 at 5%, gold ETF 518880 at 3%. When gold closes below its 60-day moving average, its 3% sleeve moves to the treasury ETF. The core is not timed or stopped out; it is the portfolio floor.
 - **Satellite 80%:** a 10-ETF validated pool of broad-index, sector, and cross-border funds (510500, 159915, 588000, 512880, 512480, 515030, 513050, 159920, 512690, 512010). Score = `0.4 × 20-day momentum percentile + 0.6 × 60-day momentum percentile`; require price above the 60-day MA, positive 60-day momentum and a positive latest 20-day return; hold top two; pairwise correlation cap 0.80; 85% single-name satellite cap; inverse-volatility weights over the latest 60 trading days; portfolio annualised volatility budget 30%; single-name capacity 50% of average daily turnover.
@@ -164,7 +164,7 @@ Details and raw results are in `docs/`, `research/`, and the theory repository.
 Environment: Windows, Python 3.9, `pandas`, `pyarrow`, `requests`. Account-facing functions require the Eastmoney Juejin quant terminal.
 
 ```bat
-:: Public-repository checks: structure, links, syntax, JSON, and sensitive data; runnable in this snapshot
+:: Public-repository checks: structure, docs index, links, syntax, JSON, sensitive data, and research guards; runnable in this snapshot
 python desk\validate_public_repo.py
 
 :: The checks below need the local Juejin terminal, .emgm3 projects, and ops\live_accounts.py; not in the public snapshot
@@ -181,6 +181,8 @@ On the deployment machine, `desk/audit_all.py` passes 62/62 and `desk/_runtests.
 - [docs/CHANGELOG.md](docs/CHANGELOG.md): release-by-release record from v18 to v23.2.1 plus theory versions.
 - [docs/README.md](docs/README.md): index of all research and notes.
 - [docs/14v22.9学习层证据分级与强平补窗_20261223.md](docs/14v22.9学习层证据分级与强平补窗_20261223.md): recent 02 decay and gate tests, t-tiered learning layer, and risk catch-up window.
+- [docs/17v23.2.1黄金闸口径修正与整理_20261224.md](docs/17v23.2.1黄金闸口径修正与整理_20261224.md): one-day lagged gold gate, research reruns, and documentation alignment.
+- [docs/16v23.2入场确认与权重窗口对齐_20261223.md](docs/16v23.2入场确认与权重窗口对齐_20261223.md): 01 entry confirmation ENTRY_UP=4, 60-day sizing window, and 85% single-name cap.
 - [docs/15v23.1卫星池对齐验证集_20261223.md](docs/15v23.1卫星池对齐验证集_20261223.md): 01 live 14-ETF pool versus the 10-ETF validated pool, rerun evidence, and v23.1 cutover.
 - [docs/13v22.8收盘强平与01多资产切换_20261223.md](docs/13v22.8收盘强平与01多资产切换_20261223.md): FAK slice flatten, carried-position cleanup, and 01 switch to core–satellite.
 - [docs/12v22.7收盘强平与休眠恢复_20261222.md](docs/12v22.7收盘强平与休眠恢复_20261222.md): 12-22 overnight incident, close flatten, sleep catch-up, and wake task.

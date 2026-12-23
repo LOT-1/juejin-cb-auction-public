@@ -20,7 +20,8 @@ REQUIRED = [
     'README.md', 'README_EN.md',
     'desk/shadow_v16_collect.py',
     'desk/shadow_v16_analyze.py',
-    'docs/OPERATIONS.md', 'docs/CHANGELOG.md',
+    'docs/OPERATIONS.md', 'docs/CHANGELOG.md', 'docs/README.md',
+    'docs/17v23.2.1黄金闸口径修正与整理_20261224.md',
     'strategy/02_cb_v20.8_main.py',
     'strategy/01_cb2_second_v21.5_main.py',
     'strategy/01_stock_v79.5_main.py',
@@ -28,7 +29,8 @@ REQUIRED = [
     'ops/gm_atexit_guard.py',
     'desk/audit_all.py', 'desk/_runtests.py', 'desk/test_v222_cutover.py',
     'desk/test_v223_ops.py', 'desk/test_v224_exitcode.py',
-    'desk/test_v227_safety.py', 'ops/sim_report.py',
+    'desk/test_v227_safety.py', 'desk/test_v233_gold_lag.py',
+    'ops/sim_report.py',
     'desk/validate_public_repo.py',
 ]
 
@@ -84,14 +86,28 @@ def check_required(errors):
 def check_readme(errors):
     zh = io.open(os.path.join(ROOT, 'README.md'), encoding='utf-8').read()
     en = io.open(os.path.join(ROOT, 'README_EN.md'), encoding='utf-8').read()
-    for token in ('掘金仿真双账户', 'v22.8', 'v21.6', 'v22.2', 'v22.4', '0.5520%', '01_etf_core_sat_v23.2_main.py'):
+    for token in ('掘金仿真双账户', 'v22.8', 'v21.6', 'v22.2', 'v22.4', '0.5520%',
+                  'v23.2.1', '25.34%', '23.24%', '40/40', '01_etf_core_sat_v23.2_main.py'):
         if token not in zh:
             errors.append('README.md missing key token: ' + token)
-    for token in ('Juejin Dual Paper-Trading System', 'v22.8', 'v21.6', 'v22.2', 'v22.4', '0.5520%', '01_etf_core_sat_v23.2_main.py'):
+    for token in ('Juejin Dual Paper-Trading System', 'v22.8', 'v21.6', 'v22.2', 'v22.4', '0.5520%',
+                  'v23.2.1', '25.34%', '23.24%', '40/40', '01_etf_core_sat_v23.2_main.py'):
         if token not in en:
             errors.append('README_EN.md missing key token: ' + token)
     if 'README_zh.md' in zh or 'README_zh.md' in en:
         errors.append('README still references removed README_zh.md')
+
+
+def check_docs_index(errors):
+    """docs/README.md 必须索引 docs 目录内全部专题文档，防止新增文档漏登记。"""
+    d = os.path.join(ROOT, 'docs')
+    idx_path = os.path.join(d, 'README.md')
+    if not os.path.isfile(idx_path):
+        return
+    idx = io.open(idx_path, encoding='utf-8').read()
+    for f in sorted(os.listdir(d)):
+        if f.endswith('.md') and f != 'README.md' and f not in idx:
+            errors.append('unindexed doc in docs/README.md: ' + f)
 
 
 def check_markdown(rel, text, errors):
@@ -121,10 +137,23 @@ def check_sensitive(rel, text, errors):
         errors.append('non-placeholder UUID %s in %s' % (val, rel))
 
 
+def check_research_guards(errors):
+    """检查研究层关键修复没有被旧快照覆盖：黄金闸必须滞后 1 日。"""
+    p = os.path.join(ROOT, 'desk', 'strategy_v51.py')
+    if os.path.isfile(p):
+        t = io.open(p, encoding='utf-8', errors='ignore').read()
+        if '.shift(1).fillna(0)' not in t:
+            errors.append('desk/strategy_v51.py lost the one-day gold-gate lag')
+        if 'g = (panel[GOLD] > panel[GOLD].rolling(gold_ma).mean()).astype(float)\n' in t:
+            errors.append('desk/strategy_v51.py still has same-close gold gate')
+
+
 def main():
     errors = []
     check_required(errors)
     check_readme(errors)
+    check_docs_index(errors)
+    check_research_guards(errors)
     files = sorted(walk_files())
     checked = 0
     for rel in files:
