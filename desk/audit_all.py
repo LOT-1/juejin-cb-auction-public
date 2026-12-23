@@ -289,7 +289,7 @@ try:
 except Exception as exc:  # noqa: BLE001
     ck(False, "02 代码解析", repr(exc))
 
-# ---------- 01 账户：v23.1 独立多资产核心–卫星，卫星池对齐 10 只验证池 ----------
+# ---------- 01 账户：v23.2 独立多资产核心–卫星，卫星池 10 只验证池 + 60 日权重窗 ----------
 try:
     c1, _, _ = consts(MAIN01)
     ck(c1.get("TAG") == _TAG01_EXPECT, "01 TAG", str(c1.get("TAG")))
@@ -298,7 +298,14 @@ try:
     if _acct1.get("engine") == "etf_core":
         ck(all(k in _s1 for k in ("RISK_ASSET", "CORE_PARTS", "SAT_W", "def _targets(",
                                    "def risk_check(", "HOLD_NUM", "GOLD_GATE_MA")),
-           "01 多资产核心–卫星 v23.1", "核心/卫星/风控接线在位")
+           "01 多资产核心–卫星 v23.2", "核心/卫星/风控接线在位")
+        ck(c1.get("VOL_WIN") == 60, "01 权重窗口 VOL_WIN=60", str(c1.get("VOL_WIN")))
+        ck(c1.get("ENTRY_UP") == 4 and abs((c1.get("WEIGHT_CAP") or 0) - 0.85) < 1e-12,
+           "01 入场确认与单只上限", "%s / %s" % (c1.get("ENTRY_UP"), c1.get("WEIGHT_CAP")))
+        ck("r = r.iloc[-VOL_WIN:]" in _s1 and "rets = rets.iloc[-VOL_WIN:]" in _s1,
+           "01 权重 60 日切片接线", "波动与协方差均切片")
+        ck("and r60 > 0 and r20 > 0" in _s1 and "w[s] = min(w[s], WEIGHT_CAP)" in _s1,
+           "01 入场确认与权重上限接线", "r20>0 + cap 0.85")
         _mu = re.search(r"^UNIVERSE\s*=\s*(\[[^\]]*\])", _s1, re.M | re.S)
         _ulist = ast.literal_eval(_mu.group(1)) if _mu else []
         ck(_ulist == ["SHSE.510500", "SZSE.159915", "SHSE.588000", "SHSE.512880",

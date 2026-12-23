@@ -50,16 +50,16 @@ tmpdir = tempfile.mkdtemp(prefix='v223_')
 try:
     tmp_live = os.path.join(tmpdir, 'live_accounts.py')
     shutil.copyfile(os.path.join(BASE, 'live_accounts.py'), tmp_live)
-    txt = io.open(tmp_live, encoding='utf-8').read().replace("**ST-v23.1", "**ST-v23.1-test", 1)
+    txt = io.open(tmp_live, encoding='utf-8').read().replace("**ST-v23.2", "**ST-v23.2-test", 1)
     io.open(tmp_live, 'w', encoding='utf-8').write(txt)
     runner.LIVE_FILE = tmp_live
     runner.LOG_DIR = tmpdir
     runner._LIVE_STAMP = None
     changed = runner.reload_live_accounts_if_changed(force=True)
     ck(changed, '热更新返回 True', '')
-    ck(len(runner.TASKS) == 2 and runner.TASKS[0]['tag'] == '**ST-v23.1-test',
+    ck(len(runner.TASKS) == 2 and runner.TASKS[0]['tag'] == '**ST-v23.2-test',
        '热更新刷新 TASKS', str([t.get('tag') for t in runner.TASKS]))
-    ck(runner.LIVE_BY_NAME['**ST']['tag'] == '**ST-v23.1-test',
+    ck(runner.LIVE_BY_NAME['**ST']['tag'] == '**ST-v23.2-test',
        '热更新刷新 LIVE_BY_NAME', runner.LIVE_BY_NAME['**ST']['tag'])
     same = runner.reload_live_accounts_if_changed()
     ck(not same, '未变更不重复重载', '')

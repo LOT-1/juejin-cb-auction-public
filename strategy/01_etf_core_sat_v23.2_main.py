@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 """
-01 多资产核心–卫星 · v23.1（2026-12-23）
+01 多资产核心–卫星 · v23.2（2026-12-23）
 
 定位：01 的独立第二策略，与 02 的可转债日内竞价/T+0 引擎完全分离。
 2026-12-19 v22.2 曾把 01 临时并为 02 的克隆机；12-23 按“两个模拟盘不同策略、
@@ -33,6 +33,12 @@ v23.1 将现役池从 14 只收回到验证池：剔除 510300（基准、做多
 红利低波同源）、513100（跨时区 QDII，收盘信号与隔夜跳空冲突）、512100（追逐度与
 4 周胜率最弱）。同一口径下 14 只池年化 23.7%、回撤 −13.3%、夏普 1.50，10 只池全面占优
 （research_v61.json）。
+v23.2 修正两处现役与研究口径的漂移：
+（1）补回入场确认 ENTRY_UP=4（近 20 日为正）。strategy_v51 记录该条使全开口径
+年化 23.0%→24.1%、回撤 −16.4%→−13.9%，现役主文件此前只算了 r20 用于打分，
+没有把它作为准入条件；
+（2）波动/协方差/目标波动缩放统一取最近 60 日（VOL_WIN=60），并补上单只
+卫星权重上限 WEIGHT_CAP=0.85，与 backtest_v10.run2 的 60 日窗口和 cap 一致。
 """
 
 CORE_W = 0.20            # 核心仓位占比（进攻盘只留 20% 打底）
@@ -55,6 +61,9 @@ UNIVERSE = ['SHSE.510500', 'SZSE.159915', 'SHSE.588000', 'SHSE.512880',
 
 HOLD_NUM = 2
 TARGET_VOL = 0.30         # 赚钱档：22% 抬到 30%，回测 +2.0 个点年化、+1.5 个点回撤
+VOL_WIN = 60              # 逆波动权重/协方差/目标波动缩放窗口：与 backtest_v10.run2 的 60 日一致
+ENTRY_UP = 4              # 入场要求近 4 周（20 日）为正，与 strategy_v51 / run2 对齐
+WEIGHT_CAP = 0.85         # 卫星单只权重上限，与 run2 cap=0.85 对齐
 REGIME_WEEKS = 52
 CRASH_DD = 0.10
 GRADED_BAND = 0.02
@@ -68,11 +77,11 @@ HEAT_LOOK = 20           # 过热兑现：看近 N 个交易日涨幅
 HEAT_THR = 0.25          # 涨幅超过这个数，视为"一致高潮"
 HEAT_CUT = 0.50          # 兑现比例（剩下的继续拿）
 
-# v23.1（2026-12-23）：01 独立多资产核心–卫星策略，卫星池收回 10 只验证池。
+# v23.2（2026-12-23）：01 独立多资产核心–卫星策略，卫星池 10 只验证池，权重窗口统一 60 日。
 # 核心覆盖红利、国债、黄金，卫星覆盖宽基、行业、跨境权益 ETF，不做单一买入类别硬限制；
 # 与 02 的日内可转债竞价/T+0 引擎完全独立。旧 01 打板 S4 已在 8.6M 行面板证伪，不恢复。
 ACCOUNT_ID = '00000012-0000-4000-8000-000000000012'
-TAG = '**ST-v23.1'
+TAG = '**ST-v23.2'
 
 STATE_PATH = r'C:\Users\user\掘金\logs\etf01_state.json'
 FILL_PATH = r'C:\Users\user\掘金\logs\etf01_fills.json'
@@ -364,13 +373,26 @@ def _weights(picked, closes):
         if s is None or len(s) < 21:
             vols[sym] = 0.02
             continue
-        v = float(s.pct_change().dropna().std() * np.sqrt(252))
+        r = s.pct_change().dropna()
+        if len(r) > VOL_WIN:
+            r = r.iloc[-VOL_WIN:]
+        v = float(r.std() * np.sqrt(252))
         vols[sym] = v if v > 0.001 else 0.02
     inv = {s: 1.0 / v for s, v in vols.items()}
     total = sum(inv.values())
     w = {s: inv[s] / total for s in picked}
+    over = sum(max(0.0, w[s] - WEIGHT_CAP) for s in picked)
+    if over > 0:
+        for s in picked:
+            w[s] = min(w[s], WEIGHT_CAP)
+        room = [s for s in picked if w[s] < WEIGHT_CAP]
+        base = sum(w[s] for s in room)
+        for s in room:
+            w[s] += over * (w[s] / base if base > 0 else 1.0 / len(room))
     if len(picked) > 1:
         rets = pd.DataFrame({s: closes[s].pct_change() for s in picked}).dropna()
+        if len(rets) > VOL_WIN:
+            rets = rets.iloc[-VOL_WIN:]
         if len(rets) > 20:
             cov = rets.cov().values * 252
             vec = np.array([w[s] for s in picked])
@@ -450,7 +472,7 @@ def _targets(context):
             closes[symbol] = pd.Series(c, index=pd.to_datetime(df['eob']))
             r20 = c[-1] / c[-21] - 1
             r60 = c[-1] / c[-61] - 1
-            if c[-1] > c[-60:].mean() and r60 > 0:
+            if c[-1] > c[-60:].mean() and r60 > 0 and r20 > 0:
                 scored.append((symbol, 0.4 * r20 + 0.6 * r60))
         except Exception as exc:
             print('计算失败 {}: {}'.format(symbol, exc))

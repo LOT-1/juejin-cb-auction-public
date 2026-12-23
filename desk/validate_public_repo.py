@@ -84,10 +84,10 @@ def check_required(errors):
 def check_readme(errors):
     zh = io.open(os.path.join(ROOT, 'README.md'), encoding='utf-8').read()
     en = io.open(os.path.join(ROOT, 'README_EN.md'), encoding='utf-8').read()
-    for token in ('掘金仿真双账户', 'v22.8', 'v21.6', 'v22.2', 'v22.4', '0.5520%', '01_etf_core_sat_v23.1_main.py'):
+    for token in ('掘金仿真双账户', 'v22.8', 'v21.6', 'v22.2', 'v22.4', '0.5520%', '01_etf_core_sat_v23.2_main.py'):
         if token not in zh:
             errors.append('README.md missing key token: ' + token)
-    for token in ('Juejin Dual Paper-Trading System', 'v22.8', 'v21.6', 'v22.2', 'v22.4', '0.5520%', '01_etf_core_sat_v23.1_main.py'):
+    for token in ('Juejin Dual Paper-Trading System', 'v22.8', 'v21.6', 'v22.2', 'v22.4', '0.5520%', '01_etf_core_sat_v23.2_main.py'):
         if token not in en:
             errors.append('README_EN.md missing key token: ' + token)
     if 'README_zh.md' in zh or 'README_zh.md' in en:

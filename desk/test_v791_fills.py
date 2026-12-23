@@ -38,7 +38,7 @@ ck("_MISS.pop(sym, None)" in seg, "落账后清计数", "")
 
 la = io.open(LA, encoding="utf-8").read()
 ast.parse(la)
-ck(("tag='**ST-v23.1'" in la) and ("etf_core_sat_20261223" in la),
+ck(("tag='**ST-v23.2'" in la) and ("etf_core_sat_20261223" in la),
    "版本闸一致", "live_accounts 同步（01 现役 ETF 核心卫星 v23.0）")
 
 d = json.load(io.open(ST, encoding="utf-8"))

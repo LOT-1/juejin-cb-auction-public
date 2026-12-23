@@ -58,6 +58,9 @@ FROZEN_ETF = {
     'CORE_PARTS': (0.60, 0.25, 0.15),
     'HOLD_NUM': 2,
     'TARGET_VOL': 0.30,
+    'VOL_WIN': 60,
+    'ENTRY_UP': 4,
+    'WEIGHT_CAP': 0.85,
     'REGIME_WEEKS': 52,
     'CRASH_DD': 0.10,
     'STOP_MA': 40,
@@ -177,7 +180,7 @@ def read_main_literals(acct, names):
 
 
 def frozen_status():
-    """返回每个现役账户的冻结参数核对结果：02 核 v21.5，01 核 v23.1（含 10 只验证池）。"""
+    """返回每个现役账户的冻结参数核对结果：02 核 v21.5，01 核 v23.2（含 10 只验证池、入场确认、60 日权重窗与单只上限）。"""
     out = []
     for a in ACCOUNTS:
         want_map = FROZEN if a.get('engine') == 'cb2' else (FROZEN_ETF if a.get('engine') == 'etf_core' else None)
@@ -383,13 +386,13 @@ h3{font-size:13px;color:var(--dim);font-weight:500;margin:0 0 10px;letter-spacin
     <h3>转债历史回测参考（%s，含成本 12bp）</h3>
     <table><thead><tr><th>账户</th><th>池</th><th>区间累计</th><th>最大回撤</th><th>日均</th></tr></thead>
     <tbody>%s</tbody></table>
-    <div class="rule" style="margin-top:12px">02 转债竞价 v21.7：09:25 定盘后按真实开盘价选券，5 只、单票≤45%%、总敞口≤90%%、10:30 卖出，限价=昨收；上表为 99 个干净样本日历史回测（含成本 12bp），不是未来收益保证。01 为独立的多资产核心–卫星 v23.1：核心 20%%（红利低波 12 / 国债 5 / 黄金 3）+ 卫星 80%%（10 只宽基、行业、跨境 ETF 验证池），2019–2026 回测年化 25.8%%、最大回撤 −10.5%%、夏普 1.65（research_v52.json 当前口径），不与 02 共用选券、仓位或出场。旧 01 进攻盘因生产口径 S4 被 8.6M 行面板证伪而停用。</div>
+    <div class="rule" style="margin-top:12px">02 转债竞价 v21.7：09:25 定盘后按真实开盘价选券，5 只、单票≤45%%、总敞口≤90%%、10:30 卖出，限价=昨收；上表为 99 个干净样本日历史回测（含成本 12bp），不是未来收益保证。01 为独立的多资产核心–卫星 v23.2：核心 20%%（红利低波 12 / 国债 5 / 黄金 3）+ 卫星 80%%（10 只宽基、行业、跨境 ETF 验证池），2019–2026 回测年化 25.8%%、最大回撤 −10.5%%、夏普 1.65（research_v52.json 当前口径），不与 02 共用选券、仓位或出场。旧 01 进攻盘因生产口径 S4 被 8.6M 行面板证伪而停用。</div>
   </section>
   <section class="card">
     <h3>执行与闸门</h3>
     <div class="rule" style="margin-bottom:10px">%s</div>
     <div class="rule %s" style="margin-bottom:10px">%s</div>
-    <div class="rule">冻结口径：02 按转债 v21.5 参数、01 按多资产核心–卫星 v23.1 常量（含 10 只验证池）逐项 AST 核对；自 <b>%s</b> 起冻结，任何改动先过回测与盘前数值闸；复核点 <b>%s</b>。</div>
+    <div class="rule">冻结口径：02 按转债 v21.5 参数、01 按多资产核心–卫星 v23.2 常量（含 10 只验证池、入场确认、60 日权重窗与 85% 单只上限）逐项 AST 核对；自 <b>%s</b> 起冻结，任何改动先过回测与盘前数值闸；复核点 <b>%s</b>。</div>
   </section>
 </div>
 <section class="card">
