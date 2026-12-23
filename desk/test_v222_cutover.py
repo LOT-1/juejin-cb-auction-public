@@ -159,7 +159,7 @@ accs = {a['key']: a for a in ns['ACCOUNTS']}
 a01 = accs['01']
 check('01 指向 ETF 核心卫星工程', 'etf_core_sat_20261223' in a01['project'], a01['project'])
 check('01 engine=etf_core', a01.get('engine') == 'etf_core', a01.get('engine'))
-check('01 tag=**ST-v23.0', a01.get('tag') == '**ST-v23.0', a01.get('tag'))
+check('01 tag=**ST-v23.1', a01.get('tag') == '**ST-v23.1', a01.get('tag'))
 check('01 状态/日志走 etf01', a01['state'].endswith('etf01_state.json')
       and a01['log'].endswith('starstarST.log'), (a01['state'], a01['log']))
 check('01 快速心跳指向 fast_beat_01.txt',

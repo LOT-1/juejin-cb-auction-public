@@ -4,6 +4,7 @@ import ast
 import io
 import json
 import os
+import re
 import sys
 
 ROOT = r"C:\Users\user\掘金"
@@ -288,7 +289,7 @@ try:
 except Exception as exc:  # noqa: BLE001
     ck(False, "02 代码解析", repr(exc))
 
-# ---------- 01 账户：v23.0 切回独立多资产核心–卫星，不再做 02 克隆机 ----------
+# ---------- 01 账户：v23.1 独立多资产核心–卫星，卫星池对齐 10 只验证池 ----------
 try:
     c1, _, _ = consts(MAIN01)
     ck(c1.get("TAG") == _TAG01_EXPECT, "01 TAG", str(c1.get("TAG")))
@@ -297,7 +298,13 @@ try:
     if _acct1.get("engine") == "etf_core":
         ck(all(k in _s1 for k in ("RISK_ASSET", "CORE_PARTS", "SAT_W", "def _targets(",
                                    "def risk_check(", "HOLD_NUM", "GOLD_GATE_MA")),
-           "01 多资产核心–卫星 v23.0", "核心/卫星/风控接线在位")
+           "01 多资产核心–卫星 v23.1", "核心/卫星/风控接线在位")
+        _mu = re.search(r"^UNIVERSE\s*=\s*(\[[^\]]*\])", _s1, re.M | re.S)
+        _ulist = ast.literal_eval(_mu.group(1)) if _mu else []
+        ck(_ulist == ["SHSE.510500", "SZSE.159915", "SHSE.588000", "SHSE.512880",
+                      "SHSE.512480", "SHSE.515030", "SHSE.513050", "SZSE.159920",
+                      "SHSE.512690", "SHSE.512010"],
+           "01 卫星池=10只验证池", " / ".join(_ulist))
         ck("cb2_second_20261219" not in _acct1.get("project", ""),
            "01 独立工程", _acct1.get("project", ""))
     else:

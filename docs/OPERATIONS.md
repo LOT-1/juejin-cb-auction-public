@@ -1,4 +1,4 @@
-# 运维手册 · v22.9 / 01 多资产 v23.0 / 02 转债 v21.7
+# 运维手册 · v22.9 / 01 多资产 v23.1 / 02 转债 v21.7
 
 适用于部署、每日开盘前检查与故障排查。
 
@@ -9,15 +9,15 @@
 | 账户 | key | 本金 | 当前版本 | 角色 |
 |---|---|---:|---|---|
 | `***ST` | 02 | 100 万 | 代码 v21.7 / 执行 v22.9 / TAG `***ST-v20.8` | 可转债日内竞价：A 段竞价低开承接（主）+ B 段深跌触价网；C 段做市已关停；限价 `floor(昨收)`；FAK 切片强平 |
-| `**ST` | 01 | 100 万 | v23.0 / TAG `**ST-v23.0` | 多资产核心–卫星：核心 20%（红利低波 12 / 国债 5 / 黄金 3）+ 卫星 80%（14 只宽基、行业、跨境 ETF）；09:35、13:05 调仓，14:45 风控巡检；状态 `logs/etf01_state.json` |
+| `**ST` | 01 | 100 万 | v23.1 / TAG `**ST-v23.1` | 多资产核心–卫星：核心 20%（红利低波 12 / 国债 5 / 黄金 3）+ 卫星 80%（10 只宽基、行业、跨境 ETF 验证池）；09:35、13:05 调仓，14:45 风控巡检；状态 `logs/etf01_state.json` |
 
-> 2026-12-19 至 12-23，01 曾临时并入 02 转债克隆机；12-23 起切回独立的多资产核心–卫星 v23.0，02 保持转债引擎。两账户策略、状态、账本、日志、心跳与学习层相互隔离。v22.8 起转债 aggressive 卖单改用 FAK 按买一挂量切片；v22.7 起 `risk` 有持仓时调用 `_force_flatten`，跨日旧仓 `exit_now=True`、`carry_over` 当日竞价停买。v22.9 起 `evolution.py` 的低波动加权只在滚动期望为正且样本达标时生效，负期望按 t 统计量分级收缩（02 于 12-24 起为 defensive / 0.70）；`runner.py` 对 `risk` 给 15 分钟补做窗并封顶 14:59。
+> 2026-12-19 至 12-23，01 曾临时并入 02 转债克隆机；12-23 起切回独立的多资产核心–卫星 v23.1，02 保持转债引擎。两账户策略、状态、账本、日志、心跳与学习层相互隔离。v22.8 起转债 aggressive 卖单改用 FAK 按买一挂量切片；v22.7 起 `risk` 有持仓时调用 `_force_flatten`，跨日旧仓 `exit_now=True`、`carry_over` 当日竞价停买。v22.9 起 `evolution.py` 的低波动加权只在滚动期望为正且样本达标时生效，负期望按 t 统计量分级收缩（02 于 12-24 起为 defensive / 0.70）；`runner.py` 对 `risk` 给 15 分钟补做窗并封顶 14:59。 v23.1 将 01 卫星池从 14 只收回 10 只验证池（剔除 510300/510880/513100/512100），`health.py` 冻结表加入 `UNIVERSE` 比对。
 
 **运行时的目录关系**（与公开仓库的目录名不同，别混）：
 
 | 运行时 | 公开仓库 | 作用 |
 |---|---|---|
-| 掘金工程目录 `...\.emgm3\projects\<sid>\main.py` | `strategy\01_etf_core_sat_v23.0_main.py`、`strategy\02_cb_v20.8_main.py`（`01_cb2_second_v21.5_main.py`、`01_stock_v79.5_main.py` 留档） | 两个现役策略主文件（worker 按 TAG 校验后拉起） |
+| 掘金工程目录 `...\.emgm3\projects\<sid>\main.py` | `strategy\01_etf_core_sat_v23.1_main.py`、`strategy\02_cb_v20.8_main.py`（`01_cb2_second_v21.5_main.py`、`01_stock_v79.5_main.py` 留档） | 两个现役策略主文件（worker 按 TAG 校验后拉起） |
 | `掘金\runner.py`、`worker.py`、`live_accounts.py` 等 | `ops\` | 主控、守护、账户清单、体检、行情直连 |
 | `掘金\desk\` | `desk\` | 研究、回测、回归测试、看板、产出 |
 | `掘金\preflight.py` | `tools\preflight.py`（`ops\preflight.py` 同源） | 开盘前体检 |
@@ -26,7 +26,7 @@
 
 ---
 
-## 2. 一个交易日怎么跑（02 转债 v21.7 + 01 多资产 v23.0）
+## 2. 一个交易日怎么跑（02 转债 v21.7 + 01 多资产 v23.1）
 
 1. **08:50** 开机脚本拉起 `runner.py`（若这个点已开机）；否则 **09:20** 计划任务拉起。
 2. **09:03** runner 起跑；**09:08** `cb_preheat` 预热 02 转债日线并校验缓存版本、数据日与覆盖。
@@ -75,7 +75,7 @@
 | 工具 | 做什么 | 通过标准 |
 |---|---|---|
 | `ops\preflight.py` | 开盘前体检：终端进程、端口、账户净值、版本 TAG、数值闸（发送时点、`EXIT_HM=10:30`、`ORDERS=5`、`MM_ON=False`、`AUC_SNAP_AT`、`AUC_LANDED_DEADLINE` 等） | 退出码 = `[FAIL]` 条数，0 为全绿 |
-| `desk\audit_all.py` | 结构审计：策略常量、版本闸、死代码接线、学习层门禁、v21.3–v22.9 执行安全、运维接线与退出码护栏 | 57/57 |
+| `desk\audit_all.py` | 结构审计：策略常量、版本闸、死代码接线、学习层门禁、v21.3–v22.9 执行安全、01 10 只验证池、运维接线与退出码护栏 | 58/58 |
 | `desk\_runtests.py` | 单元测试总入口（假时钟模拟整个交易日；含 v21.x、v22.2 切换、v22.3 运维、v22.4 退出码、v22.6 限价 A/B、v22.7 收盘强平、v22.8 FAK 与 v22.9 学习层/补窗测试；识别 Traceback 与非零退出码；历史失效脚本已移入 `desk/archive/`）。公开快照不含 `.emgm3` 工程目录，需在部署机运行 | 部署机 38/38 |
 | `desk\test_v229_evolution.py` | v22.9 学习层专项：低波动条件、t 分级收缩、defensive 模式 | 16/16 |
 | `desk\test_v229_runner_risk.py` | v22.9 调度专项：risk 15 分钟补做窗、14:59 封顶、非 risk 仍 8 分钟 | 14/14 |
@@ -128,7 +128,7 @@ python ops\cb_cache_job.py
 | 02 不报单（`mode=empty`） | 看 `logs\cb_auction_audit.jsonl`：定盘后快照的 `open` 是否有 ≥60% 相对 09:24:56 变化；没等到会落 Plan B |
 | 日志出现“无法连接到认证服务”/1025 | runner v21.7 会自动退避重试且不扣配额；若持续超过 30 分钟仍失败，检查终端账号登录状态 |
 | 数据停在昨天 | 跑一次 `ops\cb_cache_job.py` 重建日线缓存 |
-| 01 不再按 ETF 策略下单或仍走转债 | 查 `live_accounts.py`：01 的 `engine` 应为 `etf_core`、`tag='**ST-v23.0'`、`state=logs\etf01_state.json`；看 `logs/starstarST.log` |
+| 01 不再按 ETF 策略下单或仍走转债 | 查 `live_accounts.py`：01 的 `engine` 应为 `etf_core`、`tag='**ST-v23.1'`、`state=logs\etf01_state.json`；看 `logs/starstarST.log` |
 | 状态文件残留"今日已完成" | 非交易时段正常；盘前仍报，把对应 state json 的日期字段清掉 |
 
 ---
