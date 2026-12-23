@@ -2,7 +2,7 @@
 
 本仓库记录一套运行在东方财富掘金量化终端（`emgm3`）上的双账户仿真交易系统。两个账户各 100 万元，但跑两套相互独立的策略：01 为多资产核心–卫星（运行 v23.2 / TAG `**ST-v23.2`，研究口径 v23.2.1），02 为可转债日内竞价与 T+0 网格（v21.7 引擎，执行层 v22.9，学习层 v22.9）。所有委托只进入仿真柜台，不连接实盘。仓库包含策略源码、回测与执行研究、回归测试、审计记录，以及未通过检验的方向和失败记录。
 
-[English](README_EN.md) · [运维手册](docs/OPERATIONS.md) · [文档索引](docs/README.md) · [版本日志](docs/CHANGELOG.md) · [理论研究](https://github.com/LOT-1/liquidity-role-anchor-theory)
+[English](README_EN.md) · [运维手册](docs/OPERATIONS.md) · [文档索引](docs/README.md) · [版本日志](docs/CHANGELOG.md) · [经验总结](docs/18仓库整理与经验沉淀_20261224.md) · [理论 v2.9 映射](docs/19理论_v2.9执行边界与策略治理_20261224.md) · [理论研究](https://github.com/LOT-1/liquidity-role-anchor-theory)
 
 ## 当前配置
 
@@ -149,7 +149,7 @@ v20.7 起 `MM_ON = False`。197 轮仿真累计亏损 233.81 元，平均 −5.3
 |---|---|
 | `strategy/` | 现役策略：`01_etf_core_sat_v23.2_main.py`、`02_cb_v20.8_main.py`；`01_cb2_second_v21.5_main.py`（已停用克隆机）与 `01_stock_v79.5_main.py`（旧 01 留档） |
 | `ops/` | 运行时主控、账户清单、体检、预热、行情与学习层；`ops/archive/` 保存历史探针与备份 |
-| `desk/` | 回测、研究、执行质量、看板与回归测试；`desk/archive/` 保存旧测试、补丁脚本与报告快照 |
+| `desk/` | 回测、研究、执行质量、看板与回归测试；目录导览见 [desk/README.md](desk/README.md)，`desk/archive/` 保存旧测试、补丁脚本与报告快照 |
 | `research/` | 研究结果 JSON：v22 锚定价差与 S4 证伪、v24 限价锚 A/B |
 | `docs/` | 运维手册、版本日志、专题研究记录；索引见 [docs/README.md](docs/README.md) |
 | `analysis/` | v19.x 竞价回测 `bt1`–`bt16` |
@@ -181,6 +181,8 @@ python desk\_runtests.py
 - [docs/OPERATIONS.md](docs/OPERATIONS.md)：系统组成、交易日流程、计划任务、门禁与故障排查。
 - [docs/CHANGELOG.md](docs/CHANGELOG.md)：v18 至 v23.2.1 及理论版本的逐版记录。
 - [docs/README.md](docs/README.md)：全部研究报告与专题文档索引。
+- [docs/18仓库整理与经验沉淀_20261224.md](docs/18仓库整理与经验沉淀_20261224.md)：本轮仓库校对的完整复盘、两条策略分别治理、前视审计、仓库同步风险与更新清单。
+- [docs/19理论_v2.9执行边界与策略治理_20261224.md](docs/19理论_v2.9执行边界与策略治理_20261224.md)：理论 v2.9 的命题 26–27、三条治理规则与两条策略的映射。
 - [docs/14v22.9学习层证据分级与强平补窗_20261223.md](docs/14v22.9学习层证据分级与强平补窗_20261223.md)：02 近期衰减与闸门检验、学习层 t 分级与低波动纠偏、risk 15 分钟补窗。
 - [docs/17v23.2.1黄金闸口径修正与整理_20261224.md](docs/17v23.2.1黄金闸口径修正与整理_20261224.md)：黄金 60 日闸滞后修正、研究脚本重算与文档口径统一。
 - [docs/16v23.2入场确认与权重窗口对齐_20261223.md](docs/16v23.2入场确认与权重窗口对齐_20261223.md)：01 入场确认 ENTRY_UP=4、60 日权重窗口与 85% 单只上限的复算与落地。

@@ -1,26 +1,39 @@
-# desk
+# desk 目录导览
 
-研究、回测、执行质量与回归测试目录。
+研究、回测、执行质量与回归测试目录。该文件由平台源目录同步到公开仓与私有仓；修改脚本名称或同步清单时，请一并更新本导览。
 
 ## 现役核心
 
 - `audit_all.py`：静态审计，检查策略工程、账户清单、调度配置与关键路径。
 - `_runtests.py`：测试总闸，逐个子进程运行顶层 `test_*.py`，检查汇总行、`Traceback` 与退出码。
 - `health.py`：策略看板生成与冻结参数核对。
+- `strategy_v51.py`：01 多资产核心–卫星研究库；`core_ret()` 的黄金 60 日闸已按 v23.2.1 滞后 1 日，`PROFILES` 中 01/02 字段为历史研究占位，不供现役配置读取。
+- `research_v52.py`：01 核心占比与现役验证池复算；结果写入 `research_v52.json`。
+- `lab_v61_01_universe.py`：10 只现役验证池与 14 只候选池对照。
+- `lab_v62_01_regime.py`：急跌闸门与 `e_floor` 网格。
+- `lab_v63_01_band.py`：`graded_band` 与 `e_floor` 组合检验；其中 `oos` 为同源时间子样本，不是独立样本外。
+- `lab_v64_entry_up.py`：`ENTRY_UP` 分档与 60 日权重窗口对齐。
+- `test_v222_cutover.py`、`test_v223_ops.py`、`test_v224_exitcode.py`、`test_v227_safety.py`、`test_v232_sizing.py`、`test_v233_gold_lag.py`：双账户隔离、运维安全、退出码、仓位与黄金闸滞后回归测试。
 - `execution_quality_report.py`：收盘后扫描竞价审计日志，计算成交率、滑点与未成交原因。
 - `shadow_v16_collect.py` / `shadow_v16_analyze.py`：理论仓 v1.6 预注册影子检验的采集与分析。
 - `limit_anchor_ab_20261222.py`：v22.6 限价锚 A/B 的复现脚本，结果在 `../research/v24/limit_anchor_ab_20261222.json`。
 - `build_cb2_second.py`：01 克隆账户工程生成器，自动注入 v22.6 限价 A/B 参数。
-- `test_v222_cutover.py`：双账户同源与限价 A/B 断言。
+- `validate_public_repo.py`：公开仓质量门禁，仅存在于公开仓；检查结构、文档索引、关键数字、链接、Python/JSON、敏感残留与黄金闸静态护栏。
 
 ## 研究与回测
 
-`backtest_v*.py`、`research_v*.py`、`sweep_*.py`、`walkforward.py` 等为各阶段回测与研究脚本；`strategies/`、`design/`、`analysis/` 与 `research/` 保存对应的设计、结果与报告。旧版本脚本保持原样，便于复核历史结论。
+`backtest_v*.py`、`research_v*.py`、`sweep_*.py`、`walkforward.py`、`lab_v*.py` 为各阶段回测与研究脚本；对应的设计、结果与报告保存在仓库的 `research/`、`strategies/`、`design/`、`analysis/` 目录。旧版本脚本保持原样，便于复核历史结论，不应在整理目录时随意移动或重命名。
 
 ## 数据与产物
 
-顶层 `*.csv` 为研究用 ETF 与转债缓存；`*.json` 为脚本输出；`*.html` 为看板与历史报告。`validate_public_repo.py` 检查公开仓库结构、链接与脱敏。
+顶层 `*.csv` 为研究用 ETF 与转债缓存；`*.json` 为脚本输出；`*.html` 为看板与历史报告。公开仓不包含原始分钟、逐笔与账户数据，只保留派生结果、脱敏样本与复现脚本。
 
 ## 归档
 
 `archive/` 保存不再参与现役回归的旧测试、一次性补丁脚本、备份与历史报告，说明见 [archive/README.md](archive/README.md)。
+
+## 维护规则
+
+- 平台源目录 `C:\Users\user\掘金\desk`（部署机）是源；新增或改名被仓库引用的文件时，必须同步更新 `sync_v232_repos.py` 的 `COPIES`。
+- 修改研究口径后，先跑受影响的研究脚本，再跑 `_runtests.py`、`audit_all.py` 与公开仓 `validate_public_repo.py`。
+- 仓库中根 README、README_EN 不由同步脚本复制，需两边核对；文档改动同步更新 `docs/README.md` 索引。

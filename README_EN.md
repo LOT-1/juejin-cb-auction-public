@@ -2,7 +2,7 @@
 
 A two-account paper-trading system running on Eastmoney's Juejin quant terminal (`emgm3`). Each account starts with CNY 1 million and trades two independent strategies: account 01 runs a multi-asset core–satellite portfolio (runtime v23.2 / TAG `**ST-v23.2`, research basis v23.2.1), while account 02 runs a convertible-bond opening-auction and T+0 grid engine (v21.7 strategy, execution and learning layer v22.9). All orders go to simulated accounts; nothing here connects to live trading. The repository contains strategy code, backtests, execution research, regression tests, audit records, and documented failures.
 
-[Chinese](README.md) · [Operations manual (Chinese)](docs/OPERATIONS.md) · [Document index (Chinese)](docs/README.md) · [Changelog (Chinese)](docs/CHANGELOG.md) · [Theory repository](https://github.com/LOT-1/liquidity-role-anchor-theory)
+[Chinese](README.md) · [Operations manual (Chinese)](docs/OPERATIONS.md) · [Document index (Chinese)](docs/README.md) · [Changelog (Chinese)](docs/CHANGELOG.md) · [Experience summary (Chinese)](docs/18仓库整理与经验沉淀_20261224.md) · [Theory v2.9 mapping (Chinese)](docs/19理论_v2.9执行边界与策略治理_20261224.md) · [Theory repository](https://github.com/LOT-1/liquidity-role-anchor-theory)
 
 ## Current setup
 
@@ -148,7 +148,7 @@ Details and raw results are in `docs/`, `research/`, and the theory repository.
 |---|---|
 | `strategy/` | Live strategies: `01_etf_core_sat_v23.2_main.py`, `02_cb_v20.8_main.py`; archived `01_cb2_second_v21.5_main.py` (retired clone) and `01_stock_v79.5_main.py` (old 01) |
 | `ops/` | Runtime control, account list, checks, preheat, market data, and learning layer; `ops/archive/` holds old probes and backups |
-| `desk/` | Backtests, research, execution quality, dashboard, and regression tests; `desk/archive/` holds old tests, patch scripts, and report snapshots |
+| `desk/` | Backtests, research, execution quality, dashboard, and regression tests; see [desk/README.md](desk/README.md); `desk/archive/` holds old tests, patch scripts, and report snapshots |
 | `research/` | Research JSON: v22 anchor spread and S4 falsification, v24 limit-anchor A/B |
 | `docs/` | Operations manual, changelog, and research notes; index in [docs/README.md](docs/README.md) |
 | `analysis/` | v19.x auction backtests `bt1`–`bt16` |
@@ -180,6 +180,8 @@ On the deployment machine, `desk/audit_all.py` passes 62/62 and `desk/_runtests.
 - [docs/OPERATIONS.md](docs/OPERATIONS.md): architecture, trading-day flow, scheduled tasks, gates, and troubleshooting.
 - [docs/CHANGELOG.md](docs/CHANGELOG.md): release-by-release record from v18 to v23.2.1 plus theory versions.
 - [docs/README.md](docs/README.md): index of all research and notes.
+- [docs/18仓库整理与经验沉淀_20261224.md](docs/18仓库整理与经验沉淀_20261224.md): repository cleanup and operating lessons, separate governance of the two strategies, look-ahead audit, sync risks, and update checklist.
+- [docs/19理论_v2.9执行边界与策略治理_20261224.md](docs/19理论_v2.9执行边界与策略治理_20261224.md): theory v2.9 propositions 26–27, three governance rules, and mapping to the two strategies.
 - [docs/14v22.9学习层证据分级与强平补窗_20261223.md](docs/14v22.9学习层证据分级与强平补窗_20261223.md): recent 02 decay and gate tests, t-tiered learning layer, and risk catch-up window.
 - [docs/17v23.2.1黄金闸口径修正与整理_20261224.md](docs/17v23.2.1黄金闸口径修正与整理_20261224.md): one-day lagged gold gate, research reruns, and documentation alignment.
 - [docs/16v23.2入场确认与权重窗口对齐_20261223.md](docs/16v23.2入场确认与权重窗口对齐_20261223.md): 01 entry confirmation ENTRY_UP=4, 60-day sizing window, and 85% single-name cap.
