@@ -2,7 +2,7 @@
 
 A two-account paper-trading system running on Eastmoney's Juejin quant terminal (`emgm3`). Each account starts with CNY 1 million and trades two independent strategies: account 01 runs a multi-asset core–satellite portfolio (runtime v23.2 / TAG `**ST-v23.2`, research basis v23.2.1), while account 02 runs a convertible-bond opening-auction and T+0 grid engine (v21.7 strategy, execution and learning layer v22.9). All orders go to simulated accounts; nothing here connects to live trading. The repository contains strategy code, backtests, execution research, regression tests, audit records, and documented failures.
 
-[Chinese](README.md) · [Operations manual (Chinese)](docs/OPERATIONS.md) · [Document index (Chinese)](docs/README.md) · [Changelog (Chinese)](docs/CHANGELOG.md) · [Experience summary (Chinese)](docs/18仓库整理与经验沉淀_20261224.md) · [Theory v2.9 mapping (Chinese)](docs/19理论_v2.9执行边界与策略治理_20261224.md) · [Theory v3.0 and v38 mapping (Chinese)](docs/20理论_v3.0风险预算与v38宽基ETF_20261224.md) · [Theory v3.1 and v39 mapping (Chinese)](docs/21理论_v3.1注意力溢价与T+1执行边界_20261224.md) · [Theory repository](https://github.com/LOT-1/liquidity-role-anchor-theory)
+[Chinese](README.md) · [Operations manual (Chinese)](docs/OPERATIONS.md) · [Document index (Chinese)](docs/README.md) · [Changelog (Chinese)](docs/CHANGELOG.md) · [Experience summary (Chinese)](docs/18仓库整理与经验沉淀_20261224.md) · [Theory v2.9 mapping (Chinese)](docs/19理论_v2.9执行边界与策略治理_20261224.md) · [Theory v3.0 and v38 mapping (Chinese)](docs/20理论_v3.0风险预算与v38宽基ETF_20261224.md) · [Theory v3.1 and v39 mapping (Chinese)](docs/21理论_v3.1注意力溢价与T+1执行边界_20261224.md) · [Theory v3.1.1 paper and brief mapping (Chinese)](docs/22理论_v3.1.1可见的价格与可取的收益_20261224.md) · [Theory repository](https://github.com/LOT-1/liquidity-role-anchor-theory)
 
 ## Current setup
 
@@ -130,7 +130,7 @@ Deep-score rank IC is 0.0288 (t=2.89); 2,000 random-selection placebos average 0
 - The 2026 daily open-to-close proxy (225 days) averages +0.137% per day (t=1.00) and −0.208% over the last 15 days; `mom5_prev`, `med_gap`, and `breadth` gates all fail to turn positive in that recent window, so no hindsight gate is promoted to production.
 - v22.9 tightens sizing by t statistic: from 12-24, `risk_scalar=0.70`, `max_pos=4`, `max_w=0.126`, `mode=defensive`; the four-name equal-weight exposure cap falls from 79.2% to 63.0%. The learning layer only tightens until positive expectancy is re-established.
 
-Evidence grade is B-level exploratory; no A-level pre-registered confirmatory evidence yet. Theory and cross-market tests: [Liquidity Role and Anchor Spread Theory](https://github.com/LOT-1/liquidity-role-anchor-theory). The v3.1 limit-up execution study covers 63,175 signals from 2022 to 2026: paper return +2.01%, T+1 executable return -0.49% (fill sample -0.69%), indicating that the close-to-close premium sits in the unfillable overnight gap and does not justify higher short-term exposure.
+Evidence grade is B-level exploratory; no A-level pre-registered confirmatory evidence yet. Theory and cross-market tests: [Liquidity Role and Anchor Spread Theory](https://github.com/LOT-1/liquidity-role-anchor-theory). The v3.1.1 limit-up execution study covers 63,175 signals from 2022 to 2026: paper return +2.01%, T+1 executable return -0.49% (fill sample -0.69%). The revision adds attention rent, institutional asymmetry, arbitrage limits, and five counterarguments, indicating that the close-to-close premium sits in the unfillable overnight gap and does not justify higher short-term exposure.
 
 ## Falsified directions
 
