@@ -24,6 +24,7 @@ REQUIRED = [
     'docs/17v23.2.1黄金闸口径修正与整理_20261224.md',
     'docs/18仓库整理与经验沉淀_20261224.md',
     'docs/19理论_v2.9执行边界与策略治理_20261224.md',
+    'docs/20理论_v3.0风险预算与v38宽基ETF_20261224.md',
     'strategy/02_cb_v20.8_main.py',
     'strategy/01_cb2_second_v21.5_main.py',
     'strategy/01_stock_v79.5_main.py',
@@ -91,12 +92,12 @@ def check_readme(errors):
     en = io.open(os.path.join(ROOT, 'README_EN.md'), encoding='utf-8').read()
     for token in ('掘金仿真双账户', 'v22.8', 'v21.6', 'v22.2', 'v22.4', '0.5520%',
                   'v23.2.1', '25.34%', '23.24%', '40/40', '01_etf_core_sat_v23.2_main.py',
-                  '18仓库整理与经验沉淀_20261224.md', '19理论_v2.9执行边界与策略治理_20261224.md', 'v2.9'):
+                  '18仓库整理与经验沉淀_20261224.md', '19理论_v2.9执行边界与策略治理_20261224.md', '20理论_v3.0风险预算与v38宽基ETF_20261224.md', 'v2.9', 'v3.0'):
         if token not in zh:
             errors.append('README.md missing key token: ' + token)
     for token in ('Juejin Dual Paper-Trading System', 'v22.8', 'v21.6', 'v22.2', 'v22.4', '0.5520%',
                   'v23.2.1', '25.34%', '23.24%', '40/40', '01_etf_core_sat_v23.2_main.py',
-                  '18仓库整理与经验沉淀_20261224.md', '19理论_v2.9执行边界与策略治理_20261224.md', 'v2.9'):
+                  '18仓库整理与经验沉淀_20261224.md', '19理论_v2.9执行边界与策略治理_20261224.md', '20理论_v3.0风险预算与v38宽基ETF_20261224.md', 'v2.9', 'v3.0'):
         if token not in en:
             errors.append('README_EN.md missing key token: ' + token)
     if 'README_zh.md' in zh or 'README_zh.md' in en:
