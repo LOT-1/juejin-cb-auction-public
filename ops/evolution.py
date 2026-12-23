@@ -5,7 +5,8 @@
 1. 只对已平仓交易学习，未成交挂单、浮动盈亏不算样本；
 2. 单模块样本少于 12 笔不动，避免把一两笔运气当成规律；
 3. 胜率做贝叶斯收缩，先验 50%/20 笔，小样本自动向中性靠；
-4. 期望值、盈亏比、最大回撤、已实现波动率共同决定风险缩放；
+4. 期望值、t 统计量、盈亏比、最大回撤、已实现波动率共同决定风险缩放；
+   负向证据越强（t 越低）风险收缩越多；低波动只有在正期望时才算利好；
 5. Kelly 只作为“风险上限”的参考，不直接拿来下注，避免过度杠杆；
 6. 所有调整有硬边界，最多把风险缩放到 0.5~1.2 倍，不会失控。
 
@@ -92,7 +93,7 @@ def _summary(rows):
         return {
             'n': 0, 'wins': 0, 'losses': 0, 'win_rate': 0.0,
             'avg_win': 0.0, 'avg_loss': 0.0, 'payoff': 0.0,
-            'expectancy': 0.0, 'profit_factor': 0.0,
+            'expectancy': 0.0, 'profit_factor': 0.0, 't_stat': 0.0,
             'posterior_wr': PRIOR_WR, 'kelly': 0.0,
             'max_consec_loss': 0, 'sum_ret': 0.0,
         }
@@ -103,6 +104,9 @@ def _summary(rows):
     avg_loss = sum(losses) / len(losses) if losses else 0.0
     payoff = avg_win / avg_loss if avg_loss > 0 else (99.0 if avg_win > 0 else 0.0)
     expectancy = sum(r['ret'] for r in rows) / float(n)
+    # v22.9：收益均值的单样本 t 统计量，用来区分“小样本噪声亏损”和“有统计意义的负边”。
+    sd = math.sqrt(sum((r['ret'] - expectancy) ** 2 for r in rows) / float(n - 1)) if n > 1 else 0.0
+    t_stat = expectancy / (sd / math.sqrt(n)) if sd > 1e-12 else 0.0
     gross_win = sum(wins)
     gross_loss = sum(losses)
     profit_factor = gross_win / gross_loss if gross_loss > 0 else (99.0 if gross_win > 0 else 0.0)
@@ -122,6 +126,7 @@ def _summary(rows):
         'avg_win': round(avg_win, 5), 'avg_loss': round(avg_loss, 5),
         'payoff': round(payoff, 3), 'expectancy': round(expectancy, 5),
         'profit_factor': round(min(profit_factor, 99.0), 3),
+        't_stat': round(t_stat, 3),
         'posterior_wr': round(posterior, 4), 'kelly': round(min(kelly, 0.5), 4),
         'max_consec_loss': max_consec, 'sum_ret': round(sum(r['ret'] for r in rows), 5),
     }
@@ -229,14 +234,28 @@ def compute_account(tag, state, nav):
     if vol >= 0.40:
         risk *= 0.85
         notes.append('已实现年化波动>{:.0%}，风险再降 15%'.format(vol))
-    elif vol > 0 and vol <= 0.15:
+    # v22.9：低波动只有在“已经证明有正期望”时才是风险预算扩张的理由。
+    # 原逻辑对 vol<=15% 一律乘 1.10：02 在负期望、低仓位空转时已实现波动仅 11.35%，
+    # 反而被上调风险，与“只收紧不放宽”的矛盾最直接。现在要求样本数达标、滚动期望为正且
+    # 盈亏比>=1，三个条件同时满足才允许低波加权；空仓或亏损造成的低波不再触发。
+    if (overall['n'] >= MIN_TRADES and overall['expectancy'] > 0
+            and overall['profit_factor'] >= 1.0
+            and vol > 0 and vol <= 0.15):
         risk *= 1.10
-        notes.append('已实现年化波动<15%，风险小幅上调')
+        notes.append('已实现年化波动<15%且滚动期望为正，风险小幅上调')
 
     if overall['n'] >= MIN_TRADES:
         if overall['expectancy'] <= 0:
-            risk *= 0.80
-            notes.append('整体滚动期望为负，风险降 20%')
+            # v22.9：负期望按统计证据分级，而不是一律 -20%。
+            # t<=-1.5 说明“负边”不太像小样本噪声，风险再收紧到 0.70；
+            # 同时 mode 置为 defensive，让日报/看板明确显示策略处于防守状态。
+            if _num(overall.get('t_stat'), 0.0) <= -1.5:
+                risk *= 0.70
+                notes.append('滚动期望为负且 t={:.2f}<=-1.5，风险降 30%'.format(
+                    _num(overall.get('t_stat'), 0.0)))
+            else:
+                risk *= 0.80
+                notes.append('整体滚动期望为负，风险降 20%')
         elif overall['posterior_wr'] >= 0.55 and overall['profit_factor'] >= 1.4:
             risk *= 1.10
             notes.append('整体胜率/盈亏比达标，风险上调 10%')
@@ -246,7 +265,8 @@ def compute_account(tag, state, nav):
     risk = _clamp(risk, 0.50, 1.20)
     max_pos = int(_clamp(round(base['max_pos'] * risk), 2, base['max_pos']))
     max_w = _clamp(base['max_w'] * risk, base['max_w'] * 0.50, base['max_w'])
-    if overall['n'] >= 20 and overall['expectancy'] < 0 and overall['profit_factor'] < 1.0:
+    if (overall['n'] >= MIN_TRADES and overall['expectancy'] < 0
+            and overall['profit_factor'] < 1.0):
         mode = 'defensive'
     elif risk <= 0.60:
         mode = 'defensive'

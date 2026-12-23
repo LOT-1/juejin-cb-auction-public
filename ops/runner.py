@@ -172,6 +172,12 @@ TIMETABLE = [(9, 35, "algo"), (13, 5, "algo"), (14, 56, "risk")]
 AUCTION_FROM = (9, 21)
 AUCTION_TO = (9, 30)
 WINDOW_MINUTES = 8
+# v22.9：risk（收盘强平）给到 15 分钟补做窗，且绝不越过 14:59。
+# 12-23 电脑 11:42–14:55 离线：01 的 14:45 risk 因超过 8 分钟窗没补做；
+# 若那天 14:55 后仍有遗留仓，只能拖到次日开盘，违反“收盘不留仓”。
+# risk 是幂等的强平动作，晚 10 分钟执行仍优于留仓过夜；仍只允许在收盘前完成。
+RISK_GRACE_MINUTES = 15
+RISK_LAST_MINUTE = 14 * 60 + 59
 MAX_ATTEMPTS = 3
 
 # 作战单和日报原先挂在计划任务上，但那几个任务是管理员身份建的，
@@ -625,7 +631,12 @@ def due_task(now, task, attempts):
     state = read_state(task["state"])
     for hour, minute, mode in (task.get("timetable") or TIMETABLE):
         target = hour * 60 + minute
-        if target <= minutes <= target + WINDOW_MINUTES:
+        if mode == "risk":
+            # v22.9：收盘强平是最后一道防线，电脑休眠/重启错过后可在收盘前补做。
+            end = min(target + RISK_GRACE_MINUTES, RISK_LAST_MINUTE)
+        else:
+            end = target + WINDOW_MINUTES
+        if target <= minutes <= end:
             # 竞价这个动作只有真跑完（auction.done）才算完成；只要写过状态就算完成，
             # 09:23 崩掉就不会再拉起，成交的仓位要裸奔到 09:35。
             if state.get("date") == today:

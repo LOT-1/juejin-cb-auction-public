@@ -1,6 +1,6 @@
 # Juejin Dual Paper-Trading System: Convertible-Bond Auction + Multi-Asset Core–Satellite
 
-A two-account paper-trading system running on Eastmoney's Juejin quant terminal (`emgm3`). Each account starts with CNY 1 million and trades two independent strategies: account 01 runs a multi-asset core–satellite portfolio (v23.0), while account 02 runs a convertible-bond opening-auction and T+0 grid engine (v21.7 strategy, execution layer v22.8). All orders go to simulated accounts; nothing here connects to live trading. The repository contains strategy code, backtests, execution research, regression tests, audit records, and documented failures.
+A two-account paper-trading system running on Eastmoney's Juejin quant terminal (`emgm3`). Each account starts with CNY 1 million and trades two independent strategies: account 01 runs a multi-asset core–satellite portfolio (v23.0), while account 02 runs a convertible-bond opening-auction and T+0 grid engine (v21.7 strategy, execution and learning layer v22.9). All orders go to simulated accounts; nothing here connects to live trading. The repository contains strategy code, backtests, execution research, regression tests, audit records, and documented failures.
 
 [Chinese](README.md) · [Operations manual (Chinese)](docs/OPERATIONS.md) · [Document index (Chinese)](docs/README.md) · [Changelog (Chinese)](docs/CHANGELOG.md) · [Theory repository](https://github.com/LOT-1/liquidity-role-anchor-theory)
 
@@ -9,7 +9,7 @@ A two-account paper-trading system running on Eastmoney's Juejin quant terminal 
 | Account | Strategy role | Engine / tag | Execution | State file |
 |---|---|---|---|---|
 | 01 · `**ST` | Multi-asset core–satellite (independent) | v23.0 / TAG `**ST-v23.0` | Rebalance 09:35, 13:05; risk check 14:45 | `logs/etf01_state.json` |
-| 02 · `***ST` | Convertible-bond auction + T+0 grid | v21.7 engine (exec v22.8) / TAG `***ST-v20.8` | Limit `floor(previous close)`; FAK slice flatten | `logs/cb2_v14_state.json` |
+| 02 · `***ST` | Convertible-bond auction + T+0 grid | v21.7 engine (exec v22.9) / TAG `***ST-v20.8` | Limit `floor(previous close)`; FAK slice flatten | `logs/cb2_v14_state.json` |
 
 The two accounts are isolated in strategy logic, state files, ledgers, logs, heartbeats, and learning parameters. They do not share a universe, sizing rule, or exit logic.
 
@@ -71,6 +71,7 @@ Account 01 rebalances at 09:35, 13:05, and 14:45, independently of the table abo
 - **Execution safety (v21.6):** Engine B stops opening positions after 14:40; quotes older than 30 seconds are skipped; only one module may order a given bond; carried inventory and pending-sell flags survive across days.
 - **FAK slice flatten (v22.8):** when clearing carried positions on 12-23, whole-size sell orders at bid × 0.997 failed to fill in the simulator because they exceeded the top-bid size. `_sell(..., aggressive=True)` now uses `OrderType_Limit_FAK`, slices by top-bid volume `cap = max(10, (min(bid_v, 500)//10)*10)`, prices at bid × 0.997, and retries every second; `_force_flatten` keeps cancellation, orphan adoption, looping, and the 150-second timeout.
 - **Close flatten and sleep recovery (v22.7):** `risk` calls `_force_flatten` when positions remain; cross-day inventory is marked `exit_now=True`; `carry_over` skips the auction and sells from 09:30; `runner` adds `catchup_due` and 1001 retries in the original mode; a weekday wake task was registered. See [the v22.8 note (Chinese)](docs/13v22.8收盘强平与01多资产切换_20261223.md).
+- **Evidence-tiered risk sizing and close-flatten grace (v22.9):** low-volatility upscaling in `evolution.py` now requires sufficient trades, positive rolling expectancy, and profit factor ≥1; a one-sample t statistic of rolling trade returns is added, with negative expectancy and t ≤ −1.5 scaled by 0.70 and weaker negative expectancy by 0.80. From 12-24 account 02 moves from `0.88 / 4 / 0.1584 / normal` to `0.70 / 4 / 0.126 / defensive`. `runner.py` allows a 15-minute catch-up window for `risk` capped at 14:59, while other actions keep 8 minutes. See [the v22.9 note (Chinese)](docs/14v22.9学习层证据分级与强平补窗_20261223.md).
 - **Exit codes (v22.4):** the Juejin SDK's `atexit` handler calls `os._exit(0)` and overwrites real exit codes. `ops/gm_atexit_guard.py` records and restores the real code; `desk/_runtests.py` checks both `Traceback` output and non-zero exit codes.
 - **Limit-anchor research (v22.6, live A/B ended):** in five days of 3-second ticks (60 bonds, 32 candidate bond-days), the first ask at 09:30 is a median +0.299% above the open. With a limit at the open, filled names return −0.338% from open to 10:30 versus +0.386% for unfilled names, a selection gap of −0.724pp. At `open + 0.2%`, the groups return +0.112% and +0.119% (gap −0.008pp); at `open + 0.4%`, the gap returns to −0.416pp. On the 97-day minute proxy, `open + 0.2%` beats the previous-close anchor by +0.210% per day (t=5.65; positive on 78.4% of days). Account 01 has left the convertible-bond engine, so this limit is no longer used in production; account 02 keeps the previous-close limit. See [the v22.6 note (Chinese)](docs/11v22.6执行限价锚AB_20261222.md).
 
@@ -117,6 +118,12 @@ Deep-score rank IC is 0.0288 (t=2.89); 2,000 random-selection placebos average 0
 - The four gap-down paper fills on 2026-12-17 averaged 0.581% above the open (range 0.201%–0.798%); two gap-up fills printed below the open. Path returns measured from the open are not account returns.
 - Exit geometry on the same 99-day sample: 10:30 has the best mean (0.5520%); 09:31 gives 0.3938% (Sharpe 9.96); a 0.75% take-profit gives 0.2838% (Sharpe 12.12); trailing stops are all negative. First-minute weak exit averages 0.5543%, not significantly different from baseline (paired t=0.04), shadow only.
 
+### 02 Paper ledger and learning layer (through 2026-12-23)
+
+- 16 valid trades after excluding 17 legacy market-making `orphan` exits: 37.5% win rate, profit factor 0.287, mean −0.703%, t=−1.67; the five auction trades on 12-23 summed to −12.73%, leaving NAV at 979,314.99.
+- The 2026 daily open-to-close proxy (225 days) averages +0.137% per day (t=1.00) and −0.208% over the last 15 days; `mom5_prev`, `med_gap`, and `breadth` gates all fail to turn positive in that recent window, so no hindsight gate is promoted to production.
+- v22.9 tightens sizing by t statistic: from 12-24, `risk_scalar=0.70`, `max_pos=4`, `max_w=0.126`, `mode=defensive`; the four-name equal-weight exposure cap falls from 79.2% to 63.0%. The learning layer only tightens until positive expectancy is re-established.
+
 Evidence grade is B-level exploratory; no A-level pre-registered confirmatory evidence yet. Theory and cross-market tests: [Liquidity Role and Anchor Spread Theory](https://github.com/LOT-1/liquidity-role-anchor-theory).
 
 ## Falsified directions
@@ -160,13 +167,14 @@ python desk\audit_all.py
 python desk\_runtests.py
 ```
 
-On the deployment machine, `desk/audit_all.py` passes 57/57 and `desk/_runtests.py` passes 36/36. The public snapshot is sanitised: broker tokens are replaced with `REDACTED_EMGM_TOKEN`; the Miaoxiang MCP key is read only from `EM_API_KEY`; account and project UUIDs use placeholders (`0000000N-0000-4000-8000-00000000000N`); user directories use `C:\Users\user`. Accounts, project directories, and private data are not included, so regression tests must be configured in a deployed environment.
+On the deployment machine, `desk/audit_all.py` passes 57/57 and `desk/_runtests.py` passes 38/38. The public snapshot is sanitised: broker tokens are replaced with `REDACTED_EMGM_TOKEN`; the Miaoxiang MCP key is read only from `EM_API_KEY`; account and project UUIDs use placeholders (`0000000N-0000-4000-8000-00000000000N`); user directories use `C:\Users\user`. Accounts, project directories, and private data are not included, so regression tests must be configured in a deployed environment.
 
 ## Literature and documents
 
 - [docs/OPERATIONS.md](docs/OPERATIONS.md): architecture, trading-day flow, scheduled tasks, gates, and troubleshooting.
-- [docs/CHANGELOG.md](docs/CHANGELOG.md): release-by-release record from v18 to v22.8 plus theory versions.
+- [docs/CHANGELOG.md](docs/CHANGELOG.md): release-by-release record from v18 to v22.9 plus theory versions.
 - [docs/README.md](docs/README.md): index of all research and notes.
+- [docs/14v22.9学习层证据分级与强平补窗_20261223.md](docs/14v22.9学习层证据分级与强平补窗_20261223.md): recent 02 decay and gate tests, t-tiered learning layer, and risk catch-up window.
 - [docs/13v22.8收盘强平与01多资产切换_20261223.md](docs/13v22.8收盘强平与01多资产切换_20261223.md): FAK slice flatten, carried-position cleanup, and 01 switch to core–satellite.
 - [docs/12v22.7收盘强平与休眠恢复_20261222.md](docs/12v22.7收盘强平与休眠恢复_20261222.md): 12-22 overnight incident, close flatten, sleep catch-up, and wake task.
 - [docs/11v22.6执行限价锚AB_20261222.md](docs/11v22.6执行限价锚AB_20261222.md): limit-anchor experiments, evidence, and rollback conditions.
