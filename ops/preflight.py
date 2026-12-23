@@ -408,6 +408,10 @@ def check_live_config():
         "STALE_QUOTE_SEC = 30", "fast_beat", "_intraday_guard",
         "evolution", "_wide_board", "state['halt'] = True",
         "_POS_EMPTY", "gm_single_", "S3_ENABLE"]
+    etf_core_needles = [
+        "RISK_ASSET", "CORE_PARTS", "SAT_W", "HOLD_NUM", "GOLD_GATE_MA",
+        "MAX_CORR", "CAPACITY_MAX", "def _targets(", "def risk_check(",
+        "def algo(", "52", "GOLD_GATE_MA"]
     cb2_needles = [
         "SEND_AT", "CANCEL_AT", "_cancel_ours", "MAX_EXPOSURE",
         "DAY_LOSS_LIMIT", "cb_auction_audit", "gm_single_",
@@ -433,7 +437,8 @@ def check_live_config():
         label = "%s %s" % (a.get("key", "?"), a["name"])
         path = os.path.join(a["project"], "main.py")
         engine = _engine(a)
-        needles = cb2_needles if engine == "cb2" else old01_needles
+        needles = (cb2_needles if engine == "cb2" else
+                   etf_core_needles if engine == "etf_core" else old01_needles)
         if engine == "cb2":
             cb2_paths.append((label, path))
         try:

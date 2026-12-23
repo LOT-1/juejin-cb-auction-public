@@ -28,7 +28,7 @@ from live_accounts import ACCOUNTS  # noqa: E402
 
 TOKEN = 'REDACTED_EMGM_TOKEN'
 
-# 策略常量快照：来自 01 克隆机与 02 转债主引擎（v21.5 冻结口径）。
+# 策略常量快照：02 转债主引擎 v21.5 冻结口径；01 使用独立 ETF 核心–卫星常量。
 # 看板每次生成时用 AST 只读解析两个工程 main.py，实际值与这里不一致就标红；
 # 以前这里还是旧 01 进攻盘的常量且从未真正比对，属于“假冻结”。
 FROZEN = {
@@ -50,15 +50,25 @@ FROZEN = {
     'GRID_ON': True,
     'MM_ON': False,
 }
+FROZEN_ETF = {
+    'CORE_W': 0.20,
+    'CORE_PARTS': (0.60, 0.25, 0.15),
+    'HOLD_NUM': 2,
+    'TARGET_VOL': 0.30,
+    'REGIME_WEEKS': 52,
+    'CRASH_DD': 0.10,
+    'STOP_MA': 40,
+    'MAX_CORR': 0.80,
+    'CAPACITY_MAX': 0.50,
+}
 FROZEN_SINCE = '2026-12-19'
 NEXT_REVIEW = '30 笔新样本后或 2027-01-31'
 
-# v22.2：两账户均跑 02 v21.5 转债竞价主引擎（01 为克隆机）；用 99 日干净回测口径
+# 02 可转债竞价 99 日干净回测；01 多资产核心–卫星的 2019–2026 回测单列在说明文字
 EXPECT = [
-    ('**ST', '转债竞价二号（克隆 02 v21.5，99日样本）', 70.67, -3.61, 0.55),
     ('***ST', '转债竞价 v21.5（99日样本）', 70.67, -3.61, 0.55),
 ]
-SINCE = '2026-08-04（99 个干净样本日）'
+SINCE = '02 转债 2026-08-04 起 99 个干净样本日；01 为 2019–2026 回测'
 
 
 STATE_MAP = {a['name']: a['state'] for a in ACCOUNTS}
@@ -164,21 +174,22 @@ def read_main_literals(acct, names):
 
 
 def frozen_status():
-    """返回每个现役 cb2 账户的冻结参数核对结果。"""
+    """返回每个现役账户的冻结参数核对结果：02 核 v21.5，01 核 v23.0。"""
     out = []
     for a in ACCOUNTS:
-        if a.get('engine') != 'cb2':
+        want_map = FROZEN if a.get('engine') == 'cb2' else (FROZEN_ETF if a.get('engine') == 'etf_core' else None)
+        if not want_map:
             continue
         item = dict(name=a['name'], key=a['key'], tag=a.get('tag', '—'),
                     ok=False, detail='')
         try:
-            vals, path = read_main_literals(a, set(FROZEN))
+            vals, path = read_main_literals(a, set(want_map))
         except Exception as exc:
             item['detail'] = '读取失败：%s' % str(exc)[:100]
             out.append(item)
             continue
         diffs = []
-        for k, want in FROZEN.items():
+        for k, want in want_map.items():
             got = vals.get(k)
             if isinstance(want, bool):
                 ok = (got is want)
@@ -189,7 +200,7 @@ def frozen_status():
             if not ok:
                 diffs.append('%s=%r（应%r）' % (k, got, want))
         item['ok'] = not diffs
-        item['detail'] = ('一致（%d 项）' % len(FROZEN)) if not diffs else '；'.join(diffs[:4])
+        item['detail'] = ('一致（%d 项）' % len(want_map)) if not diffs else '；'.join(diffs[:4])
         out.append(item)
     return out
 
@@ -240,11 +251,11 @@ def _selfcheck_html():
             _html.escape(a['name']), _html.escape(a.get('tag', '—')), fcls, ftxt,
             _html.escape(fb_name), age, _html.escape(hb_name), hb_age, date, flag_txt)
     all_ok = all(x.get('ok') for x in frozen) and len(frozen) == sum(
-        1 for a in ACCOUNTS if a.get('engine') == 'cb2')
+        1 for a in ACCOUNTS if a.get('engine') in ('cb2', 'etf_core'))
     badge = ('<span class="good">冻结参数全部一致</span>' if all_ok
              else '<span class="bad">冻结参数核对未通过</span>')
     return '''<section class="card">
-  <h3>系统自检 · 冻结参数 / 克隆心跳</h3>
+  <h3>系统自检 · 冻结参数 / 双策略心跳</h3>
   <div class="rule" style="margin-bottom:10px">%s；快速心跳与策略 FAST_BEAT 必须同路径，普通心跳由 worker 每 30 秒更新。冻结核对直接读取两个工程 main.py 的顶层常量，不执行策略代码。</div>
   <table><thead><tr><th>账户</th><th>版本闸</th><th>冻结参数</th><th>快速心跳</th><th>普通心跳</th><th>状态</th></tr></thead>
   <tbody>%s</tbody></table>
@@ -366,23 +377,23 @@ h3{font-size:13px;color:var(--dim);font-weight:500;margin:0 0 10px;letter-spacin
 %s
 <div class="grid">
   <section class="card">
-    <h3>诚实期望值（%s，含成本 12bp）</h3>
+    <h3>转债历史回测参考（%s，含成本 12bp）</h3>
     <table><thead><tr><th>账户</th><th>池</th><th>区间累计</th><th>最大回撤</th><th>日均</th></tr></thead>
     <tbody>%s</tbody></table>
-    <div class="rule" style="margin-top:12px">v22.2 起 01 与 02 都跑转债竞价 v21.5：09:25 定盘后按真实开盘价选券，5 只、单票≤45%%、总敞口≤90%%、10:30 卖出。v22.6 起 01 为执行 A/B 实验组（限价=min(昨收,开盘×1.002)），02 保持限价=昨收对照；差异仅在买入限价上限，选券、仓位、出场完全一致。上表是 99 个干净样本日的历史回测（v21.5，RRST 风险中性化），不是未来收益保证；旧 01 进攻盘因生产口径 S4 被 8.6M 行面板证伪（−0.60%%/笔、八年全负）而停用。</div>
+    <div class="rule" style="margin-top:12px">02 转债竞价 v21.7：09:25 定盘后按真实开盘价选券，5 只、单票≤45%%、总敞口≤90%%、10:30 卖出，限价=昨收；上表为 99 个干净样本日历史回测（含成本 12bp），不是未来收益保证。01 为独立的多资产核心–卫星 v23.0：核心 20%%（红利低波 12 / 国债 5 / 黄金 3）+ 卫星 80%%（14 只宽基、行业、跨境 ETF），2019–2026 回测年化 24.1%%、最大回撤 −13.9%%、夏普 1.51（research_v52.json），不与 02 共用选券、仓位或出场。旧 01 进攻盘因生产口径 S4 被 8.6M 行面板证伪而停用。</div>
   </section>
   <section class="card">
     <h3>执行与闸门</h3>
     <div class="rule" style="margin-bottom:10px">%s</div>
     <div class="rule %s" style="margin-bottom:10px">%s</div>
-    <div class="rule">冻结口径：两账户共用 02 v21.5 引擎，自 <b>%s</b> 起参数冻结、任何改动先过回测与盘前数值闸；复核点 <b>%s</b>。</div>
+    <div class="rule">冻结口径：02 按转债 v21.5 参数、01 按多资产核心–卫星 v23.0 常量逐项 AST 核对；自 <b>%s</b> 起冻结，任何改动先过回测与盘前数值闸；复核点 <b>%s</b>。</div>
   </section>
 </div>
 <section class="card">
   <h3>交易动作</h3>
   <div class="rule">
-    09:22 两账户同时拉起 → 09:24:56 抓竞价基准 → 09:25:01 起等定盘 → 02 限价=昨收；01 限价=min(昨收,开盘×1.002) → 09:30:30 撤未成交 → 10:30 全部卖出；<br>
-    09:35-14:40 触价网 B 段并行；14:55 退出。两账户状态/日志独立，日线缓存共享，任一账户日亏超限单独停手。
+    02 转债：09:22 拉起 → 09:24:56 抓竞价基准 → 09:25:01 起等定盘 → 限价=昨收 → 09:30:30 撤未成交 → 10:30 全部卖出；09:35-14:40 触价网 B 段并行，14:56 风控巡检。<br>
+    01 多资产：09:35、13:05 调仓复核，14:45 风控巡检；核心 20%% + 卫星 80%%，不限制资产类别前缀。两账户状态/日志/策略独立。
   </div>
 </section>
 <div class="foot">本页由 desk/health.py 生成，只读本地数据，不下单、不改状态。</div>

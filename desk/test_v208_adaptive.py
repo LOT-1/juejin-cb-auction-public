@@ -166,27 +166,34 @@ def main():
     mod.evolution = None
     check('evolution 缺失 → _adaptive() 返回 {}', mod._adaptive() == {}, mod._adaptive())
 
-    print('\n【6】production adaptive_params.json：02 参数不得改变 v20.7 基线（若文件可读）')
+    print('\n【6】production adaptive_params.json：学习层只收紧不放宽（若文件可读）')
     try:
         import json
         path = os.path.join(os.path.dirname(HERE), 'research', 'adaptive_params.json')
         data = json.load(open(path, 'r', encoding='utf-8'))
         a02 = (data.get('accounts') or {}).get('02') or {}
-        check('02 段：mode=normal 且 risk_scalar>=1',
-              (a02.get('mode') == 'normal') and float(a02.get('risk_scalar') or 0) >= 1.0,
-              (a02.get('mode'), a02.get('risk_scalar')))
-        check('02 段：max_pos>=5 且 max_w>=0.18（对齐 v20.8 基线）',
-              int(a02.get('max_pos') or 0) >= 5 and float(a02.get('max_w') or 0) >= 0.18,
-              (a02.get('max_pos'), a02.get('max_w')))
+        rs = float(a02.get('risk_scalar') or 0)
+        check('02 段：mode 正常且 0<risk_scalar<=1.2',
+              a02.get('mode') in ('normal', 'defensive') and 0 < rs <= 1.2 + 1e-9,
+              (a02.get('mode'), rs))
+        mp0 = int(a02.get('max_pos') or 0)
+        mw0 = float(a02.get('max_w') or 0)
+        check('02 段：1<=max_pos<=5 且 0<max_w<=0.18（只能收紧）',
+              1 <= mp0 <= 5 and 0 < mw0 <= 0.18 + 1e-12, (mp0, mw0))
         mod.ADAPT_CACHE = dict(a02)
         mp, wr, ms = mod._adaptive_limits()
-        check('真实参数 → (5, 1.0, 1.0)', mp == 5 and near(wr, 1.0) and near(ms, 1.0), (mp, wr, ms))
+        want_wr = mw0 / mod.ADAPT_BASE_W if mw0 > 0 else 1.0
+        want_ms = float((a02.get('module_scale') or {}).get('auction') or 1.0)
+        want_ms = want_ms if 0 < want_ms <= 1.2 else 1.0
+        check('真实参数换算：mp<=5、wr=max_w/0.18、ms=module_scale',
+              mp == mp0 and near(wr, min(want_wr, 1.0)) and near(ms, want_ms),
+              (mp, wr, ms))
         mode, plan, ind = mod._plan(uni, quotes, n0, w0)
-        check('真实参数：5 只 × 18% 与基线完全一致',
-              len(plan) == 5 and all(near(p[2], 0.18) for p in plan),
-              [round(p[2], 4) for p in plan])
-        mode1, plan1, _ = mod._plan(uni1, quotes1, 6, 0.15)
-        check('真实参数：单只候选仍 45%（没被 0.18 误伤）', near(plan1[0][2], 0.45), plan1)
+        check('真实参数：只数不超 max_pos、单票受基线 22.5%×wr×ms 约束、合计不超 cap',
+              len(plan) <= mp0
+              and all(p[2] <= 0.225 * wr * ms + 1e-9 for p in plan)
+              and sum(p[2] for p in plan) <= 0.90 + 1e-9,
+              (len(plan), [round(p[2], 4) for p in plan]))
     except Exception as exc:
         print('  skip 读不到 adaptive_params.json：%s' % exc)
 

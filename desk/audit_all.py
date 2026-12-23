@@ -288,14 +288,22 @@ try:
 except Exception as exc:  # noqa: BLE001
     ck(False, "02 代码解析", repr(exc))
 
-# ---------- 01 账户：版本闸跟随 live_accounts（v22.2 切换后为转债克隆机） ----------
+# ---------- 01 账户：v23.0 切回独立多资产核心–卫星，不再做 02 克隆机 ----------
 try:
     c1, _, _ = consts(MAIN01)
     ck(c1.get("TAG") == _TAG01_EXPECT, "01 TAG", str(c1.get("TAG")))
     _s1 = read(MAIN01)
-    ck(all(k in _s1 for k in ("def _force_flatten", "v22.7 收盘强平",
-                               "['exit_now'] = True", "risk_remaining")),
-       "01 克隆机 v22.7 同步", "收盘强平与跨日处置已同步")
+    _acct1 = (_LA_BY_KEY.get("01") or {})
+    if _acct1.get("engine") == "etf_core":
+        ck(all(k in _s1 for k in ("RISK_ASSET", "CORE_PARTS", "SAT_W", "def _targets(",
+                                   "def risk_check(", "HOLD_NUM", "GOLD_GATE_MA")),
+           "01 多资产核心–卫星 v23.0", "核心/卫星/风控接线在位")
+        ck("cb2_second_20261219" not in _acct1.get("project", ""),
+           "01 独立工程", _acct1.get("project", ""))
+    else:
+        ck(all(k in _s1 for k in ("def _force_flatten", "v22.7 收盘强平",
+                                   "['exit_now'] = True", "risk_remaining")),
+           "01 克隆机 v22.7 同步", "收盘强平与跨日处置已同步")
 except Exception as exc:  # noqa: BLE001
     ck(False, "01 代码解析", repr(exc))
 
@@ -443,9 +451,11 @@ try:
     _ns = {"__file__": os.path.join(ROOT, "live_accounts.py")}
     exec(compile(_la_src, "live_accounts.py", "exec"), _ns)
     _fb = {a["name"]: a.get("fast_beat", "") for a in _ns["ACCOUNTS"]}
-    ck(_fb.get("**ST", "").endswith("fast_beat_02b.txt")
-       and _fb.get("***ST", "").endswith("fast_beat_02.txt"),
-       "克隆快速心跳路径",
+    _e1 = {a["name"]: a.get("engine") for a in _ns["ACCOUNTS"]}
+    _ok1 = (_fb.get("**ST", "").endswith("fast_beat_02b.txt")
+            if _e1.get("**ST") == "cb2" else _fb.get("**ST", "").endswith("fast_beat_01.txt"))
+    ck(_ok1 and _fb.get("***ST", "").endswith("fast_beat_02.txt"),
+       "账户快速心跳路径",
        "01→%s，02→%s" % (os.path.basename(_fb.get("**ST", "")),
                          os.path.basename(_fb.get("***ST", ""))))
 except Exception as exc:  # noqa: BLE001

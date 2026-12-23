@@ -33,7 +33,7 @@ def ck(cond, name, detail=''):
 
 
 # 1) 克隆/常规快速心跳路径
-ck(os.path.basename(runner.fast_beat_path('**ST')) == 'fast_beat_02b.txt',
+ck(os.path.basename(runner.fast_beat_path('**ST')) == 'fast_beat_01.txt',
    '01 快速心跳路径', runner.fast_beat_path('**ST'))
 ck(os.path.basename(runner.fast_beat_path('***ST')) == 'fast_beat_02.txt',
    '02 快速心跳路径', runner.fast_beat_path('***ST'))
@@ -50,16 +50,16 @@ tmpdir = tempfile.mkdtemp(prefix='v223_')
 try:
     tmp_live = os.path.join(tmpdir, 'live_accounts.py')
     shutil.copyfile(os.path.join(BASE, 'live_accounts.py'), tmp_live)
-    txt = io.open(tmp_live, encoding='utf-8').read().replace("**ST-v21.5", "**ST-v21.6-test", 1)
+    txt = io.open(tmp_live, encoding='utf-8').read().replace("**ST-v23.0", "**ST-v23.0-test", 1)
     io.open(tmp_live, 'w', encoding='utf-8').write(txt)
     runner.LIVE_FILE = tmp_live
     runner.LOG_DIR = tmpdir
     runner._LIVE_STAMP = None
     changed = runner.reload_live_accounts_if_changed(force=True)
     ck(changed, '热更新返回 True', '')
-    ck(len(runner.TASKS) == 2 and runner.TASKS[0]['tag'] == '**ST-v21.6-test',
+    ck(len(runner.TASKS) == 2 and runner.TASKS[0]['tag'] == '**ST-v23.0-test',
        '热更新刷新 TASKS', str([t.get('tag') for t in runner.TASKS]))
-    ck(runner.LIVE_BY_NAME['**ST']['tag'] == '**ST-v21.6-test',
+    ck(runner.LIVE_BY_NAME['**ST']['tag'] == '**ST-v23.0-test',
        '热更新刷新 LIVE_BY_NAME', runner.LIVE_BY_NAME['**ST']['tag'])
     same = runner.reload_live_accounts_if_changed()
     ck(not same, '未变更不重复重载', '')
@@ -77,7 +77,7 @@ rows = health.frozen_status()
 ck(len(rows) == 2 and all(r['ok'] for r in rows),
    '冻结参数 AST 核对', '; '.join('%s:%s' % (r['name'], r['detail']) for r in rows))
 html = health._selfcheck_html()
-ck('系统自检' in html and 'fast_beat_02b.txt' in html and 'heartbeat_01.txt' in html,
+ck('系统自检' in html and 'fast_beat_01.txt' in html and 'heartbeat_01.txt' in html,
    '看板自检区块', '含 01 快速/普通心跳路径')
 ck('冻结参数全部一致' in html, '看板冻结徽标', '全部一致')
 src = io.open(os.path.join(HERE, 'health.py'), encoding='utf-8').read()

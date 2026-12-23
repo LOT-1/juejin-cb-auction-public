@@ -150,20 +150,21 @@ finally:
     for p in (da, db, logs_b, root_a, root_b):
         shutil.rmtree(p, ignore_errors=True)
 
-print('\n【3】live_accounts_cb2 模板')
+print('\n【3】live_accounts 现役双策略配置')
 la_new = os.path.join(ROOT, 'live_accounts_cb2.py')
-ns = {'__file__': la_new, '__name__': 'probe_la'}
-exec(compile(io.open(la_new, encoding='utf-8').read(), la_new, 'exec'), ns)  # noqa: S102
+la_live = os.path.join(ROOT, 'live_accounts.py')
+ns = {'__file__': la_live, '__name__': 'probe_la'}
+exec(compile(io.open(la_live, encoding='utf-8').read(), la_live, 'exec'), ns)  # noqa: S102
 accs = {a['key']: a for a in ns['ACCOUNTS']}
 a01 = accs['01']
-check('01 指向克隆工程', 'cb2_second_20261219' in a01['project'], a01['project'])
-check('01 engine=cb2 / ns=b', a01.get('engine') == 'cb2' and a01.get('ns') == 'b')
-check('01 tag=**ST-v21.5', a01.get('tag') == '**ST-v21.5', a01.get('tag'))
-check('01 状态/日志走 cb2b', a01['state'].endswith('cb2b_v14_state.json')
-      and a01['log'].endswith('cb2b_v14.log'), (a01['state'], a01['log']))
-check('01 快速心跳指向 fast_beat_02b.txt',
-      a01.get('fast_beat', '').endswith('fast_beat_02b.txt'), a01.get('fast_beat'))
-check('01 时刻表 09:22 起', tuple(a01['timetable'][0]) == (9, 22, 'auction'), a01['timetable'])
+check('01 指向 ETF 核心卫星工程', 'etf_core_sat_20261223' in a01['project'], a01['project'])
+check('01 engine=etf_core', a01.get('engine') == 'etf_core', a01.get('engine'))
+check('01 tag=**ST-v23.0', a01.get('tag') == '**ST-v23.0', a01.get('tag'))
+check('01 状态/日志走 etf01', a01['state'].endswith('etf01_state.json')
+      and a01['log'].endswith('starstarST.log'), (a01['state'], a01['log']))
+check('01 快速心跳指向 fast_beat_01.txt',
+      a01.get('fast_beat', '').endswith('fast_beat_01.txt'), a01.get('fast_beat'))
+check('01 时刻表 09:35 起', tuple(a01['timetable'][0]) == (9, 35, 'algo'), a01['timetable'])
 check('02 配置未变', accs['02'].get('tag') == '***ST-v20.8'
       and accs['02']['state'].endswith('cb2_v14_state.json'))
 check('02 快速心跳保持 fast_beat_02.txt',
@@ -250,8 +251,8 @@ check('worker 注入 CB2_NS', "os.environ['CB2_NS'] = str(ns)" in wk and "_accou
 
 print('\n【6】runner 快速心跳路径与克隆命名空间对齐')
 import runner as _runner
-check('runner **ST -> fast_beat_02b.txt',
-      os.path.basename(_runner.fast_beat_path('**ST')) == 'fast_beat_02b.txt',
+check('runner **ST -> fast_beat_01.txt',
+      os.path.basename(_runner.fast_beat_path('**ST')) == 'fast_beat_01.txt',
       _runner.fast_beat_path('**ST'))
 check('runner ***ST -> fast_beat_02.txt',
       os.path.basename(_runner.fast_beat_path('***ST')) == 'fast_beat_02.txt',

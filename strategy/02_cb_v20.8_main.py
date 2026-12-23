@@ -2472,11 +2472,12 @@ def _sell(symbol, pos, reason, px, state, aggressive=False):
         return False
     now = time.time()
     mark = (state.get('pending_sell') or {}).get(symbol) or {}
-    if mark and now - float(mark.get('ts') or 0) < 30:
+    if not aggressive and mark and now - float(mark.get('ts') or 0) < 30:
         return False
-    if _has_open_sell(symbol, state):
+    if not aggressive and _has_open_sell(symbol, state):
         return False
-    bid, _ = _book((_snapshot([symbol]).get(symbol) or {}))
+    q = _snapshot([symbol]).get(symbol) or {}
+    bid, _ = _book(q)
     raw = _quote_num(bid) or float(px) * 0.995
     if aggressive and raw > 0:
         # v22.7 收盘强平：在买一价基础上再让 0.3%，优先确保成交；不用于正常 10:30 出场。
@@ -2484,6 +2485,27 @@ def _sell(symbol, pos, reason, px, state, aggressive=False):
     price = math.floor(raw * 1000.0 + 1e-6) / 1000.0
     if price <= 0:
         return False
+    if aggressive:
+        # v22.8：仿真柜台对超过买一档挂量的卖单经常不撮合；按买一挂量切片并 FAK，
+        # 未成交部分立即撤掉重试，避免被一张长期挂单冻住全部持仓。
+        lv = (q.get('quotes') or [{}])[0]
+        bv = int(_quote_num(lv.get('bid_v')) or 0)
+        if bv > 0:
+            cap = max(10, (min(bv, 500) // 10) * 10)
+            vol = min(vol, cap)
+        try:
+            ret = order_volume(symbol=symbol, volume=vol, side=OrderSide_Sell,
+                               order_type=OrderType_Limit_FAK, position_effect=PositionEffect_Close,
+                               price=price, account=ACCOUNT_ID)
+        except Exception as exc:
+            _log('卖出 {} 强平失败: {}'.format(symbol, exc))
+            return False
+        state.setdefault('pending_sell', {})[symbol] = {
+            'ts': now, 'px': price, 'reason': reason, 'submitted': True, 'vol': vol,
+            'cid': _ord_cid(ret), 'fak': True}
+        _save(state)
+        _log('卖出 {} {:.0f} 张 参考价 {:.3f} 限价 {:.3f} FAK（{}）'.format(symbol, vol, px, price, reason))
+        return True
     try:
         ret = order_volume(symbol=symbol, volume=vol, side=OrderSide_Sell,
                            order_type=OrderType_Limit, position_effect=PositionEffect_Close,

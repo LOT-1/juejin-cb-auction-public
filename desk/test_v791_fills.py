@@ -38,8 +38,8 @@ ck("_MISS.pop(sym, None)" in seg, "落账后清计数", "")
 
 la = io.open(LA, encoding="utf-8").read()
 ast.parse(la)
-ck(("tag='**ST-v21.5'" in la) if "cb2_second_20261219" in la else ("tag='**ST-v79.5'" in la),
-   "版本闸一致", "live_accounts 同步（切换前旧 01 / 切换后克隆机）")
+ck(("tag='**ST-v23.0'" in la) and ("etf_core_sat_20261223" in la),
+   "版本闸一致", "live_accounts 同步（01 现役 ETF 核心卫星 v23.0）")
 
 d = json.load(io.open(ST, encoding="utf-8"))
 ck("SZSE.002339" not in (d.get("positions") or {}), "幽灵持仓已清", "positions 为空")

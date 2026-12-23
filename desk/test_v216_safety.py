@@ -204,6 +204,7 @@ def main():
     init_patches = {
         '_fast_beat': lambda *a, **k: None, '_trading_day': lambda: True,
         '_mutex': lambda *a, **k: 123, '_positions': lambda: {'X': {'volume': 10}},
+        '_force_flatten': lambda s, max_seconds=150: {'X': {'volume': 10}},
         '_today': lambda: '2026-12-21',
         '_now': lambda: datetime(2026, 12, 21, 14, 56, 0),
         '_load': lambda path=None: {'date': '2026-12-21', 'trades': []},
