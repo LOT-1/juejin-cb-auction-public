@@ -21,7 +21,7 @@ def main():
             r = run_cfg(panel, core, 0.10, floor, graded_band=band)
             rows.append(r)
             f, o = r['full'], r['oos']
-            print('band=%.3f floor=%.2f | full %.2f%% %.2f%% %.2f | oos %.2f%% %.2f%% %.2f | tr %s' % (
+            print('band=%.3f floor=%.2f | full %.2f%% %.2f%% %.2f | 2023+ %.2f%% %.2f%% %.2f | tr %s' % (
                 band, floor, f['cagr'] * 100, f['mdd'] * 100, f['sharpe'],
                 o['cagr'] * 100, o['mdd'] * 100, o['sharpe'], r['trades']))
     rows.sort(key=lambda x: -x['full']['sharpe'])

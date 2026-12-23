@@ -25,7 +25,7 @@ Account 01 previously ran an A-share offense strategy (v79.5, Engine S4). Re-tes
 - **Asset classes:** the code applies no hard prefix filter for ETFs or stocks; the core covers dividend, treasury, and gold, while the satellite pool covers broad-index, sector, and cross-border equity ETFs. Any stock or ETF added to `UNIVERSE` follows the same momentum, correlation, and risk rules. It is fully independent of account 02's convertible-bond intraday engine.
 - **Execution:** slices capped at 15% of NAV, 10 seconds apart; post-trade read-back with 1.5% tolerance; one widened-buffer repair pass if breached.
 
-Evidence: `research_v52.json`, profile `01-cw0.20` on the 10-ETF pool, 1,909 trading days from 2019-01 to 2026-12: CAGR 25.8%, max drawdown −10.5%, Sharpe 1.65 (one-way cost 0.12%, historical backtest, not a forward guarantee). On the same basis the 14-ETF v23.0 pool delivered 23.7% / −13.3% / 1.50; v23.1 returns to the validated pool, dropping 510300 (benchmark), 510880 (same exposure as the core dividend leg), 513100 (cross-timezone QDII), and 512100 (weakest follow-through). See `research_v61.json`. v23.2 restores the missing entry confirmation (`ENTRY_UP=4`) and 60-day sizing window (the old code used all 320 days) and adds `WEIGHT_CAP=0.85`; `research_v64.json` shows entry_up=0 at 24.70% / −12.03% / 1.56 versus entry_up=4 at 25.84% / −10.51% / 1.65.
+Evidence: `research_v52.json`, profile `01-cw0.20` on the 10-ETF pool, 1,919 trading days from 2019-01 to 2026-12: CAGR 25.34%, max drawdown −10.51%, Sharpe 1.63 (one-way cost 0.12%, corrected 2026-12-24 for the one-day lagged gold gate; historical backtest, not a forward guarantee). On the same basis the 14-ETF v23.0 pool delivered 23.24% / −13.33% / 1.47; v23.1 returns to the validated pool, dropping 510300 (benchmark), 510880 (same exposure as the core dividend leg), 513100 (cross-timezone QDII), and 512100 (weakest follow-through). See `research_v61.json`. v23.2 restores the missing entry confirmation (`ENTRY_UP=4`) and 60-day sizing window (the old code used all 320 days) and adds `WEIGHT_CAP=0.85`; under the corrected basis `research_v64.json` shows entry_up=0 at 24.20% / −12.16% / 1.53 versus entry_up=4 at 25.34% / −10.51% / 1.63. All 2023+ slices are time subsamples of the same full sample, not independent out-of-sample tests.
 
 ### 02: Convertible-bond opening-auction engine v21.7
 
@@ -72,7 +72,7 @@ Account 01 rebalances at 09:35, 13:05, and 14:45, independently of the table abo
 - **FAK slice flatten (v22.8):** when clearing carried positions on 12-23, whole-size sell orders at bid × 0.997 failed to fill in the simulator because they exceeded the top-bid size. `_sell(..., aggressive=True)` now uses `OrderType_Limit_FAK`, slices by top-bid volume `cap = max(10, (min(bid_v, 500)//10)*10)`, prices at bid × 0.997, and retries every second; `_force_flatten` keeps cancellation, orphan adoption, looping, and the 150-second timeout.
 - **Close flatten and sleep recovery (v22.7):** `risk` calls `_force_flatten` when positions remain; cross-day inventory is marked `exit_now=True`; `carry_over` skips the auction and sells from 09:30; `runner` adds `catchup_due` and 1001 retries in the original mode; a weekday wake task was registered. See [the v22.8 note (Chinese)](docs/13v22.8收盘强平与01多资产切换_20261223.md).
 - **Evidence-tiered risk sizing and close-flatten grace (v22.9):** low-volatility upscaling in `evolution.py` now requires sufficient trades, positive rolling expectancy, and profit factor ≥1; a one-sample t statistic of rolling trade returns is added, with negative expectancy and t ≤ −1.5 scaled by 0.70 and weaker negative expectancy by 0.80. From 12-24 account 02 moves from `0.88 / 4 / 0.1584 / normal` to `0.70 / 4 / 0.126 / defensive`. `runner.py` allows a 15-minute catch-up window for `risk` capped at 14:59, while other actions keep 8 minutes. See [the v22.9 note (Chinese)](docs/14v22.9学习层证据分级与强平补窗_20261223.md).
-- **Entry confirmation and sizing window (v23.2):** the live `main.py` used `r20` only in the score, not as an entry filter, and `_weights` computed volatility/covariance over the full 320-day history. v23.2 adds `ENTRY_UP=4`, `VOL_WIN=60`, and `WEIGHT_CAP=0.85` to match `strategy_v51` / `backtest_v10.run2`; the `health.py` frozen check grows from 10 to 13 items, audit passes 62/62, tests pass 39/39. See [the v23.2 note (Chinese)](docs/16v23.2入场确认与权重窗口对齐_20261223.md). the live 01 `UNIVERSE` held 14 names while `strategy_v51.UNIVERSE`, `research_v52.py`, and `preflight.py` validated 10. `lab_v61_01_universe.py` reran both pools with identical full-open rules: 10 names 25.8% CAGR / −10.5% MDD / 1.65 Sharpe; 14 names 23.7% / −13.3% / 1.50. v23.1 restores the 10-name pool and adds `UNIVERSE` to the `health.py` frozen-parameter check; `research_v52.json` is regenerated on the 10-name pool. See [the v23.1 note (Chinese)](docs/15v23.1卫星池对齐验证集_20261223.md).
+- **Entry confirmation and sizing window (v23.2):** the live `main.py` used `r20` only in the score, not as an entry filter, and `_weights` computed volatility/covariance over the full 320-day history. v23.2 adds `ENTRY_UP=4`, `VOL_WIN=60`, and `WEIGHT_CAP=0.85` to match `strategy_v51` / `backtest_v10.run2`; the `health.py` frozen check grows from 10 to 13 items, audit passes 62/62, tests pass 40/40. See [the v23.2 note (Chinese)](docs/16v23.2入场确认与权重窗口对齐_20261223.md) and [the v23.2.1 basis correction](docs/17v23.2.1黄金闸口径修正与整理_20261224.md). The live 01 `UNIVERSE` held 14 names while `strategy_v51.UNIVERSE`, `research_v52.py`, and `preflight.py` validated 10. `lab_v61_01_universe.py` reran both pools with identical full-open rules: 10 names 25.34% CAGR / −10.51% MDD / 1.63 Sharpe; 14 names 23.24% / −13.33% / 1.47. v23.1 restores the 10-name pool and adds `UNIVERSE` to the `health.py` frozen-parameter check; `research_v52.json` is regenerated on the 10-name pool. See [the v23.1 note (Chinese)](docs/15v23.1卫星池对齐验证集_20261223.md).
 - **Exit codes (v22.4):** the Juejin SDK's `atexit` handler calls `os._exit(0)` and overwrites real exit codes. `ops/gm_atexit_guard.py` records and restores the real code; `desk/_runtests.py` checks both `Traceback` output and non-zero exit codes.
 - **Limit-anchor research (v22.6, live A/B ended):** in five days of 3-second ticks (60 bonds, 32 candidate bond-days), the first ask at 09:30 is a median +0.299% above the open. With a limit at the open, filled names return −0.338% from open to 10:30 versus +0.386% for unfilled names, a selection gap of −0.724pp. At `open + 0.2%`, the groups return +0.112% and +0.119% (gap −0.008pp); at `open + 0.4%`, the gap returns to −0.416pp. On the 97-day minute proxy, `open + 0.2%` beats the previous-close anchor by +0.210% per day (t=5.65; positive on 78.4% of days). Account 01 has left the convertible-bond engine, so this limit is no longer used in production; account 02 keeps the previous-close limit. See [the v22.6 note (Chinese)](docs/11v22.6执行限价锚AB_20261222.md).
 
@@ -80,18 +80,18 @@ Account 01 rebalances at 09:35, 13:05, and 14:45, independently of the table abo
 
 ### 01 Multi-asset core–satellite (historical backtest)
 
-2019-01 to 2026-12, 1,909 trading days, one-way cost 0.12%.
+2019-01 to 2026-12, 1,919 trading days, one-way cost 0.12%.
 
 | Profile | CAGR | Max drawdown | Sharpe |
 |---|---:|---:|---:|
-| 01-cw0.10 | 27.3% | −12.1% | 1.59 |
-| 01-cw0.15 | 26.6% | −11.3% | 1.62 |
-| 01-cw0.20 (live) | 25.8% | −10.5% | 1.65 |
-| 01-cw0.25 | 25.1% | −9.7% | 1.69 |
-| 01-cw0.30 | 24.3% | −9.4% | 1.72 |
-| Control: 14-ETF v23.0 pool, cw0.20 | 23.7% | −13.3% | 1.50 |
+| 01-cw0.10 | 27.1% | −12.1% | 1.58 |
+| 01-cw0.15 | 26.2% | −11.3% | 1.60 |
+| 01-cw0.20 (live) | 25.3% | −10.5% | 1.63 |
+| 01-cw0.25 | 24.5% | −9.7% | 1.65 |
+| 01-cw0.30 | 23.6% | −9.4% | 1.67 |
+| Control: 14-ETF v23.0 pool, cw0.20 | 23.2% | −13.3% | 1.47 |
 
-Historical backtest only; future implementation shortfall and tracking error are not deducted.
+Historical backtest only; future implementation shortfall and tracking error are not deducted. The 2026-12-24 revision lagged the 60-day gold gate by one day to remove same-close look-ahead; live parameters and TAG are unchanged.
 
 ### 02 Convertible bonds: 99-day minute sample
 
@@ -173,12 +173,12 @@ python desk\audit_all.py
 python desk\_runtests.py
 ```
 
-On the deployment machine, `desk/audit_all.py` passes 62/62 and `desk/_runtests.py` passes 39/39. The public snapshot is sanitised: broker tokens are replaced with `REDACTED_EMGM_TOKEN`; the Miaoxiang MCP key is read only from `EM_API_KEY`; account and project UUIDs use placeholders (`0000000N-0000-4000-8000-00000000000N`); user directories use `C:\Users\user`. Accounts, project directories, and private data are not included, so regression tests must be configured in a deployed environment.
+On the deployment machine, `desk/audit_all.py` passes 62/62 and `desk/_runtests.py` passes 40/40. The public snapshot is sanitised: broker tokens are replaced with `REDACTED_EMGM_TOKEN`; the Miaoxiang MCP key is read only from `EM_API_KEY`; account and project UUIDs use placeholders (`0000000N-0000-4000-8000-00000000000N`); user directories use `C:\Users\user`. Accounts, project directories, and private data are not included, so regression tests must be configured in a deployed environment.
 
 ## Literature and documents
 
 - [docs/OPERATIONS.md](docs/OPERATIONS.md): architecture, trading-day flow, scheduled tasks, gates, and troubleshooting.
-- [docs/CHANGELOG.md](docs/CHANGELOG.md): release-by-release record from v18 to v23.2 plus theory versions.
+- [docs/CHANGELOG.md](docs/CHANGELOG.md): release-by-release record from v18 to v23.2.1 plus theory versions.
 - [docs/README.md](docs/README.md): index of all research and notes.
 - [docs/14v22.9学习层证据分级与强平补窗_20261223.md](docs/14v22.9学习层证据分级与强平补窗_20261223.md): recent 02 decay and gate tests, t-tiered learning layer, and risk catch-up window.
 - [docs/15v23.1卫星池对齐验证集_20261223.md](docs/15v23.1卫星池对齐验证集_20261223.md): 01 live 14-ETF pool versus the 10-ETF validated pool, rerun evidence, and v23.1 cutover.
