@@ -127,6 +127,9 @@ def check_docs_index(errors):
 def check_markdown(rel, text, errors):
     if text.count('```') % 2:
         errors.append('unbalanced code fence in ' + rel)
+    for macro in ('\\operatorname', '\\DeclareMathOperator'):
+        if macro in text:
+            errors.append('GitHub-disallowed macro %s in %s' % (macro, rel))
     for m in re.finditer(r'\]\(([^)]+)\)', text):
         target = m.group(1).strip()
         if target.startswith(('http://', 'https://', 'mailto:', '#')):
