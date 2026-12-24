@@ -144,6 +144,32 @@ def check_docs_index(errors):
 def check_markdown(rel, text, errors):
     if text.count('```') % 2:
         errors.append('unbalanced code fence in ' + rel)
+    in_fence = False
+    fence = None
+    display_markers = 0
+    for lineno, line in enumerate(text.splitlines(), 1):
+        s = line.lstrip()
+        if not in_fence and (s.startswith('```') or s.startswith('~~~')):
+            in_fence = True
+            fence = s[:3]
+            continue
+        if in_fence:
+            if s.startswith(fence):
+                in_fence = False
+                fence = None
+            continue
+        if line.strip() == '$$':
+            display_markers += 1
+            continue
+        clean = re.sub(r'`[^`]*`', '', line)
+        if '\\(' in clean or '\\)' in clean or '\\[' in clean or '\\]' in clean:
+            errors.append('GitHub-incompatible LaTeX delimiter in %s:%d' % (rel, lineno))
+        if '$$' in clean:
+            errors.append('display math $$ must be on its own line in %s:%d' % (rel, lineno))
+        if clean.count('$') % 2:
+            errors.append('odd inline $ count in %s:%d' % (rel, lineno))
+    if display_markers % 2:
+        errors.append('unbalanced display math $$ in ' + rel)
     for macro in ('\\operatorname', '\\DeclareMathOperator'):
         if macro in text:
             errors.append('GitHub-disallowed macro %s in %s' % (macro, rel))
