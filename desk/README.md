@@ -15,6 +15,7 @@
 - `lab_v64_entry_up.py`：`ENTRY_UP` 分档与 60 日权重窗口对齐。
 - `test_v222_cutover.py`、`test_v223_ops.py`、`test_v224_exitcode.py`、`test_v227_safety.py`、`test_v232_sizing.py`、`test_v233_gold_lag.py`：双账户隔离、运维安全、退出码、仓位与黄金闸滞后回归测试。
 - `execution_quality_report.py`：收盘后扫描竞价审计日志，计算成交率、滑点与未成交原因。
+- `zzshare_source.py`：zzshare 事件、情绪、板块与财务 PIT 适配层；`pull` 按日写入本地快照，`audit` 对比现有面板；`test_zzshare_source.py` 为离线回归。
 - `shadow_v16_collect.py` / `shadow_v16_analyze.py`：理论仓 v1.6 预注册影子检验的采集与分析。
 - `limit_anchor_ab_20261222.py`：v22.6 限价锚 A/B 的复现脚本，结果在 `../research/v24/limit_anchor_ab_20261222.json`。
 - `build_cb2_second.py`：01 克隆账户工程生成器，自动注入 v22.6 限价 A/B 参数。
