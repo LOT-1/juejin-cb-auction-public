@@ -53,7 +53,7 @@ def main():
         for a, b in windows():
             x = acct.loc[a:b]
             seg['%s~%s' % (a, b)] = (stats(x)['cagr'] * 100 if len(x) > 40 else None)
-        # 2023+ 是同一全样本的时间子样本，不是独立样本外；键名 oos 仅为兼容旧脚本保留。
+        # 键名 oos 沿用旧脚本，实际是 2023+ 子样本
         oos = stats(acct.loc['2023-01-01':])
         out[name] = dict(full=full, wins=seg, oos=oos, sat=dict(
             cagr=r['cagr'], mdd=r['mdd'], sharpe=r['sharpe'], trades=r['trades'],

@@ -2,8 +2,8 @@
 """v62: 01 宏观风险闸敏感性。现役 crash_dd=0.10、graded_band=0.02、e_floor=0。
 
 当前 01 因沪深300 低于 52 周线且 60 日回撤超 10% 而 e=0（88% 国债）。
-本脚本沿用 research_v52 的 10 只验证池与全开口径，测 crash_dd 放松与
-e_floor 底仓对收益/回撤/夏普的影响；只做研究，不改生产。
+沿用 research_v52 的 10 只验证池与全开口径，测 crash_dd 放松与 e_floor 底仓
+对收益、回撤、夏普的影响。
 """
 import json
 import os
@@ -26,7 +26,7 @@ def run_cfg(panel, core, crash_dd, e_floor, graded_band=0.02):
     r = run2(panel, list(S.UNIVERSE), **p)
     acct = blend_multi([core, r['_ret']], [0.20, 0.80], COST)
     full = stats(acct)
-    # 2023+ 是同一全样本的时间子样本，不是独立样本外；键名 oos 仅为兼容旧脚本保留。
+    # 键名 oos 沿用旧脚本，实际是 2023+ 子样本
     oos = stats(acct.loc['2023-01-01':])
     return dict(crash_dd=crash_dd, e_floor=e_floor, graded_band=graded_band,
                 full=full, oos=oos, trades=r['trades'], sat_cagr=r['cagr'],

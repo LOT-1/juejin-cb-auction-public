@@ -20,7 +20,7 @@ def main():
         for floor in (0.0, 0.10, 0.20):
             r = run_cfg(panel, core, 0.10, floor, graded_band=band)
             rows.append(r)
-            # 2023+ 是同一全样本的时间子样本，不是独立样本外；键名 oos 仅为兼容旧脚本保留。
+            # 键名 oos 沿用旧脚本，实际是 2023+ 子样本
             f, o = r['full'], r['oos']
             print('band=%.3f floor=%.2f | full %.2f%% %.2f%% %.2f | 2023+ %.2f%% %.2f%% %.2f | tr %s' % (
                 band, floor, f['cagr'] * 100, f['mdd'] * 100, f['sharpe'],

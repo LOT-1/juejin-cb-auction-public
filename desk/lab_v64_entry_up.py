@@ -25,7 +25,7 @@ def main():
         r = run2(panel, list(S.UNIVERSE), **p)
         acct = blend_multi([core, r['_ret']], [0.20, 0.80], COST)
         full = stats(acct)
-        # 2023+ 是同一全样本的时间子样本，不是独立样本外；键名 oos 仅为兼容旧脚本保留。
+        # 键名 oos 沿用旧脚本，实际是 2023+ 子样本
         oos = stats(acct.loc['2023-01-01':])
         rows.append(dict(entry_up=up, full=full, oos=oos, trades=r['trades']))
         print('entry_up=%d | full %.2f%% %.2f%% %.2f | 2023+ %.2f%% %.2f%% %.2f | tr %s' % (
