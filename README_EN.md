@@ -24,6 +24,14 @@ Account 01 previously ran an A-share offense strategy (v79.5, Engine S4). Re-tes
 - **Keep the failures.** Rejected hypotheses and losing records stay in the repository. Knowing which road is closed spares the next run from paying tuition twice.
 - **Separate governance.** Each strategy has its own clock, ledger, and learning layer. Profit in one account cannot excuse a broken rule in the other.
 
+## Boundaries of time and knowledge
+
+Many design choices here begin with a few plain questions: how do we know what a visible price means, how should we act under uncertainty, and how do we admit that we may be wrong? Hume showed that causal judgement rests on habit rather than logical necessity; Popper asked that a theory expose itself to refutation. That is why loss records and falsified directions stay in the repository. Keynes separated measurable risk from genuine uncertainty, and Hayek stressed that knowledge is dispersed across countless hands. Both strategies therefore put execution time ahead of net asset value: a signal counts only when it can become a fill.
+
+Simone Weil treated attention as openness to reality, while Kahneman showed that attention has a limited capacity. A limit-up label competes for eyes after the close; buyers at the next open pay for organised attention. Soros's reflexivity and Shiller's narrative economics explain how prices feed back into fundamentals and flows, so a "good board" story is more than an after-the-fact label. Grossman and Stiglitz exposed the paradox of efficient markets; Kyle and Amihud bring the question back to fills and price impact. Limit prices, queue position and order slicing change returns directly and cannot be treated as mere execution detail.
+
+Mandelbrot's fat tails and Taleb's fragility warn us: the larger the sample, the harder we must ask whether signals are independent; the prettier the return, the harder we must ask whether the account can survive until it is realised. Confucius taught that knowing what one does not know is knowledge; Wang Yangming joined knowing and acting; Aristotle placed practical wisdom in particular situations; Epictetus divided the world into what is up to us and what is not. The clocks, evidence thresholds, capacity limits and exit rules are engineering expressions of these old questions. Full discussion: [Intellectual Coordinates](https://github.com/LOT-1/liquidity-role-anchor-theory/blob/main/docs/思想坐标_价格时间与不确定性_20261224.md).
+
 ## Two strategies, two clocks
 
 Account 01 harvests risk premia and trend over weeks to months; its enemies are allocation drift and tail drawdowns. Account 02 harvests liquidity and attention at the opening instant; its enemies are execution wedges and crowding. The first survives on risk budgeting, the second on execution discipline.
