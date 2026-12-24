@@ -48,6 +48,8 @@ Evidence: `research_v52.json`, profile `01-cw0.20` on the 10-ETF pool, 1,919 tra
 
 The 2026-12-24 research-basis correction also lags the dividend risk gate by one day, books gate-switch costs on the day they occur, and locks the sample to `RESEARCH_END` (`2026-12-18`). Live account 01 has `risk_ma=0`, so the main baseline is unaffected by the risk gate; research groups with `risk_ma=200` are rerun under the corrected basis. The evidence report in `research_v52_evidence.json` (schema `juejin-backtest-evidence-v1`) records input and code fingerprints, reproduces the baseline, and runs truncation and post-cutoff price-perturbation probes at three Friday cutoffs; baseline error is 0. The execution-timing audit in `research_v65.json` uses the same signals under signal-day close, next-day open, and next-day close fills: full-sample CAGR is 25.34% / 23.41% / 21.72%, and 2023+ is 18.78% / 15.97% / 13.18%. 25.34% is a close-to-close research ceiling; live account 01 rebalances at 09:35 and is closer to the next-open convention, so the execution gap must be checked against realised fills. See [docs/29回测证据报告与执行时点审计_20261224.md](docs/29回测证据报告与执行时点审计_20261224.md).
 
+External-strategy research (2026-12-24): the ten most-liked TradingView strategies were first reconstructed and ported to A-share ETFs (`v66`, 2021-09-29 to 2026-12-18; all seven simplified rules lagged equal-weight buy-and-hold), then decomposed into components and overlaid on account 01's satellite-leg weight path (`v67`, 2019-04-12 to 2026-12-18, 1,866 days, next-open fills, 0.12% one-way). The satellite baseline earned 22.47% CAGR / −15.49% MDD / 1.45 Calmar; the PMax corridor earned 22.93% / −13.27% / 1.73, and all 16 parameter variants improved full-sample satellite Calmar. Yet the 20-day block bootstrap on the account gave a 90% CAGR-delta interval of [−0.72%, +1.35%] with `P(>0)=0.73`, so PMax remains only a B-level candidate for pre-registration; SuperTrend, HMA55, GoldenCross and ATR trailing stops were rejected, and production is unchanged. See [docs/30](docs/30TradingView点赞前十策略研究与ETF移植检验_20261224.md) and [docs/31](docs/31TradingView部件吸收与01卫星腿增量检验_20261224.md).
+
 ### 02: Convertible-bond opening-auction engine v21.7
 
 #### Engine A: opening-auction gap (main)
@@ -209,6 +211,7 @@ python desk\_runtests.py
 | Topic | Document |
 |---|---|
 | Evidence and execution audit | [docs/29回测证据报告与执行时点审计_20261224.md](docs/29回测证据报告与执行时点审计_20261224.md): risk-gate lag, daily cost booking, input/code fingerprints, look-ahead probes, close versus next-open execution |
+| External strategy intake | [docs/30](docs/30TradingView点赞前十策略研究与ETF移植检验_20261224.md), [docs/31](docs/31TradingView部件吸收与01卫星腿增量检验_20261224.md): TradingView top-10 rule reconstruction, ETF port test, component overlay test on the 01 satellite leg, and intake protocol |
 | Repository cleanup and lessons | [docs/18仓库整理与经验沉淀_20261224.md](docs/18仓库整理与经验沉淀_20261224.md): separate governance, look-ahead audit, sync risks, and update checklist |
 | Theory mapping v2.9 | [docs/19理论_v2.9执行边界与策略治理_20261224.md](docs/19理论_v2.9执行边界与策略治理_20261224.md): propositions 26–27, three governance rules, and both strategies |
 | Theory mapping v3.0 | [docs/20理论_v3.0风险预算与v38宽基ETF_20261224.md](docs/20理论_v3.0风险预算与v38宽基ETF_20261224.md): propositions 28–30, v38 broad-ETF evidence, and budget audit |

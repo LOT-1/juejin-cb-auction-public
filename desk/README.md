@@ -15,6 +15,8 @@
 - `lab_v63_01_band.py`：`graded_band` 与 `e_floor` 组合检验；其中 `oos` 为同源时间子样本，不是独立样本外。
 - `lab_v64_entry_up.py`：`ENTRY_UP` 分档与 60 日权重窗口对齐。
 - `lab_v65_01_execution_price.py`：01 收盘、次日开盘、次日收盘三种成交假设的敏感性审计，结果写入 `research_v65.json`；`research_v65.py` 为历史仓位结构实验，输出 `research_v65_legacy.json`。
+- `lab_v66_tv_top10.py`：TradingView 点赞前十策略的 A 股 ETF 简化移植，结果写入 `research_v66_tv.json`；`research_v66.json` 为历史研究输出，两者不可混用。
+- `lab_v67_tv_components.py`：把 TradingView 高赞策略拆成过滤/止损部件，在 01 卫星腿权重路径上做增量检验与 PMax 参数网格，结果写入 `research_v67_tv_components.json`。
 - `test_v222_cutover.py`、`test_v223_ops.py`、`test_v224_exitcode.py`、`test_v227_safety.py`、`test_v232_sizing.py`、`test_v233_gold_lag.py`、`test_v234_evidence.py`：双账户隔离、运维安全、退出码、仓位、黄金闸与证据报告回归测试。
 - `execution_quality_report.py`：收盘后扫描竞价审计日志，计算成交率、滑点与未成交原因。
 - `zzshare_source.py`：zzshare 事件、情绪、板块与财务 PIT 适配层；`pull` 按日写入本地快照，`audit` 对比现有面板；`test_zzshare_source.py` 为离线回归。

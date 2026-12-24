@@ -110,9 +110,9 @@ def supertrend_long(close, high, low, n=10, mult=3.0):
     return pd.DataFrame(out)
 
 
-def pmax_long(close, high, low, n=20, mult=3.0):
+def pmax_long(close, high, low, n=20, mult=3.0, atr_n=10):
     ma = ema(close, n)
-    atr_ = atr(high, low, close, 10)
+    atr_ = atr(high, low, close, atr_n)
     out = {}
     for sym in close.columns:
         m = ma[sym].values

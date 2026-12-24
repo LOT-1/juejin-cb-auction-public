@@ -129,3 +129,4 @@ Pyne 的验证结果值得单独列出。它对前十脚本逐一在 `BINANCE:BT
 - 十条第 1–10 名 TradingView 脚本页：`https://www.tradingview.com/script/uCV8I4xA/`、`yMCa3XZD`、`P5Gu6F8k`、`nHGK4Qtp`、`MvlwAzSg`、`Q9OQye4C`、`RpYoQCVJ`、`6ZReHYKn`、`j9rq1wQq`、`i3Uc79fF`。
 - 策略说明与第三方复核：proea（`https://proea.app/en/blog/best-supertrend-indicator-tradingview`、`https://proea.app/en/blog/best-buy-sell-indicator-tradingview`）；OANDA（`https://www.oanda.jp/lab-education/tradingviewstrategy/strategy/tradingview_bollinger_rsi_double_strategy/`、`https://www.oanda.jp/lab-education/tradingviewstrategy/strategy/tradingview_buysell/`）；tetori（`https://tetori.jp/tradingview/strategy/`）；runcha（`https://runcha-app.com/article/tradingview-strategy/`）；IndicatorEdge（`https://indicatoredge.io/learn/pmax-indicator-backtest-review`）。
 - 本地复算：`desk/lab_v66_tv_top10.py`、`desk/research_v66_tv.json`。实验仅使用 01 卫星池 ETF 日线与公开规则，不涉及 01/02 生产逻辑、参数、账户、TAG 或调度。
+- 后续部件级吸收与 01 卫星腿增量检验见 `docs/31TradingView部件吸收与01卫星腿增量检验_20261224.md`。
