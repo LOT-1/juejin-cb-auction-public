@@ -38,10 +38,10 @@ def go(panel, tag, pool):
 def main():
     base = list(S.UNIVERSE)
     need = base + [S.BENCH, S.RISK, S.BOND, S.GOLD]
-    probe = load_panel(need + CAND)
+    probe = load_panel(need + CAND).loc[:S.RESEARCH_END]
     have = [c for c in CAND if c in probe.columns]
     print("有数据可试：%d 只：%s" % (len(have), " ".join(have)))
-    panel = load_panel(need + have)
+    panel = load_panel(need + have).loc[:S.RESEARCH_END]
     base_s = {t: go(panel, t, base)[0] for t in ("01", "02")}
     for t in ("01", "02"):
         s = base_s[t]
@@ -64,10 +64,10 @@ def main():
                  res["02"]["cagr"] * 100, d2, res["02"]["mdd"] * 100, dd2, flag))
         out[c] = {t: dict(full=res[t]) for t in ("01", "02")}
 
-    with open(os.path.join(BASE, "research_v61.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(BASE, "research_v61_add.json"), "w", encoding="utf-8") as f:
         json.dump({"base": {t: dict(full=base_s[t]) for t in ("01", "02")}, "add": out},
                   f, ensure_ascii=False, indent=1, default=str)
-    print("\nOUT research_v61.json")
+    print("\nOUT research_v61_add.json")
 
 
 if __name__ == "__main__":

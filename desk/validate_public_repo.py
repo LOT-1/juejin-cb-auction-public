@@ -33,8 +33,16 @@ REQUIRED = [
     'docs/26理论_v3.5流派理论与战法_20261224.md',
     'docs/27理论_v3.6净优势的边界_20261224.md',
     'docs/28工具评估_zzshare数据源接入与边界_20261224.md',
+    'docs/29回测证据报告与执行时点审计_20261224.md',
     'desk/zzshare_source.py',
     'desk/test_zzshare_source.py',
+    'desk/backtest_evidence.py',
+    'desk/test_v234_evidence.py',
+    'desk/lab_v65_01_execution_price.py',
+    'desk/research_v52.py',
+    'desk/research_v52_evidence.json',
+    'desk/research_v65.json',
+    'desk/backtest_v10.py',
     'strategy/02_cb_v20.8_main.py',
     'strategy/01_cb2_second_v21.5_main.py',
     'strategy/01_stock_v79.5_main.py',
@@ -106,12 +114,14 @@ def check_readme(errors):
     zh = io.open(os.path.join(ROOT, 'README.md'), encoding='utf-8').read()
     en = io.open(os.path.join(ROOT, 'README_EN.md'), encoding='utf-8').read()
     for token in ('掘金仿真双账户', 'v22.8', 'v21.6', 'v22.2', 'v22.4', '0.5520%',
-                  'v23.2.1', '25.34%', '23.24%', '40/40', '01_etf_core_sat_v23.2_main.py',
+                  'v23.2.1', '25.34%', '23.24%', '42/42', '23.41%', '01_etf_core_sat_v23.2_main.py',
+                  '29回测证据报告与执行时点审计_20261224.md',
                   '18仓库整理与经验沉淀_20261224.md', '19理论_v2.9执行边界与策略治理_20261224.md', '20理论_v3.0风险预算与v38宽基ETF_20261224.md', '21理论_v3.1注意力溢价与T+1执行边界_20261224.md', '22理论_v3.1.1可见的价格与可取的收益_20261224.md', '23理论_v3.2情绪的地形与v40状态证据_20261224.md', '24理论_v3.3封板的形状与成交选择_20261224.md', '25理论_v3.4封板的强度与v42证据_20261224.md', '26理论_v3.5流派理论与战法_20261224.md', '27理论_v3.6净优势的边界_20261224.md', 'v2.9', 'v3.0', 'v3.1', 'v3.1.1', 'v3.2', 'v3.3', 'v3.4', 'v3.5', 'v3.6'):
         if token not in zh:
             errors.append('README.md missing key token: ' + token)
     for token in ('Juejin Dual Paper-Trading System', 'v22.8', 'v21.6', 'v22.2', 'v22.4', '0.5520%',
-                  'v23.2.1', '25.34%', '23.24%', '40/40', '01_etf_core_sat_v23.2_main.py',
+                  'v23.2.1', '25.34%', '23.24%', '42/42', '23.41%', '01_etf_core_sat_v23.2_main.py',
+                  '29回测证据报告与执行时点审计_20261224.md',
                   '18仓库整理与经验沉淀_20261224.md', '19理论_v2.9执行边界与策略治理_20261224.md', '20理论_v3.0风险预算与v38宽基ETF_20261224.md', '21理论_v3.1注意力溢价与T+1执行边界_20261224.md', '22理论_v3.1.1可见的价格与可取的收益_20261224.md', '23理论_v3.2情绪的地形与v40状态证据_20261224.md', '24理论_v3.3封板的形状与成交选择_20261224.md', '25理论_v3.4封板的强度与v42证据_20261224.md', '26理论_v3.5流派理论与战法_20261224.md', '27理论_v3.6净优势的边界_20261224.md', 'v2.9', 'v3.0', 'v3.1', 'v3.1.1', 'v3.2', 'v3.3', 'v3.4', 'v3.5', 'v3.6'):
         if token not in en:
             errors.append('README_EN.md missing key token: ' + token)
@@ -162,7 +172,7 @@ def check_sensitive(rel, text, errors):
 
 
 def check_research_guards(errors):
-    """检查研究层关键修复没有被旧快照覆盖：黄金闸必须滞后 1 日。"""
+    """检查研究层关键修复没有被旧快照覆盖：两条闸都必须滞后 1 日，样本截止日必须存在。"""
     p = os.path.join(ROOT, 'desk', 'strategy_v51.py')
     if os.path.isfile(p):
         t = io.open(p, encoding='utf-8', errors='ignore').read()
@@ -170,6 +180,12 @@ def check_research_guards(errors):
             errors.append('desk/strategy_v51.py lost the one-day gold-gate lag')
         if 'g = (panel[GOLD] > panel[GOLD].rolling(gold_ma).mean()).astype(float)\n' in t:
             errors.append('desk/strategy_v51.py still has same-close gold gate')
+        if 'on = (panel[RISK] > panel[RISK].rolling(risk_ma).mean()).astype(float)\n' in t:
+            errors.append('desk/strategy_v51.py still has same-close risk gate')
+        if 'on = (panel[RISK] > panel[RISK].rolling(risk_ma).mean()).astype(float).shift(1).fillna(0)' not in t:
+            errors.append('desk/strategy_v51.py lost the one-day risk-gate lag')
+        if 'RESEARCH_END' not in t:
+            errors.append('desk/strategy_v51.py lost RESEARCH_END')
 
 
 def main():

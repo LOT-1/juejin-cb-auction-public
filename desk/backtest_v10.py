@@ -43,7 +43,8 @@ def run2(panel, eq_symbols, regime="index", breadth_min=0.40, select="momentum",
          mom_mix=0.4, trail_pct=None, stop_lock=0, stop_confirm=1,
          dead_zone=0.0, gate_mom=0, rand_seed=None, vol_pool=None, vol_win=12,
          e_floor=0.0, deep_thr=0.0, deep_e=0.0, off_sym=None, off_ma=0, vol_tilt=0.0,
-         ext_breath=None, eb_w=0.0, eb_lo=0.30, eb_hi=0.55, eb_mode="mult"):
+         ext_breath=None, eb_w=0.0, eb_lo=0.30, eb_hi=0.55, eb_mode="mult",
+         return_path=False):
     rng = np.random.RandomState(rand_seed) if rand_seed is not None else None
     eq_cols = [c for c in eq_symbols if c in panel.columns]
     extra = [c for c in (extra_cand or []) if c in panel.columns and c not in eq_cols]
@@ -374,6 +375,7 @@ def run2(panel, eq_symbols, regime="index", breadth_min=0.40, select="momentum",
 
     w = {}
     rets, trades = [], 0
+    w_hist, cost_hist = [], []
     blocked = {}
     peak = {}
     # 日频持仓止损：只用一个持仓自己的趋势破位来判断，不看指数。
@@ -457,6 +459,8 @@ def run2(panel, eq_symbols, regime="index", breadth_min=0.40, select="momentum",
             if moved > 1e-9:
                 c += moved * cost
                 trades += 1
+        w_hist.append(dict(w))
+        cost_hist.append(c)
         r = sum(v * float(daily.loc[dt, s]) for s, v in w.items()
                 if s in daily.columns and pd.notna(daily.loc[dt, s]))
         rets.append(r - c)
@@ -474,9 +478,13 @@ def run2(panel, eq_symbols, regime="index", breadth_min=0.40, select="momentum",
     cagr = eq.iloc[-1] ** (1 / years) - 1
     mdd = float((eq / eq.cummax() - 1).min())
     sharpe = float(ret.mean() / ret.std() * math.sqrt(252)) if ret.std() > 0 else float("nan")
-    return {"cagr": float(cagr), "mdd": mdd, "sharpe": sharpe,
-            "calmar": float(cagr / abs(mdd)) if mdd else float("nan"),
-            "trades": trades, "_ret": ret, "_sig": signals}
+    res = {"cagr": float(cagr), "mdd": mdd, "sharpe": sharpe,
+           "calmar": float(cagr / abs(mdd)) if mdd else float("nan"),
+           "trades": trades, "_ret": ret, "_sig": signals}
+    if return_path:
+        res["_w"] = pd.DataFrame(w_hist, index=idx).fillna(0.0)
+        res["_cost"] = pd.Series(cost_hist, index=idx)
+    return res
 
 
 def main():

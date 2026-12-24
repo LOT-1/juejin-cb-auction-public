@@ -42,7 +42,7 @@ def show(name, s, trades):
 
 
 def main():
-    panel = load_panel(list(S.UNIVERSE) + [S.BENCH, S.RISK, S.BOND, S.GOLD])
+    panel = load_panel(list(S.UNIVERSE) + [S.BENCH, S.RISK, S.BOND, S.GOLD]).loc[:S.RESEARCH_END]
     out = {}
 
     print("==== 1. confirm2 之上的 trail 曲线 ====")
@@ -84,10 +84,10 @@ def main():
     for k, v in ys.items():
         print("%-10s %s" % (k, " ".join("%d:%+.1f%%" % (y, v[y] * 100) for y in v.index)))
 
-    with open(os.path.join(BASE, "research_v63.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(BASE, "research_v63_legacy.json"), "w", encoding="utf-8") as f:
         json.dump({"summary": out, "yearly": {k: {str(i): float(x) for i, x in v.items()}
                                              for k, v in ys.items()}}, f, ensure_ascii=False, indent=1, default=str)
-    print("\nOUT research_v63.json")
+    print("\nOUT research_v63_legacy.json")
 
 
 if __name__ == "__main__":

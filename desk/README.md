@@ -7,13 +7,15 @@
 - `audit_all.py`：静态审计，检查策略工程、账户清单、调度配置与关键路径。
 - `_runtests.py`：测试总闸，逐个子进程运行顶层 `test_*.py`，检查汇总行、`Traceback` 与退出码。
 - `health.py`：策略看板生成与冻结参数核对。
-- `strategy_v51.py`：01 多资产核心–卫星研究库；`core_ret()` 的黄金 60 日闸已按 v23.2.1 滞后 1 日，`PROFILES` 中 01/02 字段为历史研究占位，不供现役配置读取。
+- `strategy_v51.py`：01 多资产核心–卫星研究库；`core_ret()` 的黄金 60 日闸与红利风险闸均滞后 1 日，闸门成本按切换日计提，`RESEARCH_END` 锁定 `2026-12-18`；`PROFILES` 中 01/02 字段为历史研究占位，不供现役配置读取。
 - `research_v52.py`：01 核心占比与现役验证池复算；结果写入 `research_v52.json`。
+- `backtest_evidence.py`：生成 `research_v52_evidence.json`，记录输入/代码指纹、基线复核与截断/扰动前视抽检。
 - `lab_v61_01_universe.py`：10 只现役验证池与 14 只候选池对照。
 - `lab_v62_01_regime.py`：急跌闸门与 `e_floor` 网格。
 - `lab_v63_01_band.py`：`graded_band` 与 `e_floor` 组合检验；其中 `oos` 为同源时间子样本，不是独立样本外。
 - `lab_v64_entry_up.py`：`ENTRY_UP` 分档与 60 日权重窗口对齐。
-- `test_v222_cutover.py`、`test_v223_ops.py`、`test_v224_exitcode.py`、`test_v227_safety.py`、`test_v232_sizing.py`、`test_v233_gold_lag.py`：双账户隔离、运维安全、退出码、仓位与黄金闸滞后回归测试。
+- `lab_v65_01_execution_price.py`：01 收盘、次日开盘、次日收盘三种成交假设的敏感性审计，结果写入 `research_v65.json`；`research_v65.py` 为历史仓位结构实验，输出 `research_v65_legacy.json`。
+- `test_v222_cutover.py`、`test_v223_ops.py`、`test_v224_exitcode.py`、`test_v227_safety.py`、`test_v232_sizing.py`、`test_v233_gold_lag.py`、`test_v234_evidence.py`：双账户隔离、运维安全、退出码、仓位、黄金闸与证据报告回归测试。
 - `execution_quality_report.py`：收盘后扫描竞价审计日志，计算成交率、滑点与未成交原因。
 - `zzshare_source.py`：zzshare 事件、情绪、板块与财务 PIT 适配层；`pull` 按日写入本地快照，`audit` 对比现有面板；`test_zzshare_source.py` 为离线回归。
 - `shadow_v16_collect.py` / `shadow_v16_analyze.py`：理论仓 v1.6 预注册影子检验的采集与分析。

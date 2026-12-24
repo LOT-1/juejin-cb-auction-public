@@ -33,9 +33,16 @@
 
 2026-12-24 补正：core_ret 的黄金 60 日闸此前漏了 shift(1)，与当天收益同口径，
 属于日线回测的收盘前视。补滞后 1 日后重跑，v23.2 现役 01 档（10 只池、核心 20%）
-为 25.34%/−10.51%/1.63，2023+ 子样本 18.75%/−8.02%/1.39；现役参数与 TAG 不变。
+为 25.34%/−10.51%/1.63，2023+ 子样本 18.78%/−8.02%/1.40；现役参数与 TAG 不变。
 详见 docs/17v23.2.1黄金闸口径修正与整理_20261224.md。
+
+2026-12-24 再补正：risk_ma 闸与黄金闸同样改为只使用前一交易日收盘。01 现役
+risk_ma=0，主基线不受影响；research_v52 中使用 risk_ma=200 的 B、D 组此前仍带
+同日收盘前视，已按滞后口径重算。研究样本统一锁到 RESEARCH_END，避免日线缓存
+向前滚动后旧读数无法复核，详见 docs/29回测证据报告与执行时点审计_20261224.md。
 """
+import pandas as pd
+
 RISK = "SHSE.512890"     # 红利低波 ETF：核心的收租腿
 BOND = "SHSE.511260"     # 十年国债 ETF：所有闸的归宿
 GOLD = "SHSE.518880"     # 黄金 ETF：与红利不同源的通胀腿
@@ -59,6 +66,7 @@ HEAT_LOOK, HEAT_THR, HEAT_CUT = 20, 0.25, 0.50
 REGIME_WEEKS, CRASH_DD, GRADED_BAND = 52, 0.10, 0.02
 DRIFT_TOL, CORE_TOL = 0.05, 0.03
 GOLD_GATE_MA = 60
+RESEARCH_END = "2026-12-18"   # 01 研究样本锁定截止日；与 research_v52.json 的 1,919 日一致
 
 PROFILES = {
     # 历史研究占位字段，不供 v23.2 现役 01 使用：现役 01 为 core_w=0.20、
@@ -77,25 +85,36 @@ def core_ret(panel, parts=(0.85, 0.00, 0.15), risk_ma=200, gold_ma=GOLD_GATE_MA)
     r_bond = panel[BOND].pct_change()
     r_gold = panel[GOLD].pct_change()
 
-    flips, switched = 0, 0.0
+    on = None
     if risk_ma:
-        on = (panel[RISK] > panel[RISK].rolling(risk_ma).mean()).astype(float)
-        flips += int((on.diff().abs() > 0.5).sum())
-        switched += parts[0]
+        # 与黄金闸同口径：今天开盘前只能知道昨天收盘，不能拿当天收盘价决定当天收益。
+        on = (panel[RISK] > panel[RISK].rolling(risk_ma).mean()).astype(float).shift(1).fillna(0)
         r_risk = r_risk.where(on > 0.5, r_bond)
 
+    g = None
     if parts[2] > 0:
         # 12-24：原先当天收盘与均线比较、当天就吃当天收益，属于同日收盘前视。
         # 统一滞后 1 日：今天开盘前只能知道昨天收盘。v23.2 现役 01 配置下，
         # 全期年化由 25.84% 修正为 25.34%，回撤不变；不改生产参数与 TAG。
         g = (panel[GOLD] > panel[GOLD].rolling(gold_ma).mean()).astype(float).shift(1).fillna(0)
-        flips += int((g.diff().abs() > 0.5).sum())
-        switched += parts[2]
         r_gold = r_gold.where(g > 0.5, r_bond)
 
     ret = parts[0] * r_risk + parts[1] * r_bond + parts[2] * r_gold
     ret = ret.dropna()
-    return ret - (flips * COST * switched) / len(ret)
+    # 三条腿都有可计算的日收益后才开始计收益，避免 risk_ma 打开时把缺数据的
+    # 早期日期算成纯债；中间个别停牌日保留原日历，由 pct_change 的缺省填充处理。
+    have = panel[[RISK, BOND, GOLD]].pct_change().notna().all(axis=1)
+    if bool(have.any()):
+        start = have[have].index[0]
+        ret = ret.loc[ret.index >= start]
+    # 闸门切换成本记在切换当日。旧写法把全样本总成本摊到每一天，
+    # 截断样本或扰动未来价格会改变历史成本，证据抽检无法通过。
+    cost = pd.Series(0.0, index=ret.index)
+    if on is not None:
+        cost += (on.diff().abs() > 0.5).reindex(ret.index).fillna(False).astype(float) * parts[0] * COST
+    if g is not None:
+        cost += (g.diff().abs() > 0.5).reindex(ret.index).fillna(False).astype(float) * parts[2] * COST
+    return ret - cost
 
 
 def sat_params(profile_name):

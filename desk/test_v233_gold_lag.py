@@ -49,19 +49,37 @@ def main():
     check('第61日按前一日信号开闸吃到黄金收益', abs(core.loc[t1] - 0.10) < 1e-12,
           core.loc[t1])
 
+    print('\n[1b] 红利风险闸同样滞后一日，不能看见当天收盘')
+    risk2 = pd.Series(100.0, index=idx)
+    bond2 = pd.Series(100.0, index=idx)
+    gold2 = pd.Series(100.0, index=idx)
+    risk2.iloc[60] = 120.0
+    risk2.iloc[61] = 132.0
+    panel2 = pd.DataFrame({S.RISK: risk2, S.BOND: bond2, S.GOLD: gold2})
+    S.COST = 0.0
+    try:
+        core2 = S.core_ret(panel2, parts=(1.0, 0.0, 0.0), risk_ma=10, gold_ma=10)
+    finally:
+        S.COST = old_cost
+    check('第60日红利跳升被滞后闸挡掉', abs(core2.loc[t0]) < 1e-12, core2.loc[t0])
+    check('第61日按前一日信号开闸吃到红利收益', abs(core2.loc[t1] - 0.10) < 1e-12,
+          core2.loc[t1])
+
     print('\n[2] 源码口径锁定')
     src = open(os.path.join(BASE, 'strategy_v51.py'), encoding='utf-8').read()
     check('黄金闸 shift(1) 在位',
           'rolling(gold_ma).mean()).astype(float).shift(1).fillna(0)' in src)
+    check('红利风险闸 shift(1) 在位',
+          'rolling(risk_ma).mean()).astype(float).shift(1).fillna(0)' in src)
     check('GOLD_GATE_MA=60', S.GOLD_GATE_MA == 60, S.GOLD_GATE_MA)
 
     print('\n[3] research_v52 现役档读数与修正口径一致')
     p = os.path.join(BASE, 'research_v52.json')
     with open(p, encoding='utf-8') as fh:
         d = json.load(fh)['01-cw0.20']['full']
-    check('CAGR=25.34%', abs(d['cagr'] - 0.25336885415585875) < 1e-10, d['cagr'])
-    check('MDD=-10.51%', abs(d['mdd'] + 0.10509923454757808) < 1e-10, d['mdd'])
-    check('Sharpe=1.63', abs(d['sharpe'] - 1.626945657486023) < 1e-10, d['sharpe'])
+    check('CAGR=25.34%', abs(d['cagr'] - 0.253414170203218) < 1e-10, d['cagr'])
+    check('MDD=-10.51%', abs(d['mdd'] + 0.10508639686240806) < 1e-10, d['mdd'])
+    check('Sharpe=1.63', abs(d['sharpe'] - 1.6272021544396593) < 1e-10, d['sharpe'])
 
     print('\n共 %d 项，通过 %d，失败 %d' % (len(PASS) + len(FAIL), len(PASS), len(FAIL)))
     if FAIL:

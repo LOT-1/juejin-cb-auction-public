@@ -76,7 +76,7 @@
 |---|---|---|
 | `ops\preflight.py` | 开盘前体检：终端进程、端口、账户净值、版本 TAG、数值闸（发送时点、`EXIT_HM=10:30`、`ORDERS=5`、`MM_ON=False`、`AUC_SNAP_AT`、`AUC_LANDED_DEADLINE` 等） | 退出码 = `[FAIL]` 条数，0 为全绿 |
 | `desk\audit_all.py` | 结构审计：策略常量、版本闸、死代码接线、学习层门禁、v21.3–v22.9 执行安全、01 10 只验证池、v23.2 入场确认与 60 日权重窗口、运维接线与退出码护栏 | 62/62 |
-| `desk\_runtests.py` | 单元测试总入口（假时钟模拟整个交易日；含 v21.x、v22.2 切换、v22.3 运维、v22.4 退出码、v22.6 限价 A/B、v22.7 收盘强平、v22.8 FAK、v22.9 学习层/补窗与 v23.2/v23.2.1 测试；识别 Traceback 与非零退出码；历史失效脚本已移入 `desk/archive/`）。公开快照不含 `.emgm3` 工程目录，需在部署机运行 | 部署机 40/40 |
+| `desk\_runtests.py` | 单元测试总入口（假时钟模拟整个交易日；含 v21.x、v22.2 切换、v22.3 运维、v22.4 退出码、v22.6 限价 A/B、v22.7 收盘强平、v22.8 FAK、v22.9 学习层/补窗、v23.2/v23.2.1 与 v23.4 证据报告测试；识别 Traceback 与非零退出码；历史失效脚本已移入 `desk/archive/`）。公开快照不含 `.emgm3` 工程目录，需在部署机运行 | 部署机 42/42 |
 | `desk\test_v229_evolution.py` | v22.9 学习层专项：低波动条件、t 分级收缩、defensive 模式 | 16/16 |
 | `desk\test_v229_runner_risk.py` | v22.9 调度专项：risk 15 分钟补做窗、14:59 封顶、非 risk 仍 8 分钟 | 14/14 |
 | `desk\test_v224_exitcode.py` | v22.4 专项：退出码守卫（7/1/0）、幂等、6 个脚本接入、测试总闸判据 | 11/11 |
@@ -86,6 +86,7 @@
 | `desk\scan_dead_code.py` | AST 死代码扫描 | 人工看 |
 | `desk\verify_v207_auction.py` | 回测复核 A 段主引擎 | 输出日均、t、胜率、回撤、逐月 |
 | `desk\validate_public_repo.py` | 公开仓质量门禁：必需文件、禁用残留、README 关键口径、Markdown 相对链接、Python 语法、JSON/JSONL、疑似敏感信息与非占位 UUID | 输出 `PUBLIC VALIDATION OK`，退出码 0 |
+| `desk\backtest_evidence.py` | 01 研究基线证据报告：输入/代码指纹、基线复核、截断与价格扰动前视抽检 | 基线误差 0；截断与扰动各 3/3 通过 |
 
 版本闸：worker 启动前读工程目录 `main.py` 的 `TAG`，与 `live_accounts.py` 的 `tag=` 不一致就拒绝启动，防止两个不同版本的进程同时挂在一个账户上。
 

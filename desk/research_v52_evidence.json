@@ -1,0 +1,299 @@
+{
+ "schema": "juejin-backtest-evidence-v1",
+ "generated_at": "2026-12-24T21:40:28+08:00",
+ "evidence_grade": "B",
+ "scope": "research baseline only; no production change",
+ "sample": {
+  "cutoff": "2026-12-18",
+  "start": "2019-01-21",
+  "end": "2026-12-18",
+  "n_days": 1919
+ },
+ "inputs": {
+  "cutoff": "2026-12-18",
+  "columns": [
+   "SHSE.510500",
+   "SZSE.159915",
+   "SHSE.588000",
+   "SHSE.512880",
+   "SHSE.512480",
+   "SHSE.515030",
+   "SHSE.513050",
+   "SZSE.159920",
+   "SHSE.512690",
+   "SHSE.512010",
+   "SHSE.510300",
+   "SHSE.512890",
+   "SHSE.511260",
+   "SHSE.518880"
+  ],
+  "rows": 2076,
+  "start": "2018-06-01",
+  "end": "2026-12-18",
+  "close_matrix_sha256": "25c570734c3b3de57dd002c68b8f6f7c91550f8e5f2c197fe9e3c6f4e83837e0",
+  "files": {
+   "SHSE.510500": {
+    "sha256": "40459874774bfe86632656517b4de4ae8f64d7045142d069ec529bf7f0564dbd",
+    "rows_used": 2076,
+    "start": "2018-06-01",
+    "end": "2026-12-18"
+   },
+   "SZSE.159915": {
+    "sha256": "2176bdcbf260363c62d1e764b2930bdb46f03204812d6b41cde5d41ffe05bdb4",
+    "rows_used": 2075,
+    "start": "2018-06-01",
+    "end": "2026-12-18"
+   },
+   "SHSE.588000": {
+    "sha256": "908a02ecf7b091eb250c88cf37188c621cf34f1d2a848ec37e387070c187eeeb",
+    "rows_used": 1479,
+    "start": "2020-11-16",
+    "end": "2026-12-18"
+   },
+   "SHSE.512880": {
+    "sha256": "ccfd7f6770f16c9f494b784e34fa3754cb4d57e9d3ee00f4c7bef4fc76c0fbd4",
+    "rows_used": 2076,
+    "start": "2018-06-01",
+    "end": "2026-12-18"
+   },
+   "SHSE.512480": {
+    "sha256": "105b7eacd98526b40b0254d74b47c3e1584858d1af8d43e2e78117210d37a7ca",
+    "rows_used": 1826,
+    "start": "2019-06-12",
+    "end": "2026-12-18"
+   },
+   "SHSE.515030": {
+    "sha256": "074c7b675fabc8bbfea2ff1674584622739b944cba5f761a16377f6c9395ee06",
+    "rows_used": 1650,
+    "start": "2020-03-04",
+    "end": "2026-12-18"
+   },
+   "SHSE.513050": {
+    "sha256": "40d4660f18dfe8bde9ff4ceba6f2f52654a6429f50cc7e9af455f33a7644e880",
+    "rows_used": 2075,
+    "start": "2018-06-01",
+    "end": "2026-12-18"
+   },
+   "SZSE.159920": {
+    "sha256": "6dd64867babef9e82498a433f2e50e891114cffcfc03672ffabe022da8f9406f",
+    "rows_used": 2076,
+    "start": "2018-06-01",
+    "end": "2026-12-18"
+   },
+   "SHSE.512690": {
+    "sha256": "22c99834c038a5ec4d752a2ad82ad4258470e56c61c4141974ad1e88fa2eef9f",
+    "rows_used": 1852,
+    "start": "2019-05-06",
+    "end": "2026-12-18"
+   },
+   "SHSE.512010": {
+    "sha256": "67fcd46237532a37a0fb873f88fdc110d93fdf3c5f9e9c0b732d6c8a3597472f",
+    "rows_used": 2075,
+    "start": "2018-06-01",
+    "end": "2026-12-18"
+   },
+   "SHSE.510300": {
+    "sha256": "74f667ba2d5919af2b0e114017d6c677744335c36f03e29e211fad041f376312",
+    "rows_used": 2076,
+    "start": "2018-06-01",
+    "end": "2026-12-18"
+   },
+   "SHSE.512890": {
+    "sha256": "28f2d1f503b8ea01052175bd6f8090a71994e3f29fd5c478c80bd79f71ae9368",
+    "rows_used": 1919,
+    "start": "2019-01-18",
+    "end": "2026-12-18"
+   },
+   "SHSE.511260": {
+    "sha256": "5f76c26c4c1c639d35da66b99d9c5f57aec688e96dd3221031a4b3473fb862ef",
+    "rows_used": 2075,
+    "start": "2018-06-01",
+    "end": "2026-12-18"
+   },
+   "SHSE.518880": {
+    "sha256": "cde1df318c0674a09aca4c843be1936bf5d81a7f6474f6c2355f644ebfaeb3ca",
+    "rows_used": 2076,
+    "start": "2018-06-01",
+    "end": "2026-12-18"
+   }
+  }
+ },
+ "code": {
+  "strategy_v51.py": "705b877e937c9d215db1acef6a5310d8f3b88b3c2d82e0b8b7ba407f28e63651",
+  "backtest_v10.py": "e40c30445680013f77f234850c9e6bbcafd3efbf7784d249672b4e7859a0af34",
+  "backtest_v26.py": "1717fb64c71928ff11df11ef512aa6fcaf968f5659281fae4dc2de5dca149dc4",
+  "backtest_v37.py": "4988f859c8a206745a7269d008ce6b83fc7d1b1dcca3d9e3fbe3970cedaf4708",
+  "backtest_v3.py": "b90928546ca2f24b6df5eb763955a318c97645c7ba57679759fccbb218ae8fc3",
+  "backtest_v2.py": "a026f1e72f85cf3e197deffb494db08aed0473fcb39a63cc45bf655ad8b73edd",
+  "research_v52.py": "d0e11eb7d0d3ec8fd61be63a65183c75d6ab1008d0210305251effdac1891500"
+ },
+ "environment": {
+  "python": "3.9.11",
+  "numpy": "1.26.4",
+  "pandas": "1.5.3"
+ },
+ "strategy": {
+  "profile": "01进攻",
+  "core_weight": 0.2,
+  "satellite_weight": 0.8,
+  "core_parts": {
+   "dividend_low_vol": 0.6,
+   "ten_year_bond": 0.25,
+   "gold": 0.15
+  },
+  "risk_gate_ma": 0,
+  "gold_gate_ma": 60,
+  "universe": [
+   "SHSE.510500",
+   "SZSE.159915",
+   "SHSE.588000",
+   "SHSE.512880",
+   "SHSE.512480",
+   "SHSE.515030",
+   "SHSE.513050",
+   "SZSE.159920",
+   "SHSE.512690",
+   "SHSE.512010"
+  ],
+  "benchmark": "SHSE.510300",
+  "cost_one_way": 0.0012,
+  "satellite": {
+   "graded_band": 0.02,
+   "stop_ma": 40,
+   "max_corr": 0.8,
+   "target_vol": 0.3,
+   "heat_look": 20,
+   "heat_thr": 0.25,
+   "heat_cut": 0.5,
+   "entry_up": 4,
+   "deadband": 0.05,
+   "cap": 0.85
+  }
+ },
+ "baseline": {
+  "key": "01-cw0.20",
+  "tolerance": 1e-06,
+  "reported": {
+   "cagr": 0.253414170203218,
+   "mdd": -0.10508639686240806,
+   "sharpe": 1.6272021544396593,
+   "n": 1919
+  },
+  "recomputed": {
+   "full": {
+    "cagr": 0.253414170203218,
+    "mdd": -0.10508639686240806,
+    "sharpe": 1.6272021544396593,
+    "n": 1919
+   },
+   "since_2023": {
+    "cagr": 0.18778721300445822,
+    "mdd": -0.08015166734187062,
+    "sharpe": 1.3965529897447437,
+    "n": 960
+   }
+  },
+  "abs_diff": {
+   "cagr": 0.0,
+   "mdd": 0.0,
+   "sharpe": 0.0,
+   "n": 0
+  },
+  "within_tolerance": true
+ },
+ "probes": {
+  "truncation": [
+   {
+    "n_common": 479,
+    "n_a": 479,
+    "n_b": 479,
+    "max_abs_diff": 0.0,
+    "mean_abs_diff": 0.0,
+    "kind": "truncate",
+    "cutoff": "2021-01-08",
+    "signal_digest_base": "fb01553988138f167737e317e86a17fcc95f30a0896603f1fdb29aa4c4a8d790",
+    "signal_digest_alt": "fb01553988138f167737e317e86a17fcc95f30a0896603f1fdb29aa4c4a8d790",
+    "signal_digest_match": true,
+    "same_series_length": true,
+    "pass": true
+   },
+   {
+    "n_common": 1077,
+    "n_a": 1077,
+    "n_b": 1077,
+    "max_abs_diff": 0.0,
+    "mean_abs_diff": 0.0,
+    "kind": "truncate",
+    "cutoff": "2023-06-30",
+    "signal_digest_base": "5df3cac5d8a4352d67f1a2f37a8212089b133b6466027d51cb5e89ec1dbbad9c",
+    "signal_digest_alt": "5df3cac5d8a4352d67f1a2f37a8212089b133b6466027d51cb5e89ec1dbbad9c",
+    "signal_digest_match": true,
+    "same_series_length": true,
+    "pass": true
+   },
+   {
+    "n_common": 1604,
+    "n_a": 1604,
+    "n_b": 1604,
+    "max_abs_diff": 0.0,
+    "mean_abs_diff": 0.0,
+    "kind": "truncate",
+    "cutoff": "2025-08-29",
+    "signal_digest_base": "0decc8578b21d3d72a9a9c1cc2234568f3fea42dc24e81fcf59b8110309f50bf",
+    "signal_digest_alt": "0decc8578b21d3d72a9a9c1cc2234568f3fea42dc24e81fcf59b8110309f50bf",
+    "signal_digest_match": true,
+    "same_series_length": true,
+    "pass": true
+   }
+  ],
+  "perturbation": [
+   {
+    "n_common": 479,
+    "n_a": 479,
+    "n_b": 479,
+    "max_abs_diff": 0.0,
+    "mean_abs_diff": 0.0,
+    "kind": "perturb",
+    "cutoff": "2021-01-08",
+    "signal_digest_base": "fb01553988138f167737e317e86a17fcc95f30a0896603f1fdb29aa4c4a8d790",
+    "signal_digest_alt": "fb01553988138f167737e317e86a17fcc95f30a0896603f1fdb29aa4c4a8d790",
+    "signal_digest_match": true,
+    "same_series_length": true,
+    "pass": true
+   },
+   {
+    "n_common": 1077,
+    "n_a": 1077,
+    "n_b": 1077,
+    "max_abs_diff": 0.0,
+    "mean_abs_diff": 0.0,
+    "kind": "perturb",
+    "cutoff": "2023-06-30",
+    "signal_digest_base": "5df3cac5d8a4352d67f1a2f37a8212089b133b6466027d51cb5e89ec1dbbad9c",
+    "signal_digest_alt": "5df3cac5d8a4352d67f1a2f37a8212089b133b6466027d51cb5e89ec1dbbad9c",
+    "signal_digest_match": true,
+    "same_series_length": true,
+    "pass": true
+   },
+   {
+    "n_common": 1604,
+    "n_a": 1604,
+    "n_b": 1604,
+    "max_abs_diff": 0.0,
+    "mean_abs_diff": 0.0,
+    "kind": "perturb",
+    "cutoff": "2025-08-29",
+    "signal_digest_base": "0decc8578b21d3d72a9a9c1cc2234568f3fea42dc24e81fcf59b8110309f50bf",
+    "signal_digest_alt": "0decc8578b21d3d72a9a9c1cc2234568f3fea42dc24e81fcf59b8110309f50bf",
+    "signal_digest_match": true,
+    "same_series_length": true,
+    "pass": true
+   }
+  ]
+ },
+ "limitations": [
+  "前视检查是抽检，不构成对数据源历史时点与复权口径的完备证明。",
+  "收益为日线收盘到收盘研究口径，未模拟次日开盘成交、冲击成本与盘口排队。",
+  "输入指纹覆盖本地复权缓存，不覆盖上游数据商的重述与停牌处理差异。"
+ ]
+}

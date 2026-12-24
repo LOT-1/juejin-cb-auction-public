@@ -1,7 +1,10 @@
 # coding=utf-8
-"""第六十五轮：收尾扫三处仓位结构——卫星波动预算、单票上限、权重倾斜。
+"""第六十五轮（仓位结构，历史脚本）：收尾扫三处仓位结构——卫星波动预算、单票上限、权重倾斜。
 
-前面六十多轮把"选谁、什么时候砍"翻遍了，仓位这一侧只剩三个没验过的旋钮：
+2026-12-24 起，`research_v65.json` 由执行时点审计 `lab_v65_01_execution_price.py` 生成；
+本脚本仅保留为仓位结构实验，输出改到 `research_v65_legacy.json`，避免覆盖执行时点结果。
+
+三个旋钮：
 1. target_vol：现役 01=0.30、02=0.22。只验过"往上加没效果"，没验过往下压。
 2. cap：单票权重上限（现役 0.85，等于不设）。压到 0.5/0.6/0.7 会强制多留国债。
 3. weight_mode=rank：第一名拿 2/3、第二名 1/3（现役按波动倒数）。
@@ -62,9 +65,9 @@ def main():
         out["%s-rank" % tag] = dict(full=s, trades=t)
         show("%s weight=rank" % tag, s, t)
 
-    with open(os.path.join(BASE, "research_v65.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(BASE, "research_v65_legacy.json"), "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1, default=str)
-    print("\nOUT research_v65.json")
+    print("\nOUT research_v65_legacy.json")
 
 
 if __name__ == "__main__":

@@ -34,7 +34,7 @@ def run_cfg(panel, core, crash_dd, e_floor, graded_band=0.02):
 
 
 def main():
-    panel = load_panel(list(S.UNIVERSE) + [S.BENCH, S.RISK, S.BOND, S.GOLD])
+    panel = load_panel(list(S.UNIVERSE) + [S.BENCH, S.RISK, S.BOND, S.GOLD]).loc[:S.RESEARCH_END]
     core = S.core_ret(panel, parts=(0.60, 0.25, 0.15), risk_ma=0, gold_ma=S.GOLD_GATE_MA)
     rows = []
     for crash in (0.10, 0.15, 0.20, None):

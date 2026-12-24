@@ -39,7 +39,7 @@ def show(name, s, trades):
 
 
 def main():
-    panel = load_panel(list(S.UNIVERSE) + [S.BENCH, S.RISK, S.BOND, S.GOLD])
+    panel = load_panel(list(S.UNIVERSE) + [S.BENCH, S.RISK, S.BOND, S.GOLD]).loc[:S.RESEARCH_END]
     arms = [("基线", {})]
     for cd in (0.06, 0.08, 0.12, 0.15):
         arms.append(("crash_dd=%.0f%%" % (cd * 100), dict(crash_dd=cd)))
@@ -57,9 +57,9 @@ def main():
             out["%s-%s" % (tag, nm)] = dict(full=s, trades=t)
             show("%s %s" % (tag, nm), s, t)
 
-    with open(os.path.join(BASE, "research_v62.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(BASE, "research_v62_legacy.json"), "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1, default=str)
-    print("\nOUT research_v62.json")
+    print("\nOUT research_v62_legacy.json")
 
 
 if __name__ == "__main__":

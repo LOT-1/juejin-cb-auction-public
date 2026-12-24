@@ -46,6 +46,8 @@ Account 01 harvests risk premia and trend over weeks to months; its enemies are 
 
 Evidence: `research_v52.json`, profile `01-cw0.20` on the 10-ETF pool, 1,919 trading days from 2019-01 to 2026-12: CAGR 25.34%, max drawdown −10.51%, Sharpe 1.63 (one-way cost 0.12%, corrected 2026-12-24 for the one-day lagged gold gate; historical backtest, not a forward guarantee). On the same basis the 14-ETF v23.0 pool delivered 23.24% / −13.33% / 1.47; v23.1 returns to the validated pool, dropping 510300 (benchmark), 510880 (same exposure as the core dividend leg), 513100 (cross-timezone QDII), and 512100 (weakest follow-through). See `research_v61.json`. v23.2 restores the missing entry confirmation (`ENTRY_UP=4`) and 60-day sizing window (the old code used all 320 days) and adds `WEIGHT_CAP=0.85`; under the corrected basis `research_v64.json` shows entry_up=0 at 24.20% / −12.16% / 1.53 versus entry_up=4 at 25.34% / −10.51% / 1.63. All 2023+ slices are time subsamples of the same full sample, not independent out-of-sample tests.
 
+The 2026-12-24 research-basis correction also lags the dividend risk gate by one day, books gate-switch costs on the day they occur, and locks the sample to `RESEARCH_END` (`2026-12-18`). Live account 01 has `risk_ma=0`, so the main baseline is unaffected by the risk gate; research groups with `risk_ma=200` are rerun under the corrected basis. The evidence report in `research_v52_evidence.json` (schema `juejin-backtest-evidence-v1`) records input and code fingerprints, reproduces the baseline, and runs truncation and post-cutoff price-perturbation probes at three Friday cutoffs; baseline error is 0. The execution-timing audit in `research_v65.json` uses the same signals under signal-day close, next-day open, and next-day close fills: full-sample CAGR is 25.34% / 23.41% / 21.72%, and 2023+ is 18.78% / 15.97% / 13.18%. 25.34% is a close-to-close research ceiling; live account 01 rebalances at 09:35 and is closer to the next-open convention, so the execution gap must be checked against realised fills. See [docs/29回测证据报告与执行时点审计_20261224.md](docs/29回测证据报告与执行时点审计_20261224.md).
+
 ### 02: Convertible-bond opening-auction engine v21.7
 
 #### Engine A: opening-auction gap (main)
@@ -157,8 +159,9 @@ Turning a backtest into an account requires engineering that can correct itself.
 | v23.1 | Live satellite pool returns from 14 to the 10-ETF validated pool; `health.py` adds a frozen `UNIVERSE` check; `research_v52.json` is rerun on 10 names | Live and validated universes must match; redundant beta and cross-timezone QDII are removed |
 | v23.2 | Adds `ENTRY_UP=4`, `VOL_WIN=60`, and `WEIGHT_CAP=0.85` to match `strategy_v51` / `backtest_v10.run2`; the `health.py` frozen check grows from 10 to 13 items | A score condition must also be an entry filter, and the sizing window must match the backtest |
 | v23.2.1 | The gold 60-day gate is lagged by one day to remove same-close look-ahead; research scripts are rerun and documents aligned | Correct basis matters more than a prettier headline return |
+| Research basis 12-24 | The dividend risk gate is lagged one day, gate-switch costs are booked on the switch day, the sample is locked to `2026-12-18`, and the evidence report and execution-timing audit are added | A backtest must survive truncation, perturbation, and next-open fills |
 
-On the deployment machine, `desk/audit_all.py` passes 62/62 and `desk/_runtests.py` passes 40/40. The public snapshot is sanitised: broker tokens are replaced with `REDACTED_EMGM_TOKEN`; the Miaoxiang MCP key is read only from `EM_API_KEY`; account and project UUIDs use placeholders (`0000000N-0000-4000-8000-00000000000N`); user directories use `C:\Users\user`. Accounts, project directories, and private data are not included, so regression tests must be configured in a deployed environment.
+On the deployment machine, `desk/audit_all.py` passes 62/62 and `desk/_runtests.py` passes 42/42. The public snapshot is sanitised: broker tokens are replaced with `REDACTED_EMGM_TOKEN`; the Miaoxiang MCP key is read only from `EM_API_KEY`; account and project UUIDs use placeholders (`0000000N-0000-4000-8000-00000000000N`); user directories use `C:\Users\user`. Accounts, project directories, and private data are not included, so regression tests must be configured in a deployed environment.
 
 ## What has been falsified
 
@@ -205,6 +208,7 @@ python desk\_runtests.py
 
 | Topic | Document |
 |---|---|
+| Evidence and execution audit | [docs/29回测证据报告与执行时点审计_20261224.md](docs/29回测证据报告与执行时点审计_20261224.md): risk-gate lag, daily cost booking, input/code fingerprints, look-ahead probes, close versus next-open execution |
 | Repository cleanup and lessons | [docs/18仓库整理与经验沉淀_20261224.md](docs/18仓库整理与经验沉淀_20261224.md): separate governance, look-ahead audit, sync risks, and update checklist |
 | Theory mapping v2.9 | [docs/19理论_v2.9执行边界与策略治理_20261224.md](docs/19理论_v2.9执行边界与策略治理_20261224.md): propositions 26–27, three governance rules, and both strategies |
 | Theory mapping v3.0 | [docs/20理论_v3.0风险预算与v38宽基ETF_20261224.md](docs/20理论_v3.0风险预算与v38宽基ETF_20261224.md): propositions 28–30, v38 broad-ETF evidence, and budget audit |

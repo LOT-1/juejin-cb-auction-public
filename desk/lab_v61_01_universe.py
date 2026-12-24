@@ -42,7 +42,7 @@ def fmt(s):
 
 def main():
     all_syms = sorted(set(sum([p[1] for p in POOLS], []) + [BENCH, S.RISK, S.BOND, S.GOLD]))
-    panel = load_panel(all_syms)
+    panel = load_panel(all_syms).loc[:S.RESEARCH_END]
     c3 = S.core_ret(panel, parts=(0.60, 0.25, 0.15), risk_ma=0, gold_ma=S.GOLD_GATE_MA)
     out = {}
     for name, uni in POOLS:
