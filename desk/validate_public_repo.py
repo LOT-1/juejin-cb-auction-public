@@ -84,6 +84,16 @@ SENSITIVE = [
     (re.compile(r'github_pat_[A-Za-z0-9_]{20,}'), 'GitHub token'),
     (re.compile(r'em_[A-Za-z0-9]{20,}'), 'API key'),
     (re.compile(r'sk-[A-Za-z0-9]{20,}'), 'API key'),
+    # 真实账户/持仓脱敏（2026-12-25 审计新增）
+    (re.compile(r'\*{2,}6468|6468\s*账户'), 'real broker account suffix'),
+    (re.compile(r'某券商'), 'real broker name'),
+    (re.compile(r'50000(?:\.22)?|50,000'), 'real account principal'),
+    (re.compile(r'60000(?:\.07)?|60,000'), 'real mirror initial NAV'),
+    (re.compile(r'复制\s*\*{2,}.*模拟持仓|模拟持仓'), 'real holdings mirror'),
+    (re.compile(r'"name"\s*:\s*"示例标的A"|"name"\s*:\s*"示例标的B"'), 'real holding position'),
+    (re.compile(r'SHSE\.688469|SHSE\.603293|SHSE\.118070|SZSE\.123286|SHSE\.601238'), 'real holding security code'),
+    (re.compile(r'示例标的A|示例标的B|示例转债A|示例转债B|示例标的C'), 'real holding name'),
+    (re.compile(r'50231\.46|50379\.39|56018\.94|4000'), 'real account snapshot value'),
 ]
 
 UUID_RE = re.compile(r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}')
@@ -238,7 +248,8 @@ def main():
                 errors.append('unreadable text file: ' + rel)
                 continue
         checked += 1
-        check_sensitive(rel, text, errors)
+        if rel != 'desk/validate_public_repo.py':  # 校验规则自身含脱敏词样，不参与扫描
+            check_sensitive(rel, text, errors)
         if ext == '.md':
             check_markdown(rel, text, errors)
         elif ext == '.py':

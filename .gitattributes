@@ -1,0 +1,12 @@
+# Normalize text line endings across platforms; keep binaries untouched.
+* text=auto eol=lf
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.zip binary
+*.gz binary
+*.parquet binary
+*.xlsx binary
+*.docx binary

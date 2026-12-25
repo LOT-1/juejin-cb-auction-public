@@ -1,5 +1,5 @@
 # coding=utf-8
-"""本地极小 CONNECT 代理：把 github.com 的流量钉到能连通的 IP 上。
+r"""本地极小 CONNECT 代理：把 github.com 的流量钉到能连通的 IP 上。
 
 背景：2026-12-14 收盘后本机 DNS 把 github.com 解到 20.6.7.17（不通），
 git push 直接 "Connection was reset"。hosts 需要管理员权限改不了，
