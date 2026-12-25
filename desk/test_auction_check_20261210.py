@@ -1,11 +1,12 @@
 # coding=utf-8
 """auction_check 的判定表：每种竞价结果都要落到一个明确状态。"""
+from env_paths import GM_HOME, EMGM3_HOME
 import json
 import os
 import sys
 import tempfile
 
-sys.path.insert(0, r'C:\Users\user\掘金')
+sys.path.insert(0, GM_HOME)
 import auction_check as ac
 
 PASS, FAIL = [], []

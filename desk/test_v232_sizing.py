@@ -5,6 +5,7 @@
 用了一年多窗口；回测 backtest_v10.run2 只取最近 60 个交易日（pos-60:pos）。
 """
 from __future__ import print_function
+from env_paths import GM_HOME, EMGM3_HOME
 
 import importlib.util
 import os
@@ -14,7 +15,7 @@ import pandas as pd
 
 os.environ['BF_DRY'] = '1'
 
-MAIN = r'C:\Users\user\.emgm3\projects\etf_core_sat_20261223\main.py'
+MAIN = EMGM3_HOME + r'\projects\etf_core_sat_20261223\main.py'
 spec = importlib.util.spec_from_file_location('etf01_v232', MAIN)
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)

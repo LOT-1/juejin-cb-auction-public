@@ -1,6 +1,7 @@
 # coding=utf-8
 """v22 运维加固回归：预热状态 / 缓存质量校验 / 体检版本闸。"""
 from __future__ import print_function
+from env_paths import GM_HOME, EMGM3_HOME
 
 import importlib.util
 import json
@@ -8,7 +9,7 @@ import os
 import shutil
 import tempfile
 
-ROOT = r'C:\Users\user\掘金'
+ROOT = GM_HOME
 PASS = 0
 FAIL = 0
 

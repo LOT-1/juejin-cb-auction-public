@@ -8,12 +8,13 @@
 复合分必须让后者进、前者出。若退回纯低开深度，这条必然失败。
 """
 from __future__ import print_function
+from env_paths import GM_HOME, EMGM3_HOME
 
 import importlib.util
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MAIN = r'C:\Users\user\.emgm3\projects\00000001-0000-4000-8000-000000000001\main.py'
+MAIN = EMGM3_HOME + r'\projects\00000001-0000-4000-8000-000000000001\main.py'
 
 
 def load():

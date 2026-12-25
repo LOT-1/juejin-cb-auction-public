@@ -4,6 +4,7 @@
 做法：把阈值临时压到 -50%（任何持仓都算过热），并伪造一个卫星持仓，
 走一遍 14:45 巡检，看它是否打印、是否调用 _place。
 """
+from env_paths import GM_HOME, EMGM3_HOME
 import importlib.util
 import os
 from datetime import datetime
@@ -14,12 +15,12 @@ from gm.api import set_token
 
 set_token('REDACTED_EMGM_TOKEN')
 
-PATH = r'C:\Users\user\.emgm3\projects\00000024-0000-4000-8000-000000000024\main.py'
+PATH = EMGM3_HOME + r'\projects\00000024-0000-4000-8000-000000000024\main.py'
 spec = importlib.util.spec_from_file_location('th', PATH)
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 
-m.STATE_PATH = os.path.join(r'C:\Users\user\掘金\logs',
+m.STATE_PATH = os.path.join(GM_HOME + r'\logs',
                             '_test_heat.json')
 if os.path.exists(m.STATE_PATH):
     os.remove(m.STATE_PATH)

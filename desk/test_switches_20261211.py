@@ -10,13 +10,14 @@ S4 旧注释写的「+1.42%、八年全正」是另一套「炸板后今日封�
 不是生产 _entry_s4 的口径，不能用它给生产版背书。
 """
 from __future__ import print_function
+from env_paths import GM_HOME, EMGM3_HOME
 
 import os
 import shutil
 import sys
 import tempfile
 
-MAIN = r'C:\Users\user\.emgm3\projects\00000002-0000-4000-8000-000000000002\main.py'
+MAIN = EMGM3_HOME + r'\projects\00000002-0000-4000-8000-000000000002\main.py'
 
 API = '''
 OrderSide_Buy = 1

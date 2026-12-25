@@ -20,6 +20,19 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PY = os.environ.get('CB_TEST_PYTHON') or sys.executable
+sys.path.insert(0, HERE)
+from env_paths import external_deps_available  # noqa: E402
+
+# 39 个集成测试依赖本机掘金终端目录（GM_HOME / EMGM3_HOME）。
+# 该目录不属于公开仓；干净环境下应记为 SKIP，而不是伪装成 PASS 或污染真实 FAIL。
+EXTERNAL_MARKERS = [
+    re.compile(r'ModuleNotFoundError: No module named '
+               r"'(evolution|gm_atexit_guard|live_accounts|gm|preflight|runner|gm_.*)'"),
+    re.compile(r'FileNotFoundError:.*(?:掘金|\.emgm3|GM_HOME|EMGM3_HOME|'
+               r'live_accounts\.py|worker\.py)'),
+    re.compile(r'No such file or directory:.*(?:掘金|\.emgm3|GM_HOME|EMGM3_HOME|'
+               r'live_accounts\.py|worker\.py)'),
+]
 
 BAD = [
     re.compile(r'有失败项'),
@@ -45,7 +58,13 @@ def main():
                    if f.startswith('test_') and f.endswith('.py'))
     env = dict(os.environ)
     env['PYTHONIOENCODING'] = 'utf-8'
-    bad = []
+    REPO = os.path.dirname(HERE)
+    extra_paths = [HERE, os.path.join(REPO, 'ops'),
+                   os.path.join(HERE, 'archive', 'legacy_scripts')]
+    env['PYTHONPATH'] = os.pathsep.join(extra_paths + [env.get('PYTHONPATH', '')])
+    has_ext = external_deps_available()
+    strict = os.environ.get('CB_TEST_STRICT') == '1'
+    bad, skipped = [], []
     for f in files:
         p = subprocess.run([PY, os.path.join(HERE, f)], capture_output=True,
                            text=True, encoding='utf-8', errors='replace',
@@ -55,13 +74,21 @@ def main():
         rc = p.returncode
         if ok and rc != 0:
             ok, why = False, '退出码 rc=%d' % rc
-        tag = 'PASS' if ok else 'FAIL'
-        note = '' if ok else '  ← %s' % why
-        if not ok:
+        if not ok and not has_ext and any(m.search(out) for m in EXTERNAL_MARKERS):
+            tag = 'SKIP' if not strict else 'FAIL'
+            note = '  ← 外部掘金终端未安装（设置 GM_HOME / EMGM3_HOME 后可执行）'
+            skipped.append(f)
+            if strict:
+                bad.append(f)
+        elif ok:
+            tag, note = 'PASS', ''
+        else:
+            tag, note = 'FAIL', '  ← %s' % why
             bad.append(f)
         print('%s  %-32s rc=%d%s' % (tag, f, rc, note))
 
-    print('\n共 %d 个，通过 %d，失败 %d' % (len(files), len(files) - len(bad), len(bad)))
+    print('\n共 %d 个，通过 %d，跳过 %d，失败 %d' %
+          (len(files), len(files) - len(bad) - len(skipped), len(skipped), len(bad)))
     if bad:
         print('失败清单：', bad)
     return 1 if bad else 0

@@ -1,13 +1,14 @@
 # coding=utf-8
 """v79.1 成交回报守卫：静态断言 + 状态修复断言。"""
+from env_paths import GM_HOME, EMGM3_HOME
 import ast
 import io
 import json
 import os
 
-MAIN = r"C:\Users\user\.emgm3\projects\00000002-0000-4000-8000-000000000002\main.py"
-LA = r"C:\Users\user\掘金\live_accounts.py"
-ST = r"C:\Users\user\掘金\logs\dp_state_01.json"
+MAIN = EMGM3_HOME + r"\projects\00000002-0000-4000-8000-000000000002\main.py"
+LA = GM_HOME + r"\live_accounts.py"
+ST = GM_HOME + r"\logs\dp_state_01.json"
 
 rows = []
 

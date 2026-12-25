@@ -11,6 +11,7 @@
     09:31 之前、11:20 之后、熔断后不动作
 """
 from __future__ import print_function
+from env_paths import GM_HOME, EMGM3_HOME
 
 import io
 import json
@@ -172,7 +173,7 @@ if __name__ == '__main__':
 
 # ---- v19.0 空跑守卫：早退不得写 algo=True ----
 import io as _io
-_src = _io.open(r'C:\Users\user\.emgm3\projects\00000001-0000-4000-8000-000000000001\main.py',
+_src = _io.open(EMGM3_HOME + r'\projects\00000001-0000-4000-8000-000000000001\main.py',
                 encoding='utf-8').read()
 check('v19.0 空跑守卫（algo 只在 DONE_HM 之后才记）',
       "if _hm() >= DONE_HM:" in _src and "v19.0 早退" in _src, '缺失')

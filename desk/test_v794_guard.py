@@ -16,6 +16,7 @@
   【3】跨日复位之后显式清掉 algo/risk/algo_at
 """
 from __future__ import print_function
+from env_paths import GM_HOME, EMGM3_HOME
 
 import io
 import os
@@ -25,7 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-MAIN01 = r'C:\Users\user\.emgm3\projects\00000002-0000-4000-8000-000000000002\main.py'
+MAIN01 = EMGM3_HOME + r'\projects\00000002-0000-4000-8000-000000000002\main.py'
 
 FAIL = []
 

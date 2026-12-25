@@ -16,6 +16,7 @@
   6) _plan：选出的前 5 与 _rank_cands 排序一致，限价=昨收，仓位口径不变
 """
 from __future__ import print_function
+from env_paths import GM_HOME, EMGM3_HOME
 
 import datetime
 import json
@@ -29,7 +30,7 @@ import pandas as pd
 import test_v181_grid as base
 
 mod = base.load()
-ROOT = r"C:\Users\user\掘金"
+ROOT = GM_HOME
 FAIL = []
 LOGS = []
 

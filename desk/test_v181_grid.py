@@ -9,12 +9,13 @@
     当日净值回撤超 2.5% 熔断后不再开仓
 """
 from __future__ import print_function
+from env_paths import GM_HOME, EMGM3_HOME
 
 import os
 import sys
 import tempfile
 
-MAIN = r'C:\Users\user\.emgm3\projects\00000001-0000-4000-8000-000000000001\main.py'
+MAIN = EMGM3_HOME + r'\projects\00000001-0000-4000-8000-000000000001\main.py'
 
 API_SRC = '''
 OrderSide_Buy = 1

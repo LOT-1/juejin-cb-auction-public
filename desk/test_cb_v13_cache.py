@@ -6,6 +6,7 @@
 打桩失效，合成数据被写进了 logs/cb2_daily_v9.json，导致生产缓存只剩
 一只虚构标的。任何触碰 _daily_cache 的测试都必须先改 CACHE_PATH。
 """
+from env_paths import GM_HOME, EMGM3_HOME
 import importlib.util
 import os
 import sys
@@ -16,10 +17,10 @@ import pandas as pd
 
 import _testenv  # noqa: F401  必须早于 main.py 加载，否则日志写进生产目录
 
-BASE = r'C:\Users\user\掘金'
+BASE = GM_HOME
 if BASE not in sys.path:
     sys.path.insert(0, BASE)
-PATH = r'C:\Users\user\.emgm3\projects\00000001-0000-4000-8000-000000000001\main.py'
+PATH = EMGM3_HOME + r'\projects\00000001-0000-4000-8000-000000000001\main.py'
 
 spec = importlib.util.spec_from_file_location('cb_main_v13b', PATH)
 mod = importlib.util.module_from_spec(spec)

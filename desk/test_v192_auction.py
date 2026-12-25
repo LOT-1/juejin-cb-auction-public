@@ -10,12 +10,13 @@
   4) 限价仍是昨收 × 1.000 —— 09:25 之后报出，09:30 开盘按市价成交。
 """
 from __future__ import print_function
+from env_paths import GM_HOME, EMGM3_HOME
 
 import os
 import sys
 import tempfile
 
-MAIN = r'C:\Users\user\.emgm3\projects\00000001-0000-4000-8000-000000000001\main.py'
+MAIN = EMGM3_HOME + r'\projects\00000001-0000-4000-8000-000000000001\main.py'
 
 API_SRC = '''
 OrderSide_Buy = 1

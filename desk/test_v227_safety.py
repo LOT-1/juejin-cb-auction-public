@@ -8,6 +8,7 @@
   4. 1001 连撞 3 次后重启终端，但不安排重试，下一窗口前一直空转。
 """
 from __future__ import print_function
+from env_paths import GM_HOME, EMGM3_HOME
 
 import io
 import os
@@ -133,7 +134,7 @@ def main():
         if getattr(mod, '__file__', '') else ''
     check('02 主策略具备 _force_flatten 与 risk_remaining',
           'def _force_flatten' in s2 and 'risk_remaining' in s2)
-    clone = r'C:\Users\user\.emgm3\projects\cb2_second_20261219\main.py'
+    clone = EMGM3_HOME + r'\projects\cb2_second_20261219\main.py'
     if os.path.exists(clone):
         s1 = io.open(clone, encoding='utf-8').read()
         check('01 克隆机已同步 v22.7', 'def _force_flatten' in s1 and 'risk_remaining' in s1)

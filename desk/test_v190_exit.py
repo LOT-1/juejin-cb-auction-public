@@ -4,12 +4,13 @@
 改动任一常量都会立刻红，防止"改了参数忘了回测口径"。
 """
 from __future__ import print_function
+from env_paths import GM_HOME, EMGM3_HOME
 
 import os
 import sys
 import tempfile
 
-MAIN = r'C:\Users\user\.emgm3\projects\00000001-0000-4000-8000-000000000001\main.py'
+MAIN = EMGM3_HOME + r'\projects\00000001-0000-4000-8000-000000000001\main.py'
 
 API_SRC = '''
 OrderSide_Buy = 1

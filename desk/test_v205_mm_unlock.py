@@ -22,12 +22,13 @@
     【5】自适应倍率 0.5 时买腿仍至少挂 1 手（max(10, …)），且桶里记下 cid
 """
 from __future__ import print_function
+from env_paths import GM_HOME, EMGM3_HOME
 
 import os
 import sys
 import tempfile
 
-MAIN = r'C:\Users\user\.emgm3\projects\00000001-0000-4000-8000-000000000001\main.py'
+MAIN = EMGM3_HOME + r'\projects\00000001-0000-4000-8000-000000000001\main.py'
 
 API_SRC = '''
 OrderSide_Buy = 1

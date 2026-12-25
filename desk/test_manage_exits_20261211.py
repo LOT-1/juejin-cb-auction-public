@@ -12,6 +12,7 @@ py_compile 查不出来，只有这一行真的被执行才炸；而它只在"�
   3. 09:26 竞价未处理、无委托  → 开盘前，正常挂单
 """
 from __future__ import print_function
+from env_paths import GM_HOME, EMGM3_HOME
 
 import json
 import os
@@ -20,7 +21,7 @@ import sys
 import tempfile
 
 MAIN = os.environ.get('CB2_MAIN') or \
-    r'C:\Users\user\.emgm3\projects\00000001-0000-4000-8000-000000000001\main.py'
+    EMGM3_HOME + r'\projects\00000001-0000-4000-8000-000000000001\main.py'
 
 API = '''
 OrderSide_Buy = 1

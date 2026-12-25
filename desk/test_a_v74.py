@@ -1,6 +1,7 @@
+from env_paths import GM_HOME, EMGM3_HOME
 import importlib.util
 
-path = r'C:\Users\user\.emgm3\projects\00000002-0000-4000-8000-000000000002\main.py'
+path = EMGM3_HOME + r'\projects\00000002-0000-4000-8000-000000000002\main.py'
 spec = importlib.util.spec_from_file_location('a_main_v74', path)
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)

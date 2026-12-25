@@ -9,6 +9,7 @@
    日志只有"为空"。现在把第一条异常原因写进日志。
 """
 from __future__ import print_function
+from env_paths import GM_HOME, EMGM3_HOME
 
 import importlib.util
 import json
@@ -16,7 +17,7 @@ import os
 import sys
 import tempfile
 
-EVOLUTION = r'C:\Users\user\掘金\evolution.py'
+EVOLUTION = GM_HOME + r'\evolution.py'
 
 FAIL = []
 PASS = []

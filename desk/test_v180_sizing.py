@@ -11,12 +11,13 @@
 绝不允许把 gap=0 当成"没低开"然后去兜底买最活跃券——那正是 12-11 零成交的根因。
 """
 from __future__ import print_function
+from env_paths import GM_HOME, EMGM3_HOME
 
 import os
 import sys
 import tempfile
 
-MAIN = r'C:\Users\user\.emgm3\projects\00000001-0000-4000-8000-000000000001\main.py'
+MAIN = EMGM3_HOME + r'\projects\00000001-0000-4000-8000-000000000001\main.py'
 
 API_SRC = '''
 OrderSide_Buy = 1

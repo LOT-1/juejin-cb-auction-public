@@ -17,6 +17,7 @@ _daily_cache 重拉出来的 rows 的 pre_close 是 12-17 收盘，拿它算 12-
      cb_preheat.py 具备 刷新→重建→校验 三段
 """
 from __future__ import print_function
+from env_paths import GM_HOME, EMGM3_HOME
 
 import datetime
 import os
@@ -30,7 +31,7 @@ mod = base.load()
 FAIL = []
 LOGS = []
 
-ROOT = r"C:\Users\user\掘金"
+ROOT = GM_HOME
 
 
 def check(name, cond, extra=''):

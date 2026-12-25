@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """验证两道安全闸：能正确放行、也能正确拦截。"""
+from env_paths import GM_HOME, EMGM3_HOME
 import importlib.util
 import os
 
@@ -9,7 +10,7 @@ from gm.api import set_token
 
 set_token('REDACTED_EMGM_TOKEN')
 
-PATH = r'C:\Users\user\.emgm3\projects\00000024-0000-4000-8000-000000000024\main.py'
+PATH = EMGM3_HOME + r'\projects\00000024-0000-4000-8000-000000000024\main.py'
 spec = importlib.util.spec_from_file_location('m4', PATH)
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)

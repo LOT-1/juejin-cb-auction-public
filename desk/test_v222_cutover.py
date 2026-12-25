@@ -9,6 +9,7 @@
   5) 旧 01 强制清仓开关存在、worker 会按清单注入 CB2_NS。
 """
 from __future__ import print_function
+from env_paths import GM_HOME, EMGM3_HOME
 
 import importlib.util
 import io
@@ -19,9 +20,9 @@ import sys
 import tempfile
 from datetime import datetime
 
-ROOT = r'C:\Users\user\掘金'
-CLONE = r'C:\Users\user\.emgm3\projects\cb2_second_20261219\main.py'
-SRC02 = r'C:\Users\user\.emgm3\projects\00000001-0000-4000-8000-000000000001\main.py'
+ROOT = GM_HOME
+CLONE = EMGM3_HOME + r'\projects\cb2_second_20261219\main.py'
+SRC02 = EMGM3_HOME + r'\projects\00000001-0000-4000-8000-000000000001\main.py'
 HERE = os.path.dirname(os.path.abspath(__file__))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
@@ -242,7 +243,7 @@ finally:
 print('\n【5】旧 01 清仓与 worker 注入')
 flag = os.path.join(ROOT, 'logs', 'cutover_01.force_exit')
 check('强制清仓标志在位', os.path.isfile(flag))
-m01 = io.open(r'C:\Users\user\.emgm3\projects\00000002-0000-4000-8000-000000000002\main.py',
+m01 = io.open(EMGM3_HOME + r'\projects\00000002-0000-4000-8000-000000000002\main.py',
               encoding='utf-8').read()
 check('旧 01 默认 S4 关且 MAX_POS=0', "or '0').strip().lower()" in m01 and "MAX_POS = 0" in m01)
 check('旧 01 _exit_prev 识别清仓标志', 'FORCE_EXIT_FLAG' in m01 and '迁移清仓' in m01)
