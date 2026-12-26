@@ -104,6 +104,11 @@ class TestResearchGate(unittest.TestCase):
         self.assertEqual(out["no_n_trials"]["gate"], "FAIL")
         self.assertEqual(out["noise"]["gate"], "FAIL")
 
+    def test_clustered_t_unequal_cluster_sizes(self):
+        ct = gate.clustered_t(np.array([100.0, 100.0, 100.0, 0.0, 0.0]),
+                              np.array([1, 1, 1, 2, 3]))
+        self.assertAlmostEqual(ct, 1.0, places=9)
+
     def test_ledger_summary(self):
         with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False, encoding="utf-8") as f:
             f.write("trial_id,date,hypothesis,script,n_trials_so_far,outcome\n")

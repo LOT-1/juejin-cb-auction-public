@@ -62,11 +62,12 @@ def deflated_sharpe(sr_obs, sr_variance, n_trials, skew, kurt, n_obs, risk_free=
 
 
 def clustered_t(r, cluster):
+    """按簇等权汇总的均值 t 统计量；分子分母均基于簇均值。"""
     r = np.asarray(r, dtype=float)
     cluster = np.asarray(cluster)
     if r.size == 0:
         return float("nan")
-    uni, inv = np.unique(cluster, return_inverse=True)
+    _, inv = np.unique(cluster, return_inverse=True)
     sums = np.bincount(inv, weights=r)
     counts = np.bincount(inv)
     means = sums / np.maximum(counts, 1)
@@ -75,7 +76,7 @@ def clustered_t(r, cluster):
     se = float(np.std(means, ddof=1) / math.sqrt(means.size))
     if se <= 0:
         return float("nan")
-    return float(np.mean(r) / se)
+    return float(np.mean(means) / se)
 
 
 def block_bootstrap_ci(r, block=10, n_boot=1000, alpha=0.05, seed=7):
