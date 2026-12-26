@@ -1,0 +1,147 @@
+{
+  "alpha_monitor_01": {
+    "correlation_to_bench": 0.526611,
+    "current_drawdown": -0.049943,
+    "max_drawdown": -0.105086,
+    "return_20d": 0.001778,
+    "return_60d": 0.012608,
+    "rolling_sharpe": 0.199433,
+    "rolling_t": 0.137622,
+    "sample": [
+      "2019-01-21",
+      "2026-12-04",
+      1909
+    ],
+    "warnings": [],
+    "window": 120
+  },
+  "capacity": {
+    "reason": "公开快照不含逐笔成交流水；容量校准需在部署机用实盘成交补齐。",
+    "status": "not_run"
+  },
+  "evidence_grade": "B",
+  "generated_at": "2026-12-27T00:26:18+08:00",
+  "limitations": [
+    "01 日收益为公开快照重算，数据止于 2026-12-04，低于基线锁定日 2026-12-18。",
+    "组合风险演示使用 10 只卫星 ETF 等权，不代表现役 01 的实际持仓与动态权重。",
+    "容量与衰减结论需以真实成交流水和现役净值复核；本文件不构成生产变更依据。"
+  ],
+  "meta": {
+    "cutoff": "2026-12-18",
+    "data_end": "2026-12-04",
+    "data_note": "公开 ETF 快照最后交易日截至 2026-12-04，低于研究锁定日 2026-12-18；衰减与风险读数是公开快照口径。"
+  },
+  "portfolio_risk": {
+    "average_pairwise_correlation": 0.541986,
+    "equal_weight_metrics": {
+      "ann_vol": 0.22654,
+      "cagr": -0.016192,
+      "max_drawdown": -0.474016,
+      "n": 1468.0,
+      "sharpe": 0.040577
+    },
+    "equal_weight_risk_pct": {
+      "max": 0.128997,
+      "min": 0.066665
+    },
+    "independent_bets": 1.701295,
+    "n_assets": 10,
+    "risk_parity_metrics": {
+      "ann_vol": 0.218651,
+      "cagr": -0.019318,
+      "max_drawdown": -0.458181,
+      "n": 1468.0,
+      "sharpe": 0.019593
+    },
+    "risk_parity_weights": {
+      "SHSE.510500": 0.113198,
+      "SHSE.512010": 0.109568,
+      "SHSE.512480": 0.081117,
+      "SHSE.512690": 0.111572,
+      "SHSE.512880": 0.109157,
+      "SHSE.513050": 0.096428,
+      "SHSE.515030": 0.083905,
+      "SHSE.588000": 0.081415,
+      "SZSE.159915": 0.076654,
+      "SZSE.159920": 0.136987
+    },
+    "sample": [
+      "2020-11-17",
+      "2026-12-04",
+      1468
+    ],
+    "sleeves": [
+      "SHSE.510500",
+      "SZSE.159915",
+      "SHSE.588000",
+      "SHSE.512880",
+      "SHSE.512480",
+      "SHSE.515030",
+      "SHSE.513050",
+      "SZSE.159920",
+      "SHSE.512690",
+      "SHSE.512010"
+    ],
+    "stress": {
+      "effective_holdings_hhi": 10.0,
+      "worst_1d": {
+        "end": "2025-04-07",
+        "return": -0.09194373820347757
+      },
+      "worst_20d": {
+        "end": "2022-04-25",
+        "return": -0.15617783492490256
+      }
+    },
+    "vol_target": {
+      "cash_weight": 0.308749,
+      "ex_ante_vol": 0.216998,
+      "gross_exposure": 0.691251
+    }
+  },
+  "research_gate_self_test": {
+    "good": {
+      "bootstrap_ci": [
+        0.001362,
+        0.002561
+      ],
+      "clustered_t": 6.179241,
+      "dsr": 1.0,
+      "gate": "PASS",
+      "pbo": 0.0,
+      "reasons": []
+    },
+    "no_n_trials": {
+      "bootstrap_ci": [
+        0.001362,
+        0.002561
+      ],
+      "clustered_t": 6.179241,
+      "dsr": null,
+      "gate": "FAIL",
+      "pbo": 0.0,
+      "reasons": [
+        "n_trials 未显式记账，无法计算 DSR",
+        "DSR=NA < 0.950"
+      ]
+    },
+    "noise": {
+      "bootstrap_ci": [
+        -0.000255,
+        0.00089
+      ],
+      "clustered_t": 1.039748,
+      "dsr": 0.0,
+      "gate": "FAIL",
+      "pbo": 0.185185,
+      "reasons": [
+        "PBO=0.185 >= 0.050",
+        "DSR=0.000 < 0.950",
+        "按簇 t=1.040 <= 1.96",
+        "块状 bootstrap 95% 区间跨 0: [-0.000255, 0.000890]"
+      ]
+    }
+  },
+  "schema": "juejin-institutional-stack-v1",
+  "scope": "research only; no production change"
+}
